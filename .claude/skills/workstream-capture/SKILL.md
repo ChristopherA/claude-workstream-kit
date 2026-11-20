@@ -49,7 +49,7 @@ When everything is captured and committed, say it is safe to cross the boundary 
 Report this session's context budget as the **very last line** of the capture, so the decision the user is about to make -- `/clear`, `/compact`, or keep going -- is made against a number rather than a guess:
 
 ```sh
-sh .claude/scripts/status-line.sh --context "$PWD"
+sh .claude/scripts/status-line.sh --context "$PWD" "${CLAUDE_SESSION_ID}"
 ```
 
-It prints the two numbers from the newest status-line record for this project, or nothing when there is no status line or no record -- say nothing about context in that case rather than reporting zero. Report the two numbers and how close auto-compact is. The decision is the user's, and a capture that has just committed is a safe moment to make it either way.
+It prints the two numbers from this session's status-line record, or nothing when there is no status line or no record -- say nothing about context in that case rather than reporting zero. The session id is filled into this text when the skill loads and is not in the shell's environment, so it stays written here rather than read inside a script; where it comes through empty the read falls back to the project's newest record, which may be another session's. Report the two numbers and how close auto-compact is. The decision is the user's, and a capture that has just committed is a safe moment to make it either way.

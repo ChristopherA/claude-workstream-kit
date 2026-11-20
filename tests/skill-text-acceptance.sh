@@ -54,6 +54,13 @@ check "it lists the inbox again and the other channels the critical path names" 
   'printf "%s" "$RELIST" | grep -qF "list \`.state/handoffs/\` again" && printf "%s" "$RELIST" | grep -q "critical path names"'
 check "the gate bullet re-lists the intake before it stops" 'printf "%s" "$GATE" | grep -q "re-list the intake, then STOP"'
 
+echo "== capture reads THIS session's context record"
+CAPTURE="$KIT_DIR/.claude/skills/workstream-capture/SKILL.md"
+check "the context call passes the session id the harness fills into the skill text" \
+  'grep -qF "status-line.sh --context \"\$PWD\" \"\${CLAUDE_SESSION_ID}\"" "$CAPTURE"'
+check "the call is no longer described as the newest record for the project" \
+  '! grep -q "newest status-line record for this project" "$CAPTURE"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
