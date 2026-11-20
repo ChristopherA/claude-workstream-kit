@@ -95,6 +95,10 @@
 ^tests/docs-home-acceptance\.sh:[0-9]+:.*#(G-QD|QD-[0-9]+)\b
 ^tests/docs-home-acceptance\.sh:[0-9]+:.*\.state/workstreams/(docs/alpha-map|explore/beta|docs/)([^a-z-]|$)
 
+# The marker-position suite: fixture workstream feature/mk under phase QM.
+^tests/marker-position-acceptance\.sh:[0-9]+:.*#QM-[0-9]+\b
+^tests/marker-position-acceptance\.sh:[0-9]+:.*\.state/workstreams/feature/mk\b
+
 # The docs-home condition names the docs TYPE directory, the convention's
 # own path with no workstream in it, in the state module and the status
 # skill's failure list.

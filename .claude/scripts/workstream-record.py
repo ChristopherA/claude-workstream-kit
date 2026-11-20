@@ -128,7 +128,9 @@ whether the tag ref is on the remote. The remote listing is the one
 network call, taken only under --tags.
 
 `fires` is the extract skill's firing symptoms as one verdict per
-workstream, each symptom named: undispositioned Learnings, a completed
+workstream, each symptom named: undispositioned Learnings, and among
+them a probable misplaced marker (a marker word with its date straight
+after it, standing mid-sentence, so the entry scores open), a completed
 phase, an open task line outside ## Backlog (appended after the
 section ended, which the roster counts and no phase count sees), a
 Learning, Open Question or Decision entry outside its own section
@@ -189,7 +191,7 @@ from workstream_state import (  # noqa: E402
     split_sentences, state_files, strip_frontmatter, workstream_id, SIZE_BYTES,
     CROSS_REF_WS_RE as _WS_RE, TASK_ID_RE,
     bare_ids, blank_fences, purpose_paragraphs_for_gloss, TASK_ID_FORM, GATE_ID_FORM,
-    without_comments, open_question,
+    without_comments, open_question, misplaced_markers,
     CHECKBOX_HASH_RE, BREACH_RE, standing_state, ENTRY_FORMS,
     WS_TYPES, HomeRE,
 )
@@ -523,6 +525,7 @@ def learnings_field(lines, blocks):
     terminal = 0
     deferred = []
     undispositioned = []
+    misplaced = []
     flagged = []
     count = 0
     for start, kind, text, raw in with_learning_tails(lines, blocks):
@@ -538,8 +541,12 @@ def learnings_field(lines, blocks):
                 deferred.append(text)
             else:
                 undispositioned.append(text)
+                for word, sent in misplaced_markers(text):
+                    misplaced.append({"line": start, "id": 'L' + LEARNING_RE.match(raw[0]).group(1),
+                                      "word": word, "sentence": sent})
     return {"count": count, "terminal": terminal, "deferred": deferred,
-            "undispositioned": undispositioned, "target_flags": flagged}
+            "undispositioned": undispositioned, "misplaced_markers": misplaced,
+            "target_flags": flagged}
 
 
 def open_outside_backlog_field(lines):
@@ -1790,6 +1797,12 @@ def fires(root, only=None, interval_days=30):
         n = len(rec["learnings"]["undispositioned"])
         if n:
             symptoms.append({"symptom": "undispositioned Learnings", "detail": str(n)})
+        mis = rec["learnings"]["misplaced_markers"]
+        if mis:
+            # A dated marker word mid-sentence: the rule's letter met,
+            # the position test failed, the Learning scored open.
+            symptoms.append({"symptom": "probable misplaced disposition markers",
+                             "detail": ", ".join("%s %s" % (x["id"], x["word"]) for x in mis)})
         for ph in rec["phases"]:
             if (ph["done_tasks"] + ph["done_gates"]) > 0 and ph["open_tasks"] + ph["open_gates"] == 0:
                 symptoms.append({"symptom": "completed phase", "detail": "%s (%s)" % (ph["name"], ph["code"]) if ph["code"] else ph["name"]})

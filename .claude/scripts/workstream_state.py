@@ -727,6 +727,37 @@ def disposition(text):
     return state
 
 
+# A marker word written mid-sentence and followed DIRECTLY by a date --
+# `...; the fix is APPLIED 2026-01-01 in abc1234.` -- satisfies the rule's
+# letter (capitalised, dated, on the Learning's own line) while the
+# position test above reads it as a mention, so the entry scores as
+# undispositioned with nothing saying why. The adjacent date is what
+# separates it from a genuine mention, whose sentence carries a date
+# elsewhere ("was this already DONE" beside a dated clause). A word
+# inside a hyphenated one is not a marker: `RE-VERIFIED <date> ... STILL
+# HELD` records a re-check of a deferral, not a disposition.
+MISPLACED_MARKER_RE = re.compile(
+    r'(?<![\w-])(' + '|'.join(re.escape(m) for m in TERMINAL_MARKERS + DEFERRED_MARKERS) + r')\b'
+    r'[\s*_]*:?[\s*_]*(?=' + DATE + r'\b)')
+
+
+def misplaced_markers(text):
+    """Marker words in a Learning block's joined text that carry a date
+    straight after them but stand mid-sentence, so disposition() does
+    not count them: [(word, sentence)], read only for a block that
+    scores undispositioned, where each is a probable misplaced marker."""
+    body = blank_strikes(text[2:] if text.startswith('- ') else text)
+    counted = {m.start() for m in marker_counts(body, TERMINAL_RE)}
+    counted |= {m.start() for m in marker_counts(body, DEFERRED_RE)}
+    out = []
+    for m in MISPLACED_MARKER_RE.finditer(body):
+        if m.start() in counted:
+            continue
+        s, e = sentence_span(body, m.start())
+        out.append((m.group(1), ' '.join(body[s:e].split())[:160]))
+    return out
+
+
 # --- structure fingerprint (asserted by every rewrite) --------------------
 
 def fingerprint(lines):
