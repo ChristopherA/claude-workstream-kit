@@ -11,11 +11,16 @@
 #
 # Writes /tmp/claude-{session_id}-context.json for programmatic context access.
 # Sessions read this file to make context budget decisions, through
-#   status-line.sh --context <project-dir>
-# which prints the newest record for that project as one line --
+#   status-line.sh --context <project-dir> [<session-id>]
+# which prints one record as one line --
 #   context: N% of usable consumed, M% of window remaining
 # -- and nothing when no record exists (no status line, or none for this
-# project), so a caller says nothing rather than reporting zero. The read
+# session or project), so a caller says nothing rather than reporting
+# zero. With a session id it reads only that session's record. Without
+# one, or with an empty one, it reads the NEWEST record for the project,
+# which is another session's whenever two share the folder (a phone and
+# a terminal under Remote Control, several sessions at once) and nothing
+# in the line says so; a caller that knows its id passes it. The read
 # lives beside the writer because both name the same directory and the
 # same fields; the trailing slash on the find is required where /tmp is a
 # symlink (macOS): without it find descends nothing and returns falsely
@@ -43,10 +48,21 @@ RESET='\033[0m'
 COMPACT_AT="${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE:-80}"
 CONTEXT_DIR="${WORKSTREAM_KIT_CONTEXT_DIR:-/tmp}"
 
-# === --context <project-dir>: the read side ===
+# === --context <project-dir> [<session-id>]: the read side ===
 if [ "${1:-}" = "--context" ]; then
-    [ -n "${2:-}" ] || { echo "usage: status-line.sh --context <project-dir>" >&2; exit 2; }
+    [ -n "${2:-}" ] || { echo "usage: status-line.sh --context <project-dir> [<session-id>]" >&2; exit 2; }
     command -v jq >/dev/null 2>&1 || exit 0
+    sid=${3:-}
+    if [ -n "$sid" ]; then
+        # The id names a file, so only the characters a session id
+        # carries are accepted; anything else could reach outside the
+        # directory, and prints nothing like a missing record.
+        case $sid in *[!A-Za-z0-9_-]*) exit 0 ;; esac
+        f="${CONTEXT_DIR%/}/claude-${sid}-context.json"
+        [ -f "$f" ] || exit 0
+        jq -r '"context: \(.usable_consumed_pct)% of usable consumed, \(.remaining_pct)% of window remaining"' "$f" 2>/dev/null
+        exit 0
+    fi
     # The record carries the path as the host passed it; a doubled slash
     # or a trailing one must not hide a match, so both sides are
     # normalised in the comparison rather than resolved through the

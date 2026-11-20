@@ -56,6 +56,18 @@ check "--context for the other project selects its own record" \
 check "--context for a project with no record prints nothing" "[ -z \"\$(WORKSTREAM_KIT_CONTEXT_DIR=\"\$CTX\" sh .claude/scripts/status-line.sh --context \"\$PROJ/nowhere\")\" ]"
 rc=0; sh .claude/scripts/status-line.sh --context >/dev/null 2>&1 || rc=$?
 check "--context without a directory: exit 2" '[ "$rc" -eq 2 ]'
+echo "== --context with a session id reads that session's record only"
+SL='sh .claude/scripts/status-line.sh'
+check "an id reads its own record (sess-c), not the project's newest (sess-a)" \
+  "[ \"\$(WORKSTREAM_KIT_CONTEXT_DIR=\"\$CTX\" $SL --context \"\$PROJ\" sess-c)\" = 'context: 5% of usable consumed, 90% of window remaining' ]"
+check "an id with no record prints nothing, never another session's" \
+  "[ -z \"\$(WORKSTREAM_KIT_CONTEXT_DIR=\"\$CTX\" $SL --context \"\$PROJ\" sess-none)\" ]"
+check "an empty id, an unsubstituted variable's expansion, falls back to the newest" \
+  "[ \"\$(WORKSTREAM_KIT_CONTEXT_DIR=\"\$CTX\" $SL --context \"\$PROJ\" '')\" = 'context: 0% of usable consumed, 55% of window remaining' ]"
+mkdir -p "$CTX/sub"; cp "$CTX/claude-sess-c-context.json" "$CTX/sub/claude-x-context.json"
+check "an id carrying a path prints nothing, though the file it names exists" \
+  "[ -z \"\$(WORKSTREAM_KIT_CONTEXT_DIR=\"\$CTX\" $SL --context \"\$PROJ\" 'sub/claude-x')\" ] && [ -f \"\$CTX/sub/claude-x-context.json\" ]"
+rm -rf "$CTX/sub"
 check "the default directory is /tmp (the writer's), read with a trailing slash" "grep -q 'CONTEXT_DIR%/}/' .claude/scripts/status-line.sh && grep -q 'CONTEXT_DIR:-/tmp' .claude/scripts/status-line.sh"
 
 echo "== Idempotent: re-run does not change settings.json"
