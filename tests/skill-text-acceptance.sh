@@ -68,6 +68,12 @@ check "no capture text or README says /clear fires no hook" \
 check "capture says nothing that reaches the model runs before /clear" \
   'grep -q "Nothing that reaches the model runs before \`/clear\`" "$CAPTURE"'
 
+echo "== rotation condenses spent text before the first dry run"
+EXTRACT="$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"
+M3B=$(awk '/^## Move 3b/{on=1; next} on && /^## /{exit} on' "$EXTRACT")
+check "Move 3b orders condensing before the tag and the dry run" \
+  'case "$M3B" in *"Order the work so the refusals are few"*"Tag the current commit"*) true ;; *) false ;; esac'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
