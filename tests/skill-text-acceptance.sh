@@ -61,6 +61,13 @@ check "the context call passes the session id the harness fills into the skill t
 check "the call is no longer described as the newest record for the project" \
   '! grep -q "newest status-line record for this project" "$CAPTURE"'
 
+echo "== the /clear boundary is described as the harness runs it"
+CAPREF="$KIT_DIR/.claude/skills/workstream-capture/references/failures.md"
+check "no capture text or README says /clear fires no hook" \
+  '! grep -q "fires no hook" "$CAPTURE" "$CAPREF" "$KIT_DIR/README.md"'
+check "capture says nothing that reaches the model runs before /clear" \
+  'grep -q "Nothing that reaches the model runs before \`/clear\`" "$CAPTURE"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"

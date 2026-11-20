@@ -4,7 +4,7 @@ Each heading names a move in SKILL.md; the text under it is the narrative the mo
 
 ## Why this skill exists
 
-`/clear` fires no hook, so this is the manual sweep that would otherwise be skipped, and the one boundary the SessionEnd and PreCompact nudges cannot reach. Before crossing it, make sure nothing from this session is lost.
+Nothing that reaches the model runs before `/clear`, so this is the manual sweep that would otherwise be skipped. SessionStart fires only after the clear, on an already-cleared session. The harness does run SessionEnd hooks at the clear, and PreCompact ones before a compaction, but their output goes to the debug log and nowhere else, which is why the kit retired the nudge it once printed on those two events. Before crossing it, make sure nothing from this session is lost.
 
 ## Move 1 -- Sweep
 

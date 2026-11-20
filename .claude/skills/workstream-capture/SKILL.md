@@ -14,7 +14,7 @@ description: >-
 
 # Workstream Capture
 
-A session is about to cross a boundary -- most often `/clear`, then `/workstream-work` again. `/clear` fires no hook, so this is the manual sweep that would otherwise be skipped. Capture should not depend on the user asking for it. It takes no argument: the session is the unit. The reason behind each move below is in `references/failures.md`, under the move's heading; read it when a move is doubted, not on every run.
+A session is about to cross a boundary -- most often `/clear`, then `/workstream-work` again. Nothing that reaches the model runs before `/clear` -- SessionStart fires only after it, on an already-cleared session -- so this is the manual sweep that would otherwise be skipped. Capture should not depend on the user asking for it. It takes no argument: the session is the unit. The reason behind each move below is in `references/failures.md`, under the move's heading; read it when a move is doubted, not on every run.
 
 ## The capture sweep
 
