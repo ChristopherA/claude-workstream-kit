@@ -191,6 +191,7 @@ from workstream_state import (  # noqa: E402
     bare_ids, blank_fences, purpose_paragraphs_for_gloss, TASK_ID_FORM, GATE_ID_FORM,
     without_comments, open_question,
     CHECKBOX_HASH_RE, BREACH_RE, standing_state, ENTRY_FORMS,
+    WS_TYPES, HomeRE,
 )
 
 # A `###` heading under Backlog that declares no code (`### Gates`).
@@ -1059,16 +1060,16 @@ class TagReader:
         return None
 
 
-HOME_FORM = (r'(?:(?:explore|feature|fix|project|maintain)/[a-z0-9-]+(?:\.[a-z0-9-]+)*'
+HOME_FORM = (r'(?:' + WS_TYPES + r'/[a-z0-9-]+(?:\.[a-z0-9-]+)*'
              r'|ws/[a-z0-9-]+(?:\.[a-z0-9-]+)*)')
 # A home written BESIDE the ID -- `#QX-30 in project/tier`, `D17 at ws/old`,
 # or inside its gloss, `#QG-91 (the paragraph split, at ws/kit-2026-09-04)`
 # -- is what the author said about that ID; a home elsewhere in the
 # sentence is a guess about it.
-ADJACENT_HOME_RE = re.compile(
+ADJACENT_HOME_RE = HomeRE(
     r"`?(?:'s)?(?: (?:in|at) `?(?P<h>" + HOME_FORM + r")(?![\w.-])(?!`?'s)"
-    r"| \([^()]*?\b(?:in|at) `?(?P<g>" + HOME_FORM + r")(?![\w.-])`?\))"
-)
+    r"| \([^()]*?\b(?:in|at) `?(?P<g>" + HOME_FORM + r")(?![\w.-])`?\))",
+    groups=('h', 'g'))
 # A provenance note -- `(was beta #FL-3.)`, ``(was `#QX-2`)`` -- says
 # where an ID CAME FROM, and is history rather than a reference: homing
 # it to a name written after it in the block reported correct prose.
@@ -1107,11 +1108,12 @@ def adjacent_home(text, end):
 # a later one in the same sentence, so the class was right and the home
 # it named was another workstream's.
 _REF_TOKEN = r'(?:#?[A-Z][A-Z0-9]*-[0-9]+[a-z]?|#G-[A-Z0-9]+|D[0-9]+|L[0-9]+|OQ-[0-9]+)'
-PRECEDING_HOME_RE = re.compile(
-    r'(?<![\w./-])(?P<h>(?:explore|feature|fix|project|maintain)/[a-z0-9-]+(?:\.[a-z0-9-]+)*'
+PRECEDING_HOME_RE = HomeRE(
+    r'(?<![\w./-])(?P<h>' + WS_TYPES + r'/[a-z0-9-]+(?:\.[a-z0-9-]+)*'
     r'|ws/[a-z0-9-]+(?:\.[a-z0-9-]+)*)`?'
     r'(?:\s+(?:Learnings?|Decisions?|tasks?|Open Questions?))?\s+'
-    r'(?:' + _REF_TOKEN + r'(?:\s*\([^()]*\))?(?:\s*,\s*(?:and\s+)?|\s+and\s+)(?:its\s+)?)*`?$')
+    r'(?:' + _REF_TOKEN + r'(?:\s*\([^()]*\))?(?:\s*,\s*(?:and\s+)?|\s+and\s+)(?:its\s+)?)*`?$',
+    groups=('h',))
 
 
 def preceding_home(text, start):

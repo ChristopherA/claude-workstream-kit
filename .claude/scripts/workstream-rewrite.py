@@ -204,6 +204,7 @@ from workstream_state import (  # noqa: E402
     split_sentences, strip_frontmatter, wrap, TASK_ID_FORM, GATE_ID_FORM,
     CROSS_REF_WS_RE, workstream_id, open_question, RESOLVED_MARK_RE,
     learning_tail, with_learning_tails,
+    WS_TYPES, HomeRE, is_home, load_docs_homes,
 )
 
 PROG = 'workstream-rewrite.py'
@@ -415,7 +416,7 @@ def status_and_date(body, dates):
 # another workstream in the project; this workstream's own is local.
 DEC_TOKEN_RE = re.compile(r"(?<![\w/-])D([0-9]+)(?![\w/-])")
 DEC_GLUE_RE = re.compile(r"^\s*(?:\([^()]*\))?\s*(?:,\s*(?:and\s+|or\s+)?|and\s+|or\s+|&\s*)$")
-HOME_PATH = r"(?:(?:explore|feature|fix|project|maintain|docs)/[a-z0-9.-]*[a-z0-9]|ws/[\w.-]*\w)"
+HOME_PATH = r"(?:" + WS_TYPES + r"/[a-z0-9.-]*[a-z0-9]|ws/[\w.-]*\w)"
 
 
 class Context(object):
@@ -460,6 +461,8 @@ def decisions_cited(note, ctx):
         after = ctx.after_re.match(note, run[-1].end())
         before = ctx.before_re.search(note[:run[0].start()])
         home = (after.group(1) if after else None) or (before.group(1) if before else None)
+        if home and not is_home(home):
+            home = None  # a docs/ path, not a docs workstream
         if home and home_is_foreign(home, ctx):
             foreign.update(nums)
         else:
@@ -914,6 +917,7 @@ def condense_context(path, lines, keep=()):
         present = {n for n, _ in decision_blocks(lines)[3]}
     own = workstream_id(p) if root else None
     others = [os.path.basename(os.path.dirname(a)) for a, _r in find_workstreams(root)] if root else []
+    load_docs_homes(root)
     ctx = Context(present, own, others, batch_resolver(wsdir))
     ctx.root = root
     ctx.path = p
@@ -2003,8 +2007,8 @@ def rotate(path, lines, tag, date, keeps):
 
 # The home written directly after an ID: `D2 in maintain/kit`,
 # `#MG-2 at ws/kit-2026-01-01`, a closing code span allowed between.
-ID_HOME_RE = re.compile(
-    r"`?(?:'s)?\s+(?:in|at|of)\s+`?((?:explore|feature|fix|project|maintain|docs)/[a-z0-9.-]*[a-z0-9]|ws/[\w.-]*\w)")
+ID_HOME_RE = HomeRE(
+    r"`?(?:'s)?\s+(?:in|at|of)\s+`?(" + HOME_PATH + r")", groups=(1,))
 
 
 # A task line up to its description: `- [ ] #XX-1: ` (a gate's ID too).
@@ -2194,6 +2198,7 @@ def cmd_rotate(args):
     old_lines = text.split('\n')
     wsdir = os.path.dirname(path)
     root = os.path.abspath(os.path.join(wsdir, '..', '..', '..', '..'))
+    load_docs_homes(root)
     rc, out = git(['tag', '-l', tag], wsdir)
     if rc != 0 or out.strip() != tag:
         sys.stderr.write("%s: tag %s does not exist; tag the current commit first\n" % (PROG, tag))

@@ -136,11 +136,97 @@ STRIKE_RE = re.compile(r'~~.*?~~', re.S)
 NEGATION_RE = re.compile(r'\b(?:no|not|nothing|never|nor|neither|without)\b', re.IGNORECASE)
 CLAUSE_SPLIT_RE = re.compile(r'[.;:]')
 
+# The workstream types the rule names, in the one alternation every
+# script builds its home pattern from. `docs` is a type and also an
+# ordinary directory (`docs/sources.md`), so a `docs/<name>` match is a
+# home only where the project has that workstream, live under
+# .state/workstreams/docs/ or named in the archive ledger: is_home()
+# decides, from the set load_docs_homes() fills at a script's entry.
+# Left out of the alternation, a docs workstream had no reference form
+# any script resolved, and an ID homed there scored as unhomed, or as
+# the reading file's own ID where that file defined the same code.
+WS_TYPES = r'(?:explore|feature|fix|project|maintain|docs)'
+DOCS_HOMES = set()
+ARCHIVE_DOCS_RE = re.compile(r'^- [0-9]{4}-[0-9]{2}-[0-9]{2} (docs/[a-z0-9-]+(?:\.[a-z0-9-]+)*)\b')
+
+
+def load_docs_homes(root):
+    """Fill DOCS_HOMES with the project's docs workstreams: each
+    directory under .state/workstreams/docs/ and each docs/ name the
+    archive ledger records. Idempotent; a root of None empties it."""
+    DOCS_HOMES.clear()
+    if not root:
+        return
+    base = os.path.join(root, '.state', 'workstreams')
+    d = os.path.join(base, 'docs')
+    if os.path.isdir(d):
+        DOCS_HOMES.update('docs/' + n for n in os.listdir(d) if os.path.isdir(os.path.join(d, n)))
+    ledger = os.path.join(base, 'ARCHIVE.md')
+    if os.path.isfile(ledger):
+        for line in read_lines(ledger):
+            m = ARCHIVE_DOCS_RE.match(line)
+            if m:
+                DOCS_HOMES.add(m.group(1))
+
+
+def is_home(name):
+    """A `type/name` match names a workstream, except a `docs/` one the
+    project does not have, which is a path."""
+    return not name.startswith('docs/') or name.rstrip('`') in DOCS_HOMES
+
+
+class HomeRE(object):
+    """A compiled pattern whose matches are dropped when the home they
+    capture fails is_home(); `groups` names where the home sits (the
+    whole match by default; the first group that matched is read).
+    Offers the methods the callers use, with re's signatures."""
+
+    def __init__(self, pattern, groups=(0,)):
+        self.rx = re.compile(pattern)
+        self.pattern = self.rx.pattern
+        self.groups = groups
+
+    def _ok(self, m):
+        for g in self.groups:
+            v = m.group(g)
+            if v is not None:
+                return is_home(v)
+        return True
+
+    def finditer(self, text, pos=0, endpos=None):
+        it = self.rx.finditer(text, pos) if endpos is None else self.rx.finditer(text, pos, endpos)
+        return (m for m in it if self._ok(m))
+
+    def search(self, text, pos=0, endpos=None):
+        return next(iter(self.finditer(text, pos, endpos)), None)
+
+    def _one(self, fn, text, pos, endpos):
+        m = fn(text, pos) if endpos is None else fn(text, pos, endpos)
+        return m if m and self._ok(m) else None
+
+    def match(self, text, pos=0, endpos=None):
+        return self._one(self.rx.match, text, pos, endpos)
+
+    def fullmatch(self, text, pos=0, endpos=None):
+        return self._one(self.rx.fullmatch, text, pos, endpos)
+
+    def findall(self, text, pos=0, endpos=None):
+        out = []
+        for m in self.finditer(text, pos, endpos):
+            if self.rx.groups == 0:
+                out.append(m.group(0))
+            elif self.rx.groups == 1:
+                out.append(m.group(1))
+            else:
+                out.append(m.groups())
+        return out
+
+
 # Cross references: the type must not be the tail of a longer path or
 # name (`ml-explore/mlx` is a repository, not `explore/mlx`), and a name
 # may carry dots (`project/omlx-0.4.x-finalize`).
-CROSS_REF_WS_RE = re.compile(
-    r'(?<![\w./-])(?:explore|feature|fix|project|maintain)/[a-z0-9-]+(?:\.[a-z0-9-]+)*'
+CROSS_REF_WS_RE = HomeRE(
+    r'(?<![\w./-])' + WS_TYPES + r'/[a-z0-9-]+(?:\.[a-z0-9-]+)*'
 )
 CROSS_REF_TAG_RE = re.compile(r'(?<![\w./-])ws/[a-z0-9-]+(?:\.[a-z0-9-]+)*')
 
@@ -166,7 +252,7 @@ GLOSSABLE_ID_RE = re.compile(
 # are blanked, since a backticked home is a code span and would read as
 # spaces.
 GLOSS_BRIDGE_RE = re.compile(
-    r"`?(?:'s)?(?: (?:in|at) `?(?:(?:explore|feature|fix|project|maintain)/[a-z0-9.-]+|ws/[a-z0-9.-]+)`?(?:'s)?)?(?: (?:there|here))?\s*"
+    r"`?(?:'s)?(?: (?:in|at) `?(?:" + WS_TYPES + r"/[a-z0-9.-]+|ws/[a-z0-9.-]+)`?(?:'s)?)?(?: (?:there|here))?\s*"
 )
 # An ID already inside parentheses cannot take a parenthetical gloss, so
 # a comma phrase before the closing parenthesis glosses it: `(D11 in
@@ -731,4 +817,5 @@ def require_root(root, prog):
     if not os.path.isdir(os.path.join(root, '.state')):
         sys.stderr.write("%s: no .state/ directory under %s\n" % (prog, root))
         sys.exit(2)
+    load_docs_homes(root)
     return root

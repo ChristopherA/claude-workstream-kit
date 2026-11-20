@@ -90,6 +90,17 @@
 ^tests/bare-ids-acceptance\.sh:[0-9]+:.*#(G-(AL|QG)|(AL|OLD|QG|ZZ)-[0-9]+[a-z]?)\b
 ^tests/bare-ids-acceptance\.sh:[0-9]+:.*(\$T/p/)?\.state/workstreams/feature/alpha\b
 
+# The docs-home suite: fixture workstreams docs/alpha-map and explore/beta
+# under phase QD (gate G-QD), and the bare docs type directory it builds.
+^tests/docs-home-acceptance\.sh:[0-9]+:.*#(G-QD|QD-[0-9]+)\b
+^tests/docs-home-acceptance\.sh:[0-9]+:.*\.state/workstreams/(docs/alpha-map|explore/beta|docs/)([^a-z-]|$)
+
+# The docs-home condition names the docs TYPE directory, the convention's
+# own path with no workstream in it, in the state module and the status
+# skill's failure list.
+^\.claude/scripts/workstream_state\.py:[0-9]+:.*\.state/workstreams/docs/([^a-z-]|$)
+^\.claude/skills/workstream-status/references/failures\.md:[0-9]+:.*\.state/workstreams/docs/`
+
 # The state module's gloss pattern comment names the gate form it must
 # not miss, with a fixture gate as the example.
 ^\.claude/scripts/workstream_state\.py:[0-9]+:.*#G-QG\b
