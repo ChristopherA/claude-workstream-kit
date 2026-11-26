@@ -52,7 +52,7 @@ Decided X because Y. Rationale survives the archive; record the WHY.
 
 ## Deletion Criteria
 - [ ] Verifiable condition that must hold before this workstream is archived
-- [ ] STANDING: a health condition, stamped HOLDS <date> at each re-check
+- [ ] STANDING: a health condition, stamped HOLDS <date> at each re-check, FAILS <date> when breached
 ```
 
 Frontmatter is flat `key: value` only — it is parsed with `head` and `grep`, not a YAML library. There is no `updated:` field: every workstream date the session-start hook reports is DERIVED from git history — the last commit that changed a checkbox or a Decision heading (the inbox age alone is file mtime, which a fresh clone resets) — because a hand-maintained date drifts silently, always understating, so a reader who trusts it flags active work as stale. A file that still carries the field from an earlier template is harmless and is not edited for it.

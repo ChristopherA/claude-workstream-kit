@@ -41,4 +41,4 @@ created: <YYYY-MM-DD>
 ## Deletion Criteria
 
 - [ ] <verifiable condition>
-<!-- A never-closing workstream's health condition: `- [ ] STANDING: <condition> -- HOLDS YYYY-MM-DD`, re-stamped at each re-check; the hook counts it apart from closure criteria. -->
+<!-- A never-closing workstream's health condition: `- [ ] STANDING: <condition> -- HOLDS YYYY-MM-DD`, re-stamped at each re-check, `FAILS YYYY-MM-DD` when found breached; the hook counts it apart from closure criteria. -->
