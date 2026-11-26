@@ -28,7 +28,7 @@ Route each finding before crossing the boundary. The sweep is three questions, n
 
 ## Move 1 -- Sweep
 
-Run the **capture sweep** below -- detection, cascade and synthesis, arrived handoffs included -- over this session against the durable files, and act on each finding rather than listing it: route every item to its home now, and write any synthesis-level pattern where it extends or supersedes an existing Decision or Learning.
+Run the **capture sweep** below -- detection, cascade and synthesis, arrived handoffs included -- over this session against the durable files, and act on each finding rather than listing it: route every item to its home now -- a routing is finished only when the destination names what was routed, read from the destination's end -- and write any synthesis-level pattern where it extends or supersedes an existing Decision or Learning.
 
 - A disagreement a `/workstream-status` run reported for ANOTHER workstream becomes one Backlog line in the owning workstream, with its provenance (`from /workstream-status <date>`), never a paragraph in ACTIVE.md's Now, Next or Blockers -- the hook shows a backlog line; hand-written cross-workstream prose is what the status skill replaces.
 - Synthesis is a different question from detection, not a harder pass at it; the test is whether anything in the sweep's output would change how a DIFFERENT piece of work is done -- if nothing would, the step is still owed.
@@ -38,7 +38,7 @@ Run the **capture sweep** below -- detection, cascade and synthesis, arrived han
 
 - An artifact the sweep PRODUCES outside `.state/` -- a script, a doc, a fixture -- gets its own commit in the repo proper before the state commit, and the state that cites it names the path -- a tool left in the scratchpad is invisible to the next session.
 - Update `ACTIVE.md` -- `task`, `Now`, `Next`, `Blockers` -- so the next session resumes in one read. Gloss every ID in the canonical form, `#QX-37 (the phase split question)`, with its home when it crosses a workstream or project boundary (workstreams-rule, Task IDs), in ACTIVE.md and in what you say to the user alike; `python3 .claude/scripts/workstream-record.py bare-ids <root> --text` lists what is still bare, and the file is committed when its line is absent from that output.
-- Check off any Backlog items completed this session, each with its one-line evidence (a commit, a passing command, a count).
+- Check off any Backlog items completed this session, each with its one-line evidence (a commit, a passing command, a count), after re-reading its description: each clause the deliverable did not meet is met or re-homed in the same commit, since every count anchors on the task line and none reads what it asks.
 - Mark any Learning that RESOLVED this session -- its integration target shipped, its handoff sent, its question settled -- with its disposition now, in the same commit -- in a never-closing workstream this is the moment the marker is owed, and the drain that would otherwise write it is periodic.
 - Commit the state files per the repository's own commit conventions, scoped to `.state/`; do not sweep unrelated working changes into the commit.
 
