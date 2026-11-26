@@ -48,7 +48,7 @@ Decided X because Y. Rationale survives the archive; record the WHY.
 - L1 (2026-06-11): Insight about HOW the work goes -- integration target: <where it should land>.
 
 ## Open Questions
-- OQ-1: Question (resolve at #XX-N). Mark resolved in place: ~~question~~ RESOLVED <date> via #XX-N: answer. A resolution that became a standing constraint is also promoted to a Decision — this section reads as what is NOT yet settled and is skimmed that way, while Decisions are read before work; strike-through alone is for a question that resolved into an action already taken.
+- OQ-1: Question (resolve at #XX-N, the task that decides it). Mark resolved in place: ~~question~~ RESOLVED <date> via #XX-N: answer. A resolution that became a standing constraint is also promoted to a Decision — this section reads as what is NOT yet settled and is skimmed that way, while Decisions are read before work; strike-through alone is for a question that resolved into an action already taken.
 
 ## Deletion Criteria
 - [ ] Verifiable condition that must hold before this workstream is archived
