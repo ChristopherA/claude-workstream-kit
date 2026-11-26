@@ -76,7 +76,7 @@ Prose in `.state/` files is HARD-WRAPPED at roughly 70 columns. This is the oppo
 
 Wherever a session verifies a claim, it first names what KIND of claim it is and picks the check from the kind. "Verify" with no named target resolves to re-reading the record by default, because re-reading is what is in front of you and it feels like checking — and the session that has just written a claim is the least able to see which kind it wrote. The kinds that recur, and the check each wants:
 
-- **A completion note's evidence** — read what the cited suite or command actually asserts, or write the missing assertion. A passing run is true and says nothing about whether the behaviour is among what it tests.
+- **A completion note's evidence** — read what the cited suite or command actually asserts, or write the missing assertion; re-run a cited command as written before the note is committed. A passing run is true and says nothing about whether the behaviour is among what it tests.
 - **A recorded count, site inventory, or enumeration** — re-derive it from the tree using the behaviour's own vocabulary; it records where the author looked, not where the thing is. An enumeration one item short reads as complete, because every item in it is true and nothing marks the absence, so hold the requirement's list against the system's list and count.
 - **State that refers to other state** — a citation, an ID, a path — open the cited place. Counting entities proves arrival, never resolution or placement.
 - **A defect list about pure code** — execute the code against the format's full case set; reading supplies its inputs from the same head that wrote the list.
