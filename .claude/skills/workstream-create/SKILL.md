@@ -28,7 +28,7 @@ Use AskUserQuestion when presenting choices (type, split proposals); use prose f
 
 ## Move 2 — Write the files
 
-Create `.state/workstreams/<type>/<name>/workstream.md` from `templates/workstream.md` with the interview content, the critical-path line filled with the order the interview gave and nothing else. Load-bearing material from the conversation goes INTO the file (Purpose, Decisions, Open Questions) — never into side files that won't survive.
+Create `.state/workstreams/<type>/<name>/workstream.md` from `templates/workstream.md` with the interview content, the critical-path line filled with the order the interview gave and nothing else. Quote the user's request under `## Asked` as they said it, trimmed but never paraphrased: Purpose is your paraphrase, and every later check that reads it -- review's done condition, close's presentation -- inherits whatever drifted when you wrote it, so the Asked text is what it is held against. Load-bearing material from the conversation goes INTO the file (Purpose, Decisions, Open Questions) — never into side files that won't survive.
 
 Update `.state/ACTIVE.md` (template: `templates/ACTIVE.md`): point it at the new workstream with the first task, unless another workstream is currently active — then ask which should be active as its OWN question after the review gate's approval, never as a third option on the approval question: those are two dimensions, and a composite option forces a redo.
 

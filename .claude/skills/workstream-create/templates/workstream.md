@@ -11,6 +11,11 @@ created: <YYYY-MM-DD>
 
 **Critical path.** <Order only -- the phases or tasks that unblock the rest; status and measurements live on the gate line.>
 
+## Asked
+
+"<The user's request as they said it -- quoted and trimmed, never paraphrased.>"
+<!-- A section of its own so nothing that reads the Purpose reads it: a quoted request can carry a word the NO-RESUME flag or the done-sentence pick would take for the workstream's own. -->
+
 ## Backlog
 
 ### <Phase Name> (<XX>)

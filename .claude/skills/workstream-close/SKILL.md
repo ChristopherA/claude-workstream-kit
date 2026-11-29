@@ -24,7 +24,7 @@ A workstream ABSORBED by a decision taken elsewhere is a closure too, and runs t
 
 ## Move 2 — Narrative summary
 
-Present: (1) the Purpose verbatim from workstream.md, (2) what was actually accomplished, with pointers to the artifacts and commits, (3) why it is ready to close, (4) what remains open after archive and where each open item goes — as a task-level map, one open task per line, each named against the successor task that now holds it or dropped by name, never a container-level statement that the scope moved — a task the map missed is unrecoverable once the directory is removed. Lead with anything NOT done. Name every reference that crosses a workstream or project boundary with a few words saying what it is (workstreams-rule, Task IDs), in ACTIVE.md and in what you say to the user alike.
+Present: (1) the Purpose verbatim from workstream.md, with the `## Asked` request beside it when the file has one, (2) what was actually accomplished, with pointers to the artifacts and commits, (3) why it is ready to close, (4) what remains open after archive and where each open item goes — as a task-level map, one open task per line, each named against the successor task that now holds it or dropped by name, never a container-level statement that the scope moved — a task the map missed is unrecoverable once the directory is removed. Lead with anything NOT done. Name every reference that crosses a workstream or project boundary with a few words saying what it is (workstreams-rule, Task IDs), in ACTIVE.md and in what you say to the user alike.
 
 ## Move 3 — Extraction (delegated)
 
