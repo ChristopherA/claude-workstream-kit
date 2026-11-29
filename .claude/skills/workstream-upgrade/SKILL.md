@@ -31,7 +31,7 @@ The path comes from `WORKSTREAM_KIT_DIR` in `.claude/settings.json`'s `env`, whi
 
 ## Move 3 — Confirm the target
 
-The target is this project's root, `git rev-parse --show-toplevel`. Show the path. It should carry `.claude/workstream-kit.version`; if it does not, this is a first install rather than an upgrade -- say so and confirm before continuing.
+The target is this project's root, `git rev-parse --show-toplevel`. Show the path. It should carry `.claude/workstream-kit.version`; if it does not, this is a first install rather than an upgrade. When `.claude/` already holds hooks, rules or workstream state of its own, STOP: the project runs another convention, and adopting the kit there is a conversion rather than an install, which this skill does not do -- follow your user- or project-level instructions for converting it, and with none, say so and ask. Otherwise say it is a first install and confirm before continuing.
 
 ## Move 4 — Preview, writing nothing
 
