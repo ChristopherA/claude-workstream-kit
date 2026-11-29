@@ -113,6 +113,14 @@ check "the route form carries the handoff text at the filing commit" \
 check "it says how a later build reads the deleted file" \
   'printf "%s" "$STEP4" | grep -qF "git show <sha>:<path>"'
 
+echo "== handoff: a file amended after its filing is triaged, not deleted"
+STEP5=$(grep -F '5. **Delete each fully processed file**' "$HANDOFF" || true)
+check "Receive step 5 is found" '[ -n "$STEP5" ]'
+check "it compares each file with its filing before deleting" \
+  'printf "%s" "$STEP5" | grep -qF "git diff --quiet HEAD -- <file>"'
+check "it deletes with git rm and never -f" \
+  'printf "%s" "$STEP5" | grep -qF "Delete with \`git rm <file>\`, never \`-f\`"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
