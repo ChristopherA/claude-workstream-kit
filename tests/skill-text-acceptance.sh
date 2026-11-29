@@ -140,6 +140,15 @@ check "the inward sweep also counts D-, L- and OQ-numbers outside .state/" \
 check "Move 5 names the legend for a densely citing document" \
   'printf "%s" "$M5C" | grep -q "takes a one-paragraph legend naming the tag"'
 
+echo "== workstream-status: gate-touching disagreements first"
+STATUS="$KIT_DIR/.claude/skills/workstream-status/SKILL.md"
+M4S=$(awk '/^## Move 4/{on=1; next} on && /^## /{exit} on' "$STATUS")
+check "Move 4 is found" '[ -n "$M4S" ]'
+check "it lists a disagreement touching an irreversible or shared-visible gate first" \
+  'printf "%s" "$M4S" | grep -q "List first every disagreement that touches an irreversible or shared-visible gate"'
+check "it keeps Move 3 declining to rank chains" \
+  'grep -q "Priority is not derived" "$STATUS"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
