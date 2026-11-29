@@ -85,6 +85,15 @@ check "it reports and edits nothing" \
 check "the description names the step" \
   'awk "/^---/{n++} n==1" "$UPGRADE" | grep -q "may have made false"'
 
+echo "== workstream-create: a minted phase code meets the public sweep"
+CREATE="$KIT_DIR/.claude/skills/workstream-create/SKILL.md"
+M2=$(awk '/^## Move 2/{on=1; next} on && /^## /{exit} on' "$CREATE")
+check "Move 2 is found" '[ -n "$M2" ]'
+check "it runs a line holding the new code through a configured sweep" \
+  'printf "%s" "$M2" | grep -qF "run a line holding the new code (\`#XX-1\`) through it"'
+check "it says so at creation when the sweep does not flag the code" \
+  'printf "%s" "$M2" | grep -q "say so at creation and name the list the code must join"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
