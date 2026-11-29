@@ -36,6 +36,7 @@ Verify each recorded disposition rather than trusting it, by what it cites:
 - A task DESCRIPTION: inside `.state/` however landed it reads, and Move 2 removes exactly that text — a completion note is the only part of a record safe to cite.
 - An Open Question: never lands, since an OQ resolves into a decision rather than an artifact — treat it as unrouted and write the substance to a file.
 - A file this project does not GOVERN — an installed copy, a generated file, a vendored template: provisional until the change reaches whatever governs the file; verify it there.
+- A marker CARRIED in from another record — by a merge of diverged lines, a migration, a split, or a condensation of entries written elsewhere: verify it at its destination before the rewrite writes it, because carrying a marker authors it anew, and a check left to the next drain comes after the marker has already been read as true.
 
 Sweep every entry instead of reconstructing where the last pass stopped — an already-applied item simply reads present, so a full pass is self-correcting. Where a named target sits under a dot-directory, `workstream-record.py cites <project root> <needle> --repo` reaches it; a default `rg` sweep skips `.claude/` and returns falsely clean.
 
