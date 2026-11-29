@@ -130,6 +130,16 @@ check "it reads the file against itself" \
 check "it cites each stated figure or routing and reads the other records returned" \
   'printf "%s" "$M2R" | grep -qF "cites <project root> '"'"'<the figure or task ID>'"'"'"'
 
+echo "== workstream-close: Decision, Learning and Open Question numbers outside .state/"
+CLOSE="$KIT_DIR/.claude/skills/workstream-close/SKILL.md"
+M3C=$(awk '/^## Move 3/{on=1; next} on && /^## /{exit} on' "$CLOSE")
+M5C=$(awk '/^## Move 5/{on=1; next} on && /^## /{exit} on' "$CLOSE")
+check "Moves 3 and 5 are found" '[ -n "$M3C" ] && [ -n "$M5C" ]'
+check "the inward sweep also counts D-, L- and OQ-numbers outside .state/" \
+  'printf "%s" "$M3C" | grep -qF "search for this workstream'"'"'s \`D<n>\`, \`L<n>\` and \`OQ-<n>\` forms"'
+check "Move 5 names the legend for a densely citing document" \
+  'printf "%s" "$M5C" | grep -q "takes a one-paragraph legend naming the tag"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
