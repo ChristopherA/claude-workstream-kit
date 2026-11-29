@@ -94,6 +94,17 @@ check "it runs a line holding the new code through a configured sweep" \
 check "it says so at creation when the sweep does not flag the code" \
   'printf "%s" "$M2" | grep -q "say so at creation and name the list the code must join"'
 
+echo "== a question pinned to a gate reaches the gate's summary"
+GATE=$(grep -F -- '- `#G-` checkpoints: re-list the intake' "$WORK" || true)
+check "the checkpoint bullet is found" '[ -n "$GATE" ]'
+check "it lists the questions naming the gate with cites --section" \
+  'printf "%s" "$GATE" | grep -qF "cites <project root> '"'"'<gate ID>'"'"' --section '"'"'Open Questions'"'"'"'
+check "it carries every unresolved one into the summary" \
+  'printf "%s" "$GATE" | grep -q "carrying into it every unresolved Open Question that names the gate"'
+TPL="$KIT_DIR/.claude/skills/workstream-create/templates/workstream.md"
+check "the create template pairs a pinned question with its host line" \
+  'grep -q "name the question on that task.s or gate.s own line" "$TPL"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"

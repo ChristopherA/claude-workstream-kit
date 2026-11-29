@@ -42,6 +42,7 @@ created: <YYYY-MM-DD>
 ## Open Questions
 
 <!-- - OQ-1: question (resolve at #XX-N, the task that decides it) -->
+<!-- In the same commit, name the question on that task's or gate's own line with a few words of its substance: the pointer runs one way, and a summary built from the host line drops what it cannot see. -->
 
 ## Deletion Criteria
 
