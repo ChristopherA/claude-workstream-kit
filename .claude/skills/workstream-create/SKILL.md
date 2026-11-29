@@ -34,6 +34,8 @@ Update `.state/ACTIVE.md` (template: `templates/ACTIVE.md`): point it at the new
 
 ## Move 3 — Review gate
 
+Before showing it, trace the Asked text: take each thing it asks for and name the task or deletion criterion that covers it. Anything with no home is added, or named out of scope in Purpose -- never dropped silently, because condensing a request into tasks loses items far more often than it invents them, and a missing item leaves nothing behind to notice.
+
 Show the drafted workstream.md by reproducing its content in the message itself. Printing it from a tool call does not show it to anyone: that output is displayed to you and not reliably to the user, so an agent can satisfy "show the draft" to its own eyes and present a gate the user cannot review. A summary of the draft is not the draft — the user is approving specific wording, and paraphrase is exactly what a review gate exists to bypass. Then the user approves or directs edits; iterate until approved.
 
 ## Move 4 — Commit
