@@ -74,6 +74,17 @@ M3B=$(awk '/^## Move 3b/{on=1; next} on && /^## /{exit} on' "$EXTRACT")
 check "Move 3b orders condensing before the tag and the dry run" \
   'case "$M3B" in *"Order the work so the refusals are few"*"Tag the current commit"*) true ;; *) false ;; esac'
 
+echo "== workstream-upgrade: notes the release may have made false"
+UPGRADE="$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md"
+M8=$(awk '/^## Move 8/{on=1; next} on && /^## /{exit} on' "$UPGRADE")
+check "Move 8 is found" '[ -n "$M8" ]'
+check "it searches .state/ for the workaround vocabulary with context" \
+  'printf "%s" "$M8" | grep -qF "rg -n -i -C1 '"'"'kit defect|false positive|until the kit|workaround'"'"' .state/"'
+check "it reports and edits nothing" \
+  'printf "%s" "$M8" | grep -q "reports and edits nothing"'
+check "the description names the step" \
+  'awk "/^---/{n++} n==1" "$UPGRADE" | grep -q "may have made false"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"

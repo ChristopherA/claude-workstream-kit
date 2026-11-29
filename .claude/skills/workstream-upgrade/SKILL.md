@@ -4,7 +4,8 @@ description: >-
   Upgrades the installed claude-workstream-kit in this project from a kit
   checkout: refresh the checkout, preview with install.sh --dry-run, stop
   on any locally edited payload file, stash uncommitted work AFTER the
-  preview, apply, commit the kit-owned changes, restore the stash.
+  preview, apply, commit the kit-owned changes, restore the stash, then
+  show the notes about the kit that the release may have made false.
   WHEN: the session-start hook's `Kit:` line reports the installed
   version behind the kit checkout's; the user says "/workstream-upgrade",
   "upgrade the kit", "update the workstream kit".
@@ -70,3 +71,13 @@ Several projects in one pass do this per project -- stash, apply, commit, restor
 `git stash pop`, then `git status --short` to confirm the work came back. A conflict here is a finding rather than a nuisance: the stashed work touched a file the upgrade also changed, which is a locally edited payload file that never reached the kit. Resolve it, then route the edit to the kit the way your user- or project-level instructions direct, or as an issue on the kit repository when they name no route, rather than re-applying it in place, or the same conflict returns at every upgrade.
 
 The session-start hook and the skills are read at the next session start and the next invocation, so a session that upgraded itself keeps running on the old text until then; say so.
+
+## Move 8 — Show the notes the release may have made false
+
+A project writes down how it works around a kit defect while it waits for the fix: a Learning saying to read a check's rows as false positives, an `ACTIVE.md` caveat calling them a kit defect. The upgrade that ships the fix leaves those notes in place, because existing `.state/` is never overwritten, and the next session is then told to dismiss a check that is now right. Search the project's state for the vocabulary such notes use:
+
+```sh
+rg -n -i -C1 'kit defect|false positive|until the kit|workaround' .state/
+```
+
+Read each hit's paragraph, since a wrapped line can carry the phrase on one line and the kit on the next, and show the user the hits that are about the kit, beside the version just installed. Most hits are about the project's own work and are passed over. Whether a note is now false is the project's call, so this move reports and edits nothing; a note the user confirms is stale is corrected as ordinary state work, in its own commit.
