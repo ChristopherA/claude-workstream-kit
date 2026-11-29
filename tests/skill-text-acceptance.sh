@@ -121,6 +121,15 @@ check "it compares each file with its filing before deleting" \
 check "it deletes with git rm and never -f" \
   'printf "%s" "$STEP5" | grep -qF "Delete with \`git rm <file>\`, never \`-f\`"'
 
+echo "== workstream-review: the file read against itself"
+REVIEW="$KIT_DIR/.claude/skills/workstream-review/SKILL.md"
+M2R=$(awk '/^## Move 2/{on=1; next} on && /^## /{exit} on' "$REVIEW")
+check "the still-true scan is found" '[ -n "$M2R" ]'
+check "it reads the file against itself" \
+  'printf "%s" "$M2R" | grep -q "Read the file against ITSELF as well"'
+check "it cites each stated figure or routing and reads the other records returned" \
+  'printf "%s" "$M2R" | grep -qF "cites <project root> '"'"'<the figure or task ID>'"'"'"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
