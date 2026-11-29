@@ -105,6 +105,14 @@ TPL="$KIT_DIR/.claude/skills/workstream-create/templates/workstream.md"
 check "the create template pairs a pinned question with its host line" \
   'grep -q "name the question on that task.s or gate.s own line" "$TPL"'
 
+echo "== handoff: a routed item cites the filing commit"
+STEP4=$(grep -F '4. **Triage per item**' "$HANDOFF" || true)
+check "Receive step 4 is found" '[ -n "$STEP4" ]'
+check "the route form carries the handoff text at the filing commit" \
+  'printf "%s" "$STEP4" | grep -qF "(from <source>, <date>; the handoff text at <sha>)"'
+check "it says how a later build reads the deleted file" \
+  'printf "%s" "$STEP4" | grep -qF "git show <sha>:<path>"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"

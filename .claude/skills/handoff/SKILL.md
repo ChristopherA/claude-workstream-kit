@@ -61,6 +61,6 @@ Pre-flight, before triage:
 
 Then:
 
-4. **Triage per item**, with the user when interactive: **do now** (small, in scope; re-read the item whole before calling it done, and route any clause the work did not meet), **route** to a workstream backlog as `- [ ] #XX-N: <task> (from <source>, <date>)`, or **decline** with rationale — if the sender needs to know, reply with a handoff back.
+4. **Triage per item**, with the user when interactive: **do now** (small, in scope; re-read the item whole before calling it done, and route any clause the work did not meet), **route** to a workstream backlog as `- [ ] #XX-N: <task> (from <source>, <date>; the handoff text at <sha>)`, `<sha>` the filing commit, so a build that later needs the sender's words verbatim reads them with `git show <sha>:<path>` once step 5 has deleted the file, or **decline** with rationale — if the sender needs to know, reply with a handoff back.
 5. **Delete each fully processed file** — items routed into a backlog count as processed — and commit as a RECEIVE: the diff deletes the file, and the title says what was triaged. A receive commit that deletes nothing is a filing wearing the wrong name.
 6. **An aging inbox** (the hook reports oldest age) is state to reconcile, not background noise — triage before new task work.
