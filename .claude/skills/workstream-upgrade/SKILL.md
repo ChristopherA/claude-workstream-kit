@@ -33,6 +33,12 @@ The path comes from `WORKSTREAM_KIT_DIR` in `.claude/settings.json`'s `env`, whi
 
 The target is this project's root, `git rev-parse --show-toplevel`. Show the path. It should carry `.claude/workstream-kit.version`; if it does not, this is a first install rather than an upgrade. When `.claude/` already holds hooks, rules or workstream state of its own, STOP: the project runs another convention, and adopting the kit there is a conversion rather than an install, which this skill does not do -- follow your user- or project-level instructions for converting it, and with none, say so and ask. Otherwise say it is a first install and confirm before continuing.
 
+A version file does not by itself make the target a consumer. Stop and ask when any of these holds:
+
+- The payload under `.claude/` exists but git does not track it (`git ls-files .claude/scripts` prints nothing): a stray copy, and the upgrade commit would add dozens of files rather than the few a release changes.
+- `.claude/CLAUDE.md` has no `<!-- workstream-kit:begin -->` block but agent rules of its own: the project may govern its sessions some other way.
+- The checkout does not hold its remote's tip (`git ls-remote origin HEAD`, then `git merge-base --is-ancestor <tip> HEAD`): an upgrade committed here lands on history the project's other checkouts have moved past.
+
 ## Move 4 — Preview, writing nothing
 
 Run `sh <kit>/install.sh --dry-run <project root>` and show the whole report (README, What the dry run reports). The preview's exit code is part of the report, not a failure: 0 in sync, 1 drift or a behind stamp (the expected code before any upgrade), 2 usage, 3 a payload the target's git cannot track — so never chain it with `&&`, and read the code as a finding. Then act on it:
@@ -49,7 +55,7 @@ The order is load-bearing: **the stash comes after the preview, never before it.
 
 Then `sh <kit>/install.sh <project root>`. It copies the payload, merges the hook registration and the kit path into `settings.json`, and re-stamps `workstream-kit.version` and `workstream-kit.source`. Existing `.state/` is never overwritten; a seed file that is missing (`.state/PROJECT.md` most often) is restored AND STAGED, so expect it in the index afterwards.
 
-Several projects in one pass do this per project -- stash, apply, commit, restore, then the next. Never carry one stash across two repositories.
+Several projects in one pass do this per project -- stash, apply, commit, restore, then the next. Never carry one stash across two repositories. Each target passes Move 3 on its own, and a target another Claude Code session is working is skipped and named, not upgraded: a commit there lands on a tree that session did not pre-flight.
 
 ## Move 6 — Review and commit the kit-owned changes
 
