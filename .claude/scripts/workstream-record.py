@@ -35,8 +35,11 @@ lines and cross-workstream references in .state/ACTIVE.md, and a
 per-field corpus-coverage count.
 
 `cites` is the citation sweep four skills prescribe and none gave a
-command for: every block under .state/ (the whole tree minus .git with
---repo) that carries a needle, folded so a multi-word needle straddling
+command for: every block of a .md file under .state/ (of every .md
+file in the whole tree minus .git with --repo; scripts and other
+non-markdown files are never read, so a --repo zero says nothing about
+them -- pair it with `rg --hidden --no-ignore <needle>`) that carries
+a needle, folded so a multi-word needle straddling
 a wrap still matches, each hit with its file, line, section, the
 Backlog ID whose block it sits in, whether it is inside a strike, and
 the hold verb preceding it in the sentence. A needle shaped like an ID
