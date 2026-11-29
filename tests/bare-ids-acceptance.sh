@@ -126,6 +126,9 @@ check "inside parentheses, no comma gloss or a comma before only an id is still 
 check "a comma phrase OUTSIDE parentheses does not gloss" '[ "$(printf "D11, the split, is decided\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "1" ]'
 check "a back-reference (there, here) between id and gloss passes, and without a gloss is bare" '[ "$(printf "D12 there (the call) and #QX-3 here (the split)\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "0" ] && [ "$(printf "D12 there is the call\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "1" ]'
 check "a backticked home with no gloss after it is still bare" '[ "$(printf "#QX-3 in \`project/tier\` waits\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "1" ]'
+check "a project home between id and gloss passes, plain, backticked and with its workstream" '[ "$(printf "#QX-3 in other-proj (the split), D12 in \`other_proj\` (the call) and #QX-4 in other-proj'"'"'s feature/tier (the move)\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "0" ]'
+check "a project home with no gloss after it is still bare" '[ "$(printf "#QX-3 in other-proj waits\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "1" ]'
+check "an ordinary word after in is no home, so the id stays bare" '[ "$(printf "#QX-3 in progress (the split) and D12 in the (call)\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "2" ]'
 
 echo "== A question resolved in place is not live content"
 mkdir -p "$T/oq/.state/workstreams/feature/alpha"
