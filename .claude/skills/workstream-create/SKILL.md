@@ -19,7 +19,7 @@ Before starting, check `.state/workstreams/` for an existing workstream that alr
 
 Ask one question at a time, only for ground the request has not already covered, and let each answer shape the next. Required ground:
 
-1. **Purpose** — what this is and what done means. If the answer fits a single session, recommend skipping the workstream.
+1. **Purpose** — what this is, what done means, and what it must NOT do (the template's scope boundaries; ask, don't infer them). If the answer fits a single session, recommend skipping the workstream.
 2. **Type** — explore / feature / fix / project / maintain / docs, and a short kebab-case name.
 3. **Deletion criteria** — the verifiable conditions that gate closure. Push for checkable phrasings (artifact exists, test passes, decision documented).
 4. **First tasks** — the first phase's tasks plus its `#G-` checkpoint. Don't over-plan: explore/ and maintain/ workstreams discover their scope through practice; an explore/ workstream should reach a user checkpoint within 2-3 sessions — if it can't be phrased that way, propose splitting it. An intake task that waits on another project's output names in its own description what the deliverable must carry: a bare "receive X from Y" reads as tracked on both sides and is not, because the two tasks were written independently and only the receiver knows what the thing has to contain.
