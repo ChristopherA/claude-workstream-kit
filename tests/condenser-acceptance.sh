@@ -178,6 +178,8 @@ A local D4 the foreign D4 must not be read as.
 - L7 (2026-01-01): A reload can stand in for a relaunch. The reload command activates pending changes. A middle sentence that goes. VERIFIED 2026-01-04: it does; the new version was served.
 - L8 (2026-01-01): The probe misreads a stale cache. The cache notes belong with the probe's own notes. It goes in the probe's notes -- integration target: \`h.md\`. APPLIED 2026-01-10 to \`h.md\`.
 - L9 (2026-01-01): The handoff reached its inbox. A sentence naming the docs-site inbox that goes. VERIFIED 2026-01-04: received there that day and triaged.
+- L10 (2026-01-01): The rule needs a sweep clause. It should read: sweep before condensing. Integration target: that sentence in \`rules/sweep.md\`. APPLIED 2026-01-10 to \`rules/sweep.md\`.
+- L11 (2026-01-01): A relative clause is not a pointer. A middle sentence that goes. Integration target: \`k.md\`, the file section that holds the clause list. APPLIED 2026-01-10 to \`k.md\`.
 
 ## Open Questions
 - OQ-1: ~~Which meter is read?~~ RESOLVED 2026-01-10 via #BD-32 (pick the meter): the left one.
@@ -403,6 +405,10 @@ check "L3's statement survives whole past an unquoted %G? (not cut at the questi
 check "L4's statement survives whole past 'e.g.'" \
   "grep -A2 '^- L4 ' \"$W\" | tr '\\n' ' ' | tr -s ' ' | grep -qF 'e.g. the record script, over a hand count.' && ! grep -A2 '^- L4 ' \"$W\" | grep -q 'middle sentence'"
 check "L5, the control, still condenses" "! grep -A2 '^- L5 ' \"$W\" | grep -q 'middle sentence'"
+check "L10, whose kept target says 'that sentence' after the quoted sentence is dropped, is left whole and reported" \
+  "entry L10 | grep -qF 'It should read: sweep before condensing.' && grep -E '^SKIPPED L10:' \"$T/learn.txt\" | grep -qF \"('that sentence')\""
+check "L11, whose kept target holds a relative 'that' ('section that holds'), still condenses (the control)" \
+  "! grep -q '^SKIPPED L11:' \"$T/learn.txt\" && ! entry L11 | grep -q 'middle sentence'"
 
 echo "== learnings: the last marker decides"
 # A terminal marker followed by QUEUED reopened the entry; the condenser

@@ -102,7 +102,7 @@ An entry is read whole, its indented follow-on paragraphs included.
 A terminal entry is also left whole, and reported `SKIPPED L<n>`, when
 a kept sentence after a dropped one opens on neither a disposition
 marker nor an integration target, or points back (`that task`,
-`there`, `it` as its subject, a count such as `all three`) at one the
+`that sentence`, `there`, `it` as its subject, a count such as `all three`) at one the
 condensation drops, when no kept sentence names a file or commit and
 a dropped one does (the only record of where the finding lives), or
 when some text cites it for its note; `--keep L<n>` leaves any entry
@@ -1514,10 +1514,17 @@ def prose_span(text, offset):
 
 # A kept sentence that points BACK -- `Integration target: that task.`,
 # `received there` -- names nothing once the sentence before it is
-# dropped, and still reads as a routing.
+# dropped, and still reads as a routing. The nouns are a list and not
+# `that` before any word: over every consumer's Learnings on 2026-11-29
+# the list with the parts of a document added (`that sentence`, `that
+# section`, `this check`) newly flagged 7 entries, each a real pointer,
+# while `that` before any word flagged 57, nearly all a relative
+# `that` (`a task that has`) or `this session`.
 BACKREF_RE = re.compile(
     r"\b(?:that|this|the same|the above)\s+(?:task|item|file|commit|workstream|project|handoff|entry|"
-    r"decision|gate|issue|rule|skill|one|place|destination|target|repository|repo)\b"
+    r"decision|gate|issue|rule|skill|one|place|destination|target|repository|repo|"
+    r"sentence|paragraph|line|clause|note|section|passage|text|wording|change|fix|finding|check|test|"
+    r"step|move|report|question|point|case|bullet|phrase|marker|learning|record)s?\b"
     r"|\bthere\b(?!\s+(?:is|are|was|were|will|would|has|have|had|being|be)\b)|\babove\b", re.I)
 # `it` points back only as a kept sentence's SUBJECT -- opening it, or
 # right after its marker and date (`VERIFIED 2026-01-04: it does;`) --
