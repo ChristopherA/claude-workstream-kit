@@ -142,9 +142,23 @@ gate_ready() {
 }
 
 # The frontmatter and the Purpose section -- where a paused workstream
-# says what resumes it, and the only text the NO-RESUME check reads.
+# says what resumes it, and the only text the NO-RESUME check reads. HTML
+# comments are dropped: the create template's guidance under the Purpose
+# placeholder says "what resumes it", so a paused workstream that kept the
+# comment was never flagged.
 head_through_purpose() {
-  awk '/^## / && $0 !~ /^## Purpose/ {exit} {print}' "$1"
+  awk '
+    function strip(s,   a, b) {
+      while ((a = index(s, "<!--")) > 0) {
+        b = index(substr(s, a + 4), "-->")
+        if (b == 0) { inc = 1; return substr(s, 1, a - 1) }
+        s = substr(s, 1, a - 1) substr(s, a + 4 + b + 2)
+      }
+      return s
+    }
+    /^## / && $0 !~ /^## Purpose/ {exit}
+    inc { e = index($0, "-->"); if (e == 0) next; $0 = substr($0, e + 3); inc = 0 }
+    { print strip($0) }' "$1"
 }
 
 file_kb() { echo $(( $(wc -c < "$1" | tr -d ' ') / 1024 )); }

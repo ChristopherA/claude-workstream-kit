@@ -195,7 +195,7 @@ from workstream_state import (  # noqa: E402
     split_sentences, state_files, strip_frontmatter, workstream_id, SIZE_BYTES,
     CROSS_REF_WS_RE as _WS_RE, TASK_ID_RE,
     bare_ids, blank_fences, purpose_paragraphs_for_gloss, TASK_ID_FORM, GATE_ID_FORM,
-    without_comments, open_question, misplaced_markers,
+    without_comments, open_question, misplaced_markers, HTML_COMMENT_RE,
     CHECKBOX_HASH_RE, BREACH_RE, standing_state, ENTRY_FORMS,
     WS_TYPES, HomeRE,
 )
@@ -230,12 +230,17 @@ def purpose_fields(lines):
     the last sentence of the Purpose's own prose -- the text before any
     critical-path paragraph or heading the section holds."""
     section = extract_section(lines, r'^##\s+Purpose\s*$')
+    # An HTML comment is the template's guidance, not the workstream's
+    # text: the create template's note under the Purpose placeholder was
+    # returned as the done sentence (`-->`) of a filled template.
+    _, kept = without_comments('', [text for _, text in section])
+    texts = [HTML_COMMENT_RE.sub(' ', text) for text in kept]
     own = []
-    for _, text in section:
+    for text in texts:
         if PURPOSE_END_RE.match(text):
             break
         own.append(text)
-    joined = ' '.join(text.strip() for _, text in section if text.strip())
+    joined = ' '.join(text.strip() for text in texts if text.strip())
     sentences = split_sentences(joined)
     if not sentences:
         return {"first": "", "done": ""}

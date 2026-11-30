@@ -437,6 +437,34 @@ echo "Fixture again." >> "$U/.state/ACTIVE.md"
 OUTU=$(CLAUDE_PROJECT_DIR="$U" sh "$HOOK")
 check "an ACTIVE.md commit resets the count" "! printf '%s\n' \"\$OUTU\" | grep -q 'commits changed workstream files'"
 
+echo "== A template comment in the Purpose does not count as a resume trigger"
+P="$T/pcomment"
+mkdir -p "$P/.state/workstreams/feature/kept" "$P/.state/workstreams/feature/named"
+(
+  cd "$P"
+  git init -q -b main
+  git config user.name "kit tests"; git config user.email "tests@example.invalid"
+  git config commit.gpgsign false
+)
+for n in kept named; do mk_ws "$P/.state/workstreams/feature/$n/workstream.md" feature paused 1 0 0; done
+# Both keep the create template's guidance comment; only named adds its own trigger.
+for n in kept named; do
+  sed 's/^a reflow may rewrap without changing any task\.$/&\
+<!-- A paused workstream says here what resumes it; the hook'"'"'s NO-RESUME flag reads only the frontmatter and this section. -->/' \
+    "$P/.state/workstreams/feature/$n/workstream.md" > "$P/w.tmp" && mv "$P/w.tmp" "$P/.state/workstreams/feature/$n/workstream.md"
+done
+sed 's/^a reflow may rewrap without changing any task\.$/& Resume when the vendor ships./' \
+  "$P/.state/workstreams/feature/named/workstream.md" > "$P/w.tmp" && mv "$P/w.tmp" "$P/.state/workstreams/feature/named/workstream.md"
+printf -- '---\nworkstream: none\ntask: none\n---\n' > "$P/.state/ACTIVE.md"
+( cd "$P" && commit_at "$OLDER" 'paused long ago' )
+OUTP=$(CLAUDE_PROJECT_DIR="$P" sh "$HOOK")
+check "fixture: the kept workstream's only resume word is inside the comment" \
+  "grep -c 'resum' \"\$P/.state/workstreams/feature/kept/workstream.md\" | grep -qx 1 && grep -q '<!--.*resumes it' \"\$P/.state/workstreams/feature/kept/workstream.md\""
+check "a paused workstream whose Purpose holds only the template comment is flagged NO-RESUME" \
+  "printf '%s\n' \"\$OUTP\" | grep -q 'feature/kept.*NO-RESUME'"
+check "control: the same comment beside a named trigger is not flagged" \
+  "printf '%s\n' \"\$OUTP\" | grep -q 'feature/named' && ! printf '%s\n' \"\$OUTP\" | grep -q 'feature/named.*NO-RESUME'"
+
 echo "== Degenerate inputs"
 rm -rf "$T/.state/workstreams"
 check "no workstreams: exits 0, prints no roster" \

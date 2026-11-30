@@ -673,6 +673,14 @@ check "record scores L1 and L2 terminal and L3 alone undispositioned" \
 check "fires counts one undispositioned Learning, not two" \
   'python3 "$SCRIPT" fires "$T/tail" | grep -q "undispositioned Learnings.*1" && ! python3 "$SCRIPT" fires "$T/tail" | grep -q "undispositioned Learnings.*2"'
 
+echo "== An HTML comment under the Purpose is guidance, not the done sentence"
+mkdir -p "$T/pcomment/.state/workstreams/feature/p"
+printf -- '---\nname: p\ntype: feature\nstatus: active\n---\n## Purpose\nBuild the thing. Stop when it ships.\n<!-- A paused workstream says here what resumes it; the hook reads this section. -->\n\n## Backlog\n- [ ] #PC-1: a task\n' > "$T/pcomment/.state/workstreams/feature/p/workstream.md"
+check "purpose.done is the Purpose's last prose sentence, not the comment" \
+  '[ "$(python3 "$SCRIPT" record "$T/pcomment" | jq -r ".workstreams[0].purpose.done")" = "Stop when it ships." ]'
+check "purpose.first is unchanged by the comment (control)" \
+  '[ "$(python3 "$SCRIPT" record "$T/pcomment" | jq -r ".workstreams[0].purpose.first")" = "Build the thing." ]'
+
 echo "== Missing .state exits 2 (not merely non-zero)"
 mkdir -p "$T/nostate-root"
 check "the nostate fixture genuinely has no .state directory" '[ ! -d "$T/nostate-root/.state" ]'
