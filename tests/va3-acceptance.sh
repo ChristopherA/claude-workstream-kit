@@ -26,10 +26,20 @@
 #                              git config --global user.email <email>
 # On a clean account, ~/.claude holds nothing beyond what /login creates.
 #
+# The login is VERIFIED, not assumed: before the fixture is touched, one
+# bounded `claude -p` must answer (VA3_LOGIN_TIMEOUT seconds, default 120).
+# Every file-level signal said logged in on a target whose account was not
+# usable, and only the first session found it, mid-run. Signing is not a
+# prerequisite: the fixture repository sets commit.gpgsign=false itself and
+# says so, since a signing prompt nobody can answer hung every session on a
+# target that signs by default, and each fell back to unsigned on its own.
+#
 # Outcomes: exit 0 with ALL CHECKS PASS; exit 1 with FAILURES; exit 2 with
 # HELD AT A GATE, which means the closure session stopped at a gate it was
 # right to hold, so the archive checks were not exercised and the run is not
-# evidence either way. A HELD run is a scenario problem, never a kit regression.
+# evidence either way. A HELD run is a scenario problem, never a kit
+# regression. Exit 3 with PRE-FLIGHT FAILED: the login check did not answer,
+# and nothing was set up.
 set -eu
 
 KIT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -73,9 +83,33 @@ closing_paragraph() {
   awk 'BEGIN{RS=""} /[.!?]/ && NF >= 6 {p=$0} END{if (p != "") print p; else exit 1}' "$1" || tail -n 8 "$1"
 }
 
+# The login pre-flight. The call runs in the background with its output in
+# files and a watchdog that kills it, so a hung login cannot hold the run.
+echo "== Pre-flight: a logged-in Claude Code answers"
+LOGIN_TIMEOUT=${VA3_LOGIN_TIMEOUT:-120}
+claude -p 'Reply with the single word OK.' >"$SAID/login.out" 2>"$SAID/login.err" </dev/null &
+LOGIN_PID=$!
+( sleep "$LOGIN_TIMEOUT"; kill "$LOGIN_PID" ) >/dev/null 2>&1 &
+LOGIN_WD=$!
+if wait "$LOGIN_PID"; then LOGIN_RC=0; else LOGIN_RC=$?; fi
+kill "$LOGIN_WD" 2>/dev/null || true
+if [ "$LOGIN_RC" -ne 0 ] || ! grep -qi 'ok' "$SAID/login.out"; then
+  echo "PRE-FLIGHT FAILED: \`claude -p\` did not answer within ${LOGIN_TIMEOUT}s (exit $LOGIN_RC). Its output:"
+  cat "$SAID/login.out" "$SAID/login.err" | tail -n 8 | sed 's/^/  /'
+  echo "Log in (\`claude\`, then /login) and re-run; nothing was set up, and $PROJ is removed."
+  rmdir "$PROJ" 2>/dev/null || true
+  exit 3
+fi
+echo "PASS: claude -p answered"
+
 echo "== Setup: fresh project at $PROJ"
 cd "$PROJ"
-git init -q -b main && git commit -q --allow-empty -m init
+git init -q -b main
+# Declared, not discovered: the three sessions commit unsigned here.
+git config commit.gpgsign false
+git config tag.gpgSign false
+echo "NOTE: fixture commits and tags are unsigned (commit.gpgsign=false and tag.gpgSign=false in the fixture repository), since an unattended session cannot answer a signing prompt."
+git commit -q --allow-empty -m init
 "$KIT_DIR/install.sh" "$PROJ"
 git add -A && git commit -q -m 'install workstream kit'
 
