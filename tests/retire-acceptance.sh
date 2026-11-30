@@ -157,6 +157,27 @@ set +e; sh "$KIT_DIR/install.sh" --record-kit-dir "$T/plain-dir" "$E" > "$T/e-ba
 check "a directory that is no kit checkout exits 2" "[ \"\$RCE2\" -eq 2 ] && grep -q 'not a kit checkout' \"\$T/e-bad2.txt\""
 check "control: a refused flag left the recorded path unchanged" "[ \"\$(jq -r '.env.WORKSTREAM_KIT_DIR' \"\$E/.claude/settings.local.json\")\" = \"\$P\" ]"
 
+echo "== F: a checkout past its last release tag says so before installing"
+KC="$T/kit-clone"
+git clone -q "$KIT_DIR" "$KC"
+git -C "$KC" config user.name t; git -C "$KC" config user.email t@example.invalid; git -C "$KC" config commit.gpgsign false
+# The clone carries the committed installer; the one under test is this
+# tree's, so it is overlaid and committed before the tag.
+cp "$KIT_DIR/install.sh" "$KC/install.sh"
+(cd "$KC" && git add install.sh && git commit -q --allow-empty -m 'the installer under test')
+git -C "$KC" -c tag.gpgSign=false tag -a -m fixture v9.9.9-fixture
+F="$T/f"; mk_target "$F"
+set +e; DRYF=$(sh "$KC/install.sh" --dry-run "$F" 2>&1); set -e
+check "control: a checkout AT its last tag prints no past-tag warning" "! printf '%s' \"\$DRYF\" | grep -q 'past its last release tag'"
+(cd "$KC" && git commit -q --allow-empty -m 'an unreleased commit')
+check "fixture: the clone is one commit past its tag" "[ \"\$(git -C \"\$KC\" rev-list --count v9.9.9-fixture..HEAD)\" = 1 ]"
+set +e; DRYF2=$(sh "$KC/install.sh" --dry-run "$F" 2>&1); set -e
+check "the dry run warns, naming the count and the tag" \
+  "printf '%s' \"\$DRYF2\" | grep -q 'WARNING: this kit checkout is 1 commit(s) past its last release tag v9.9.9-fixture, so this installs an unreleased build'"
+sh "$KC/install.sh" "$F" > "$T/f-install.txt" 2>&1
+check "the real install warns too, and still installs" \
+  "grep -q '1 commit(s) past its last release tag v9.9.9-fixture' \"\$T/f-install.txt\" && [ -f \"\$F/.claude/workstream-kit.version\" ]"
+
 echo
 if [ "$RESULT" -eq 0 ]; then
   echo "RETIRE ACCEPTANCE: ALL CHECKS PASS"

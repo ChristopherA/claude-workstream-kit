@@ -84,11 +84,27 @@ if git -C "$KIT_DIR" rev-parse --git-dir >/dev/null 2>&1; then
   KIT_IS_GIT=1
   SRC_SHA=$(git -C "$KIT_DIR" rev-parse --short HEAD)
   SRC_DESC=$(git -C "$KIT_DIR" describe --tags --always 2>/dev/null || echo "$SRC_SHA")
+  # Commits past the last release tag: the installer installs whatever the
+  # checkout holds and stamps it with VERSION, so two consumers bootstrapped
+  # from a checkout six commits past its tag recorded an unreleased build as
+  # the release. Said before anything is written, in both modes.
+  LAST_TAG=$(git -C "$KIT_DIR" describe --tags --abbrev=0 2>/dev/null || true)
+  PAST_TAG=0
+  if [ -n "$LAST_TAG" ]; then
+    PAST_TAG=$(git -C "$KIT_DIR" rev-list --count "${LAST_TAG}..HEAD" 2>/dev/null || echo 0)
+  fi
 else
   KIT_IS_GIT=0
+  LAST_TAG=""
+  PAST_TAG=0
   SRC_SHA="unknown"
   SRC_DESC="unknown (kit is not a git checkout)"
 fi
+
+past_tag_warning() {
+  [ "$PAST_TAG" -gt 0 ] || return 0
+  echo "WARNING: this kit checkout is $PAST_TAG commit(s) past its last release tag $LAST_TAG, so this installs an unreleased build stamped $VERSION. To install the release, run install.sh from a checkout at $LAST_TAG (git worktree add --detach <dir> $LAST_TAG), with --record-kit-dir naming the persistent checkout." >&2
+}
 
 # The payload is what the kit's index says it is, not what sits on disk: a
 # `find` over the payload directories once listed a scratch file and a
@@ -243,6 +259,7 @@ ignored_payload_paths() {
 # --- --dry-run: compare only, write nothing, then exit ----------------------
 if [ "$DRY_RUN" -eq 1 ]; then
   echo "DRY RUN: kit $VERSION ($SRC_DESC) vs $TARGET"
+  past_tag_warning
   echo "  legend: = in sync / no-op   ~ would change   + would create   - retired, would remove   ! untrackable (ignored by the target)   ? indeterminate"
 
   # Currency summary from the target's own stamps.
@@ -487,6 +504,7 @@ if [ "$FORCE" -eq 1 ]; then
 fi
 
 echo "Installing claude-workstream-kit $VERSION ($SRC_DESC) into $TARGET"
+past_tag_warning
 
 # The target's stamp BEFORE this run rewrites it, so the closing line can
 # say whether this was an upgrade: an upgrade once closed with the
