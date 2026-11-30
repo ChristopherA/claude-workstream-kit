@@ -71,8 +71,8 @@ check "capture says nothing that reaches the model runs before /clear" \
 echo "== rotation condenses spent text before the first dry run"
 EXTRACT="$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"
 M3B=$(awk '/^## Move 3b/{on=1; next} on && /^## /{exit} on' "$EXTRACT")
-check "Move 3b orders condensing before the tag and the dry run" \
-  'case "$M3B" in *"Order the work so the refusals are few"*"Tag the current commit"*) true ;; *) false ;; esac'
+check "Move 3b orders condensing before the dry run, and the tag after the dry runs' re-points" \
+  'case "$M3B" in *"Order the work so the refusals are few"*"needs no tag for a dry run"*"tag THAT commit"*) true ;; *) false ;; esac'
 
 echo "== workstream-upgrade: notes the release may have made false"
 UPGRADE="$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md"

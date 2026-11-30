@@ -8,7 +8,8 @@
 # count while the Learnings section rotates out, reported with both
 # figures and refused without --allow-stale-claims; a clean rotation
 # writes and the three counts hold; the tag absent, exit 1 before any
-# write; a file whose open lines are wrapped, refused as
+# write under --write, while a dry run computes the same verdict, says
+# TAG ABSENT and makes no ref; a file whose open lines are wrapped, refused as
 # non-conforming; a reference from ANOTHER workstream's live content to
 # a leaving Decision, refused, and the same re-pointed at the tag,
 # allowed; a second run changes nothing. The removed side is asserted
@@ -131,6 +132,16 @@ cp "$W" "$T/original.md"
 echo "== The tag must exist"
 rc=0; python3 "$SCRIPT" rotate "$W" --tag ws/kit-2099-01-01 --write --date 2026-02-02 >/dev/null 2>"$T/e.txt" || rc=$?
 check "an absent tag: exit 1 naming the tag, file unchanged" '[ "$rc" -eq 1 ] && grep -q "ws/kit-2099-01-01" "$T/e.txt" && cmp -s "$W" "$T/original.md"'
+# A dry run needs no tag: with the same name's ref deleted, the verdict
+# the present tag gets (here the refusals of the L6 case below), a TAG
+# ABSENT line, and no ref made; the tag is then remade where it was.
+rc_t=0; python3 "$SCRIPT" rotate "$W" --tag ws/kit-2026-02-02 --date 2026-02-02 >"$T/dt-o.txt" 2>"$T/dt-e.txt" || rc_t=$?
+git tag -d ws/kit-2026-02-02 >/dev/null
+rc_a=0; python3 "$SCRIPT" rotate "$W" --tag ws/kit-2026-02-02 --date 2026-02-02 >"$T/da-o.txt" 2>"$T/da-e.txt" || rc_a=$?
+made=$(git tag -l ws/kit-2026-02-02)
+git tag -a ws/kit-2026-02-02 -m "rotation"
+check "an absent tag on a dry run: the verdict the present tag gets (exit $rc_t, the same refusal lines), TAG ABSENT naming it, no ref made, file unchanged" \
+  '[ "$rc_a" -eq "$rc_t" ] && grep -q "^TAG ABSENT ws/kit-2026-02-02: a dry run only" "$T/da-o.txt" && ! grep -q "does not exist" "$T/da-e.txt" && [ "$(grep "cites leaving" "$T/da-e.txt")" = "$(grep "cites leaving" "$T/dt-e.txt")" ] && [ "$(grep -c "cites leaving" "$T/dt-e.txt")" -gt 0 ] && [ -z "$made" ] && ! grep -q "TAG ABSENT" "$T/dt-o.txt" && cmp -s "$W" "$T/original.md"'
 
 echo "== The L6 case: a dropped note the surviving critical path cites"
 rc=0; python3 "$SCRIPT" rotate "$W" --tag ws/kit-2026-02-02 --write --date 2026-02-02 >"$T/o.txt" 2>"$T/e.txt" || rc=$?

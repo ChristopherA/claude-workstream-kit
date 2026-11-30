@@ -129,7 +129,8 @@ after the rewrite, every count a surviving criterion, gate line or
 critical-path sentence states about a section that was true before
 and is false after is reported with both figures and refuses the run
 unless --allow-stale-claims; and the open count, gate count, STANDING
-count and open IDs are asserted identical. The tag must exist. A file
+count and open IDs are asserted identical. --write needs the tag to
+exist; a dry run does not, and says `TAG ABSENT` when it is missing. A file
 with wrapped open lines is refused as non-conforming. A Learning is
 read whole, its indented follow-on paragraphs included, so it leaves
 or stays as one.
@@ -2199,10 +2200,16 @@ def cmd_rotate(args):
     wsdir = os.path.dirname(path)
     root = os.path.abspath(os.path.join(wsdir, '..', '..', '..', '..'))
     load_docs_homes(root)
+    # Only a write needs the tag: a dry run computes the rotation from its
+    # name alone, so a rotation can be weighed before the ref is made, and
+    # the tag can then go on the commit the re-points land on.
     rc, out = git(['tag', '-l', tag], wsdir)
-    if rc != 0 or out.strip() != tag:
+    tag_absent = rc != 0 or out.strip() != tag
+    if tag_absent and o['--write']:
         sys.stderr.write("%s: tag %s does not exist; tag the current commit first\n" % (PROG, tag))
         return 1
+    if tag_absent:
+        print("TAG ABSENT %s: a dry run only; --write needs it, made on the commit the re-points land on" % tag)
     # Non-conforming open lines cannot be carried line by line.
     wrapped = 0
     state = None
