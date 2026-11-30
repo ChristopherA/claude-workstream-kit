@@ -3,7 +3,7 @@
 #
 # Two-line display:
 #   Line 1: project » branch » workstream
-#   Line 2: [Model] XX% [$0.00]
+#   Line 2: [Model] XX% | NN% of zone [$0.00]
 #
 # Line 2 shares the row with system notifications (token warnings, MCP errors)
 # which appear flush right. Since line 2 shows context info, overlap is harmless.
@@ -32,9 +32,19 @@
 #   40-59% consumed - Yellow (wrap up)
 #   >=60% consumed - Red + warning (compact/clear)
 #
+# The SMART ZONE figure beside it answers a different question: not how
+# close auto-compact is, but whether the session has outgrown the size
+# models are reported to reason well at. On a 1M window the usable-window
+# figure stays green for some 730k tokens; the zone figure is tokens in
+# context against a fixed size (the term and the 150k default are Matt
+# Pocock's), green through 100%, yellow past it, red from 200%. Tokens are
+# context_window.total_input_tokens, else used_percentage times the window
+# size, and the record below carries the count.
+#
 # Environment variables:
 #   CLAUDE_AUTOCOMPACT_PCT_OVERRIDE - Compact at this % used (default: 80)
 #   CLAUDE_SHOW_COST        - Set to any value to show session cost (hidden by default)
+#   WORKSTREAM_KIT_SMART_ZONE_K - Smart zone in thousands of tokens (default: 150; 0 hides it)
 
 set -eu
 
@@ -47,6 +57,8 @@ RESET='\033[0m'
 # Compact threshold: what % used triggers auto-compact (matches settings.json env)
 COMPACT_AT="${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE:-80}"
 CONTEXT_DIR="${WORKSTREAM_KIT_CONTEXT_DIR:-/tmp}"
+ZONE_K="${WORKSTREAM_KIT_SMART_ZONE_K:-150}"
+case $ZONE_K in ''|*[!0-9]*) ZONE_K=150 ;; esac
 
 # === --context <project-dir> [<session-id>]: the read side ===
 if [ "${1:-}" = "--context" ]; then
@@ -102,7 +114,9 @@ _tsv=$(echo "$input" | jq -r '[
   (.cost.total_cost_usd // 0),
   .session_id // "",
   ((.context_window.remaining_percentage // 0) | floor),
-  (.context_window.context_window_size // 0)
+  (.context_window.context_window_size // 0),
+  (if (.context_window.total_input_tokens // 0) > 0 then .context_window.total_input_tokens
+   else (.context_window.used_percentage // 0) * (.context_window.context_window_size // 0) / 100 end | floor)
 ] | @tsv')
 
 model_name=$(printf '%s' "$_tsv" | cut -f1)
@@ -112,6 +126,8 @@ total_cost=$(printf '%s' "$_tsv" | cut -f4)
 session_id=$(printf '%s' "$_tsv" | cut -f5)
 remaining_pct=$(printf '%s' "$_tsv" | cut -f6)
 context_size=$(printf '%s' "$_tsv" | cut -f7)
+tokens=$(printf '%s' "$_tsv" | cut -f8)
+case $tokens in ''|*[!0-9]*) tokens=0 ;; esac
 
 # Extract project name (basename of project_dir)
 project_name=""
@@ -199,16 +215,26 @@ if [ -n "${CLAUDE_SHOW_COST:-}" ] && [ "$total_cost" != "0" ]; then
     cost_suffix=" \$${cost_formatted}"
 fi
 
+# The smart-zone figure, coloured on its own scale.
+zone_suffix=""
+if [ "$ZONE_K" -gt 0 ] && [ "$tokens" -gt 0 ]; then
+    zone_pct=$((tokens * 100 / (ZONE_K * 1000)))
+    if [ "$zone_pct" -ge 200 ]; then zone_color=$RED
+    elif [ "$zone_pct" -gt 100 ]; then zone_color=$YELLOW
+    else zone_color=$GREEN; fi
+    zone_suffix=$(printf ' | %b%s%% of zone%b' "$zone_color" "$zone_pct" "$RESET")
+fi
+
 # Display remaining_to_compact — percentage of usable context still available.
 # High = lots of room (green), low = running out (red).
 # Color thresholds at 40%/60%/80% usable context consumed.
 echo "$line1"
 if [ "$usable_consumed" -ge 60 ]; then
-    printf '%s%b%s%s%b %s\n' "$model_prefix" "$RED" "$remaining_to_compact" "%" "$RESET" "⚠️${cost_suffix}"
+    printf '%s%b%s%s%b%s %s\n' "$model_prefix" "$RED" "$remaining_to_compact" "%" "$RESET" "$zone_suffix" "⚠️${cost_suffix}"
 elif [ "$usable_consumed" -ge 40 ]; then
-    printf '%s%b%s%s%b%s\n' "$model_prefix" "$YELLOW" "$remaining_to_compact" "%" "$RESET" "$cost_suffix"
+    printf '%s%b%s%s%b%s%s\n' "$model_prefix" "$YELLOW" "$remaining_to_compact" "%" "$RESET" "$zone_suffix" "$cost_suffix"
 else
-    printf '%s%b%s%s%b%s\n' "$model_prefix" "$GREEN" "$remaining_to_compact" "%" "$RESET" "$cost_suffix"
+    printf '%s%b%s%s%b%s%s\n' "$model_prefix" "$GREEN" "$remaining_to_compact" "%" "$RESET" "$zone_suffix" "$cost_suffix"
 fi
 
 # === Write context-status JSON for session consumption ===
@@ -222,6 +248,8 @@ if [ -n "$status_file" ]; then
       --argjson srem "$start_remaining" \
       --argjson crem "$compact_remaining" \
       --argjson ucon "$usable_consumed" \
+      --argjson tok "$tokens" \
+      --argjson zk "$ZONE_K" \
       --arg mdl "$model_name" \
       --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
       '{
@@ -232,6 +260,8 @@ if [ -n "$status_file" ]; then
         start_remaining_pct: $srem,
         compact_remaining_pct: $crem,
         usable_consumed_pct: $ucon,
+        tokens: $tok,
+        smart_zone_k: $zk,
         model: $mdl,
         updated: $ts
       }' > "$tmp_file" 2>/dev/null && command mv -f "$tmp_file" "$status_file" 2>/dev/null

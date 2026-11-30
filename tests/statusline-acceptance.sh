@@ -82,6 +82,28 @@ jq '.statusLine={type:"command",command:"custom-sl"}' .claude/settings.json > ss
 check "existing statusLine preserved" "[ \"\$(jq -r .statusLine.command .claude/settings.json)\" = custom-sl ]"
 
 cd /
+echo "== The smart-zone figure beside the usable-window one"
+SL="sh $PROJ/.claude/scripts/status-line.sh"  # absolute: the section above left the project
+zin() { printf '{"model":{"display_name":"Opus"},"workspace":{"project_dir":"%s"},"context_window":{"used_percentage":30,"remaining_percentage":70,"context_window_size":1000000%s},"session_id":"%s"}' "$PROJ" "$1" "$2"; }
+ZCTX="$PROJ/zctx"; mkdir -p "$ZCTX"
+L2=$(zin ',"total_input_tokens":100000' z1 | WORKSTREAM_KIT_CONTEXT_DIR="$ZCTX" $SL | tail -1)
+check "100k tokens against the 150k default reads 66% of zone, green, after the usable-window figure" \
+  "printf '%s' \"\$L2\" | grep -q '50%.* | .\\[0;32m66% of zone'"
+L2=$(zin ',"total_input_tokens":160000' z2 | WORKSTREAM_KIT_CONTEXT_DIR="$ZCTX" $SL | tail -1)
+check "160k reads 106% of zone, yellow" "printf '%s' \"\$L2\" | grep -q '0;33m106% of zone'"
+L2=$(zin ',"total_input_tokens":310000' z3 | WORKSTREAM_KIT_CONTEXT_DIR="$ZCTX" $SL | tail -1)
+check "310k reads 206% of zone, red" "printf '%s' \"\$L2\" | grep -q '0;31m206% of zone'"
+L2=$(zin '' z4 | WORKSTREAM_KIT_CONTEXT_DIR="$ZCTX" $SL | tail -1)
+check "with no token count, used_percentage times the window stands in (300k, 200%)" "printf '%s' \"\$L2\" | grep -q '200% of zone'"
+L2=$(zin ',"total_input_tokens":100000' z5 | WORKSTREAM_KIT_SMART_ZONE_K=50 WORKSTREAM_KIT_CONTEXT_DIR="$ZCTX" $SL | tail -1)
+check "WORKSTREAM_KIT_SMART_ZONE_K sets the zone (100k of 50k is 200%)" "printf '%s' \"\$L2\" | grep -q '200% of zone'"
+L2=$(zin ',"total_input_tokens":100000' z6 | WORKSTREAM_KIT_SMART_ZONE_K=0 WORKSTREAM_KIT_CONTEXT_DIR="$ZCTX" $SL | tail -1)
+check "a zone of 0 hides the figure and keeps the usable-window one (control)" "! printf '%s' \"\$L2\" | grep -q 'of zone' && printf '%s' \"\$L2\" | grep -q '50%'"
+check "the record carries the token count and the zone" \
+  "[ \"\$(jq -c '[.tokens, .smart_zone_k]' \"\$ZCTX/claude-z1-context.json\")\" = '[100000,150]' ]"
+check "--context is unchanged by the zone (the capture skill quotes it)" \
+  "[ \"\$(WORKSTREAM_KIT_CONTEXT_DIR=\"\$ZCTX\" \$SL --context \"\$PROJ\" z1)\" = 'context: 0% of usable consumed, 70% of window remaining' ]"
+
 rm -rf "$PROJ"
 echo
 if [ "$RESULT" -eq 0 ]; then
