@@ -173,6 +173,98 @@ printf -- '## Learnings\n- L1: x\n' > "$T/nobacklog.md"
 rc=0; python3 "$SCRIPT" records "$T/nobacklog.md" >/dev/null 2>&1 || rc=$?
 check "a file with no ## Backlog: records refuses with exit 1" '[ "$rc" -eq 1 ]'
 
+echo "== reflow: one paragraph of wrapped prose"
+# An exact-string edit of wrapped prose fails because the author cannot
+# guess the breaks, and a hand re-wrap joined a phase's task lines into
+# one paragraph and lost four with nothing looking wrong. reflow
+# rewraps the one paragraph an edit touched and refuses unless the
+# counts hold and a second run changes nothing.
+RW="$T/reflow.md"
+A30=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+B38=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+cat > "$RW" <<FIX
+---
+name: rf
+type: maintain
+status: active
+---
+## Purpose
+A paragraph an edit made ragged: this line was appended to and now runs well past the seventy columns the state files keep,
+and this
+one is short.
+
+$A30 $B38 - a dash that a naive wrap would put at the head of a line.
+
+## Backlog
+### Work (RF)
+- [ ] #RF-1: a task line, which stays one line however long it runs past the seventy columns
+- [x] #RF-2: a done task
+
+  DONE 2026-01-01 at abc1234: an indented note under the Backlog, which stays one line too.
+
+## Decisions
+### D1 (2026-01-01): A call
+Same words twice here.
+
+## Learnings
+- L1 (2026-01-01): A Learning whose wrap went ragged after an edit added
+  words. APPLIED 2026-01-02 to docs/x.md.
+
+  A follow-on paragraph keeps
+  its own indent when its entry is reflowed with it, and stays its own paragraph.
+- L2 (2026-01-01): Same words twice here.
+
+\`\`\`
+a fenced line that is never reflowed
+\`\`\`
+FIX
+cp "$RW" "$T/reflow-original.md"
+rc=0; OUT=$(python3 "$SCRIPT" reflow "$RW" --at "was appended to and now runs" 2>&1) || rc=$?
+check "reflow --at finds the paragraph across its breaks, dry run prints it and writes nothing" \
+  "[ \"\$rc\" -eq 0 ] && printf '%s\n' \"\$OUT\" | grep -q '^reflow: lines 7-9, 3 line(s) -> ' && printf '%s\n' \"\$OUT\" | grep -q '^| A paragraph an edit made ragged' && cmp -s \"\$RW\" \"\$T/reflow-original.md\""
+rc=0; python3 "$SCRIPT" reflow "$RW" --at "was appended to and now runs" --write >"$T/rf.txt" 2>&1 || rc=$?
+check "the write rewraps that paragraph alone: every line at most 70 columns, the text and every other line unchanged" \
+  "[ \"\$rc\" -eq 0 ] && grep -q WRITTEN \"\$T/rf.txt\" && [ \"\$(sed -n '/^A paragraph/,/^\$/p' \"\$RW\" | awk 'length > 70' | wc -l)\" -eq 0 ] && [ \"\$(sed -n '/^A paragraph/,/^\$/p' \"\$RW\" | tr -s ' \n' ' ')\" = \"\$(sed -n '/^A paragraph/,/^\$/p' \"\$T/reflow-original.md\" | tr -s ' \n' ' ')\" ] && [ \"\$(sed '/^A paragraph/,/^\$/d' \"\$RW\")\" = \"\$(sed '/^A paragraph/,/^\$/d' \"\$T/reflow-original.md\")\" ]"
+cp "$RW" "$T/reflow-after1.md"
+rc=0; python3 "$SCRIPT" reflow "$RW" --at "was appended to and now runs" --write >"$T/rf.txt" 2>&1 || rc=$?
+check "a second reflow of the same paragraph: NO CHANGE, byte-identical" \
+  "[ \"\$rc\" -eq 0 ] && grep -qx 'NO CHANGE' \"\$T/rf.txt\" && cmp -s \"\$RW\" \"\$T/reflow-after1.md\""
+DASH=$(grep -n "^$A30" "$RW" | cut -d: -f1)
+rc=0; python3 "$SCRIPT" reflow "$RW" --line "$DASH" --write >"$T/rf.txt" 2>&1 || rc=$?
+check "a break that would open a line on '-' moves back a word, so no continuation reads as a list item" \
+  "[ \"\$rc\" -eq 0 ] && ! sed -n \"\${DASH},/^\$/p\" \"\$RW\" | tail -n +2 | grep -q '^- ' && sed -n \"\${DASH},/^\$/p\" \"\$RW\" | grep -q '^$B38 - a dash'"
+L1=$(grep -n '^- L1 ' "$RW" | cut -d: -f1)
+rc=0; python3 "$SCRIPT" reflow "$RW" --line "$L1" --write >"$T/rf.txt" 2>&1 || rc=$?
+check "a Learning reflows with a hanging indent and keeps its marker; the Learning count holds" \
+  "[ \"\$rc\" -eq 0 ] && grep -qx -- '- L1 (2026-01-01): A Learning whose wrap went ragged after an edit' \"$RW\" && grep -qx '  added words\. APPLIED 2026-01-02 to docs/x\.md\.' \"$RW\" && [ \"\$(grep -c '^- L[0-9]' \"$RW\")\" -eq 2 ] && grep -q 'learnings=2' \"\$T/rf.txt\""
+rc=0; python3 "$SCRIPT" reflow "$RW" --line "$((L1 + 3))" --write >"$T/rf.txt" 2>&1 || rc=$?
+check "the follow-on paragraph is its own paragraph and keeps its two-space indent" \
+  "[ \"\$rc\" -eq 0 ] && grep -qx '  A follow-on paragraph keeps its own indent when its entry is' \"$RW\" && grep -qx '  reflowed with it, and stays its own paragraph\.' \"$RW\" && grep -q '^- L2 ' \"$RW\""
+cp "$RW" "$T/reflow-before-refusals.md"
+RF1=$(grep -n '^- \[ \] #RF-1' "$RW" | cut -d: -f1)
+rc=0; python3 "$SCRIPT" reflow "$RW" --line "$RF1" --write >/dev/null 2>"$T/rf-e.txt" || rc=$?
+check "a run holding a checkbox line is refused (exit 1), file unchanged" \
+  "[ \"\$rc\" -eq 1 ] && grep -q 'checkbox line' \"\$T/rf-e.txt\" && cmp -s \"\$RW\" \"\$T/reflow-before-refusals.md\""
+rc=0; python3 "$SCRIPT" reflow "$RW" --at "an indented note under the Backlog" --write >/dev/null 2>"$T/rf-e.txt" || rc=$?
+check "an indented note under ## Backlog is refused (exit 1)" \
+  "[ \"\$rc\" -eq 1 ] && grep -q 'indented note under ## Backlog' \"\$T/rf-e.txt\" && cmp -s \"\$RW\" \"\$T/reflow-before-refusals.md\""
+rc=0; python3 "$SCRIPT" reflow "$RW" --at "a fenced line" --write >/dev/null 2>"$T/rf-e.txt" || rc=$?
+check "a fenced block is refused (exit 1)" "[ \"\$rc\" -eq 1 ] && grep -q 'fenced' \"\$T/rf-e.txt\" && cmp -s \"\$RW\" \"\$T/reflow-before-refusals.md\""
+rc=0; python3 "$SCRIPT" reflow "$RW" --at "Same words twice here." >/dev/null 2>"$T/rf-e.txt" || rc=$?
+check "--at held by two paragraphs is refused (exit 1), naming both" \
+  "[ \"\$rc\" -eq 1 ] && grep -q 'held by 2 paragraph' \"\$T/rf-e.txt\""
+# A lone `#` the break lands at a line's head reads as a heading: the
+# heading count moves, and the run is refused rather than written.
+printf '\n%s %s # 4 is an issue number a wrap would turn into a heading.\n' "$A30" "$B38" >> "$RW"
+cp "$RW" "$T/reflow-hash.md"
+HASH=$(grep -n "^$A30 $B38 #" "$RW" | cut -d: -f1)
+rc=0; python3 "$SCRIPT" reflow "$RW" --line "$HASH" --write >/dev/null 2>"$T/rf-e.txt" || rc=$?
+check "a rewrap that would open a line on '# ' changes the heading count: refused (exit 1), file unchanged" \
+  "[ \"\$rc\" -eq 1 ] && grep -q 'counts changed' \"\$T/rf-e.txt\" && cmp -s \"\$RW\" \"\$T/reflow-hash.md\""
+rc=0; python3 "$SCRIPT" reflow "$RW" >/dev/null 2>&1 || rc=$?
+rc2=0; python3 "$SCRIPT" reflow "$RW" --line 7 --at x >/dev/null 2>&1 || rc2=$?
+check "reflow with neither --line nor --at, or with both: exit 2" '[ "$rc" -eq 2 ] && [ "$rc2" -eq 2 ]'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "REWRITE ACCEPTANCE: ALL CHECKS PASS"; else echo "REWRITE ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
