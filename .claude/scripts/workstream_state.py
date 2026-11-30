@@ -83,6 +83,13 @@ SATISFIED_MARK_RE = re.compile(
 # re-checked or as holding, depending only on which negation was written.
 HOLDS_RE = re.compile(r'(?<!NO LONGER )(?<!NOT )\bHOLDS (' + DATE + ')')
 BREACH_RE = re.compile(r'\b(?:FAILS|DOES NOT HOLD|NO LONGER HOLDS) (' + DATE + ')')
+# A criterion that has NEVER held is stamped `UNESTABLISHED <date>`: its
+# instrument is not written yet, or it was checked and the work that makes
+# it true is still in the backlog. Neither is overdue nor breached, and
+# reading either way sent sessions to a drain that could not help, so the
+# stamp is counted apart. Once the condition first holds, a newer HOLDS
+# outranks it like any stamp.
+UNESTABLISHED_RE = re.compile(r'\bUNESTABLISHED (' + DATE + ')')
 
 
 def standing_state(text):
@@ -104,6 +111,19 @@ def standing_state(text):
     latest = max(stamps) if stamps else None
     breach = newest_breach if newest_breach and (newest_hold is None or newest_breach >= newest_hold) else None
     return latest, breach
+
+
+def standing_unestablished(text):
+    """The date of a STANDING criterion's UNESTABLISHED stamp when that
+    stamp is at least as new as every HOLDS and breach on the block,
+    else None: a criterion that has never held reads as such until a
+    newer re-check says otherwise."""
+    marks = UNESTABLISHED_RE.findall(text)
+    if not marks:
+        return None
+    newest = max(marks)
+    latest, _breach = standing_state(text)
+    return newest if latest is None or newest >= latest else None
 
 # Holds: a hold VERB WITH ITS OBJECT, since the bare verb is ordinary
 # prose -- "the two retired checkpoints held", "conditions that hold" --

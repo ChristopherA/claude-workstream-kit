@@ -150,7 +150,9 @@ re-checked longer ago than the interval (30 days unless
 criterion's last re-check is its NEWEST stamp, whichever end of the
 line it sits at: `HOLDS <date>`, or a breach, `FAILS <date>` (`DOES
 NOT HOLD <date>` and `NO LONGER HOLDS <date>` read the same), and a
-breach at least as new as the newest HOLDS is a breach. A paused workstream is
+breach at least as new as the newest HOLDS is a breach. A criterion
+whose newest stamp is `UNESTABLISHED <date>` has never held, and fires
+nothing: the backlog makes it true, not a drain. A paused workstream is
 still measured: the exposed case is the one nobody reads. Prints one
 text line per workstream for the session-start hook, JSON with --json.
 It says what fires, never who should run the drain.
@@ -197,6 +199,7 @@ from workstream_state import (  # noqa: E402
     bare_ids, blank_fences, purpose_paragraphs_for_gloss, TASK_ID_FORM, GATE_ID_FORM,
     without_comments, open_question, misplaced_markers, HTML_COMMENT_RE,
     CHECKBOX_HASH_RE, BREACH_RE, standing_state, ENTRY_FORMS,
+    UNESTABLISHED_RE, standing_unestablished,
     WS_TYPES, HomeRE,
 )
 
@@ -718,7 +721,14 @@ def build_workstream_record(path, rel_path):
     holds_dates = []
     never = 0
     breaches = []
+    unestablished = []
     for text in standing_lines:
+        # Never held: counted apart, and kept out of the re-check age and
+        # the breaches, since neither describes a condition not yet true.
+        unest = standing_unestablished(text)
+        if unest:
+            unestablished.append({"date": unest, "text": text[:160]})
+            continue
         latest, breach = standing_state(text)
         if latest:
             holds_dates.append(latest)
@@ -754,6 +764,8 @@ def build_workstream_record(path, rel_path):
             "standing_never_rechecked": never,
             "standing_breached": len(breaches),
             "standing_breaches": breaches,
+            "standing_unestablished": len(unestablished),
+            "standing_unestablished_criteria": unestablished,
             "wrapped": wrapped_criteria,
         },
         "wrapped_lines": {"open_items": open_cont, "done_items": done_cont},
@@ -2084,6 +2096,11 @@ SELF_CHECKS = [
      ["STANDING: x -- FAILS 2026-02-02, HOLDS 2026-01-01", "STANDING: x -- HOLDS 2026-01-01. DOES NOT HOLD 2026-02-02",
       "STANDING: x -- FAILS 2026-02-02, HOLDS 2026-02-02"],
      ["STANDING: x -- HOLDS 2026-03-03, FAILS 2026-02-02", "STANDING: x -- HOLDS 2026-01-01"]),
+    ("standing_unestablished when newest", lambda t: standing_unestablished(t) is not None,
+     ["STANDING: x -- UNESTABLISHED 2026-02-02", "STANDING: x -- UNESTABLISHED 2026-02-02, FAILS 2026-01-01",
+      "STANDING: x -- FAILS 2026-02-02, UNESTABLISHED 2026-02-02"],
+     ["STANDING: x -- HOLDS 2026-03-03, UNESTABLISHED 2026-02-02", "STANDING: x -- HOLDS 2026-01-01",
+      "STANDING: x -- the drift check is UNESTABLISHED until built"]),
     ("CHECKBOX_ID_RE", lambda t: bool(CHECKBOX_ID_RE.match(t)),
      ["- [x] #OL-3 (DONE 2026-01-01, the no-colon form)", "- [ ] #G-BD: USER CHECKPOINT",
       "- [ ] #W3-1: a digit-bearing phase code", "- [ ] #P2-6d: a deferred one"],

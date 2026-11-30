@@ -480,6 +480,24 @@ check "a paused workstream whose Purpose holds only the template comment is flag
 check "control: the same comment beside a named trigger is not flagged" \
   "printf '%s\n' \"\$OUTP\" | grep -q 'feature/named' && ! printf '%s\n' \"\$OUTP\" | grep -q 'feature/named.*NO-RESUME'"
 
+echo "== A STANDING criterion not yet established is reported apart, pointing at the backlog"
+N="$T/unest"
+mkdir -p "$N/.state/workstreams/maintain/m"
+(cd "$N" && git init -q -b main && git config user.name t && git config user.email t@example.invalid && git config commit.gpgsign false)
+mk_ws "$N/.state/workstreams/maintain/m/workstream.md" maintain active 1 0 0
+TODAY=$(date +%Y-%m-%d)
+printf -- '- [ ] STANDING: the inbox stays empty -- HOLDS %s\n- [ ] STANDING: the mirror is fresh -- UNESTABLISHED %s\n' "$TODAY" "$TODAY" >> "$N/.state/workstreams/maintain/m/workstream.md"
+printf -- '---\nworkstream: maintain/m\ntask: none\n---\n' > "$N/.state/ACTIVE.md"
+( cd "$N" && commit_at "$NOW" 'fixture' )
+check "one held and one not yet established: the age, then the count apart" \
+  "CLAUDE_PROJECT_DIR=\"\$N\" sh \"\$HOOK\" | grep -q 'standing: 2 (oldest re-check 0d ago, 1 not yet established, which the backlog makes true)'"
+sed "s/HOLDS $TODAY\$/UNESTABLISHED $TODAY/" "$N/.state/workstreams/maintain/m/workstream.md" > "$N/w.tmp" && mv "$N/w.tmp" "$N/.state/workstreams/maintain/m/workstream.md"
+check "both not yet established: no age is invented" \
+  "CLAUDE_PROJECT_DIR=\"\$N\" sh \"\$HOOK\" | grep -q 'standing: 2 (2 not yet established, which the backlog makes true)'"
+sed "s/the mirror is fresh -- UNESTABLISHED $TODAY\$/the mirror is fresh -- UNESTABLISHED 2020-01-01, HOLDS $TODAY/" "$N/.state/workstreams/maintain/m/workstream.md" > "$N/w.tmp" && mv "$N/w.tmp" "$N/.state/workstreams/maintain/m/workstream.md"
+check "control: a newer HOLDS makes it an ordinary held criterion" \
+  "CLAUDE_PROJECT_DIR=\"\$N\" sh \"\$HOOK\" | grep -q 'standing: 2 (oldest re-check 0d ago, 1 not yet established, which the backlog makes true)'"
+
 echo "== Degenerate inputs"
 rm -rf "$T/.state/workstreams"
 check "no workstreams: exits 0, prints no roster" \

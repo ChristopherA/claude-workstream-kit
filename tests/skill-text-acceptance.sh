@@ -169,6 +169,14 @@ check "it names a stashed file under .state/handoffs/ as a handoff awaiting tria
 check "the rule says the inbox age is read from the date: line" \
   'grep -q "the inbox age alone is each handoff.s \`date:\` line, else its file mtime" "$KIT_DIR/.claude/rules/workstreams-rule.md"'
 
+echo "== UNESTABLISHED: named where criteria are written and re-checked"
+check "the rule's STANDING template line names the stamp" \
+  'grep -q "^- \[ \] STANDING: .*FAILS <date> when breached, UNESTABLISHED <date> until it first holds$" "$KIT_DIR/.claude/rules/workstreams-rule.md"'
+check "the extract skill says when to stamp it and that it fires no drain" \
+  'grep -q "\`UNESTABLISHED <date>\` with a few words when it has NEVER held" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md" && grep -q "an UNESTABLISHED criterion is counted apart and fires no drain" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"'
+check "the create template's STANDING comment names it" \
+  'grep -q "UNESTABLISHED YYYY-MM-DD" "$KIT_DIR/.claude/skills/workstream-create/templates/workstream.md"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"

@@ -540,6 +540,23 @@ check "a breach and a hold on the same day read as breached" '[ "$(sq sameday)" 
 check "standing_breaches names the breach date" \
   '[ "$(jq -r ".workstreams[] | select(.path | endswith(\"maintain/s-fails/workstream.md\")) | .deletion_criteria.standing_breaches[0].date" "$T/stamps.json")" = "2026-03-03" ]'
 
+echo "== UNESTABLISHED: a criterion that has never held is counted apart"
+for c in only:'UNESTABLISHED 2026-03-03' overfails:'FAILS 2026-01-01, UNESTABLISHED 2026-03-03' heldsince:'UNESTABLISHED 2026-01-01, HOLDS 2026-03-03' mention:'HOLDS 2026-03-03; the drift check stays UNESTABLISHED until built'; do
+  n=${c%%:*}; stamps=${c#*:}
+  mkdir -p "$T/unest/.state/workstreams/maintain/u-$n"
+  printf -- '## Deletion Criteria\n- [ ] STANDING: the mirror is fresh -- %s\n' "$stamps" > "$T/unest/.state/workstreams/maintain/u-$n/workstream.md"
+done
+python3 "$SCRIPT" "$T/unest" > "$T/unest.json"
+uq() { jq -r ".workstreams[] | select(.path | endswith(\"maintain/u-$1/workstream.md\")) | .deletion_criteria | \"\\(.standing_unestablished) \\(.standing_oldest_holds) \\(.standing_never_rechecked) \\(.standing_breached)\"" "$T/unest.json"; }
+check "UNESTABLISHED alone: counted, with no re-check age, not never re-checked, not breached" '[ "$(uq only)" = "1 null 0 0" ]'
+check "UNESTABLISHED newer than a FAILS: not yet established, not breached" '[ "$(uq overfails)" = "1 null 0 0" ]'
+check "a HOLDS newer than the UNESTABLISHED: an ordinary held criterion" '[ "$(uq heldsince)" = "0 2026-03-03 0 0" ]'
+check "control: the word with no date after it is a mention, not a stamp" '[ "$(uq mention)" = "0 2026-03-03 0 0" ]'
+check "standing_unestablished_criteria names the stamp date" \
+  '[ "$(jq -r ".workstreams[] | select(.path | endswith(\"maintain/u-only/workstream.md\")) | .deletion_criteria.standing_unestablished_criteria[0].date" "$T/unest.json")" = "2026-03-03" ]'
+check "fires names no STANDING symptom for a criterion not yet established" \
+  '! python3 "$SCRIPT" fires "$T/unest" | grep "u-only\|u-overfails" | grep -q STANDING'
+
 echo "== Conformance detector: continuation lines under open items, column 0 and indented alike"
 check "gamma reports wrapped open items (2 continuations under #PX-2, 3 under #G-QK, 1 each under #G-HW and #DF-1)" '[ "$(gq ".wrapped_lines.open_items")" = "7" ]'
 check "alpha reports zero wrapped open items (its backlog lines are one line each)" \

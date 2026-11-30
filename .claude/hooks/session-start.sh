@@ -88,7 +88,10 @@ standing_summary() {
   # stamp is a breach, a same-day tie included, is counted breached: the
   # reading of workstream_state.standing_state. Breach forms are blanked
   # before HOLDS is read, so `NO LONGER HOLDS` is not also read as a hold.
-  # Prints "<never> <breached> <oldest latest re-check>".
+  # A line whose newest stamp is `UNESTABLISHED <date>` has never held: it
+  # is counted apart and kept out of the age and the breaches, the reading
+  # of workstream_state.standing_unestablished.
+  # Prints "<never> <breached> <unestablished> <oldest latest re-check>".
   _stats=$(printf '%s\n' "$_lines" | awk '
     function newest(re,   d, best) {
       best = ""
@@ -102,22 +105,28 @@ standing_summary() {
     {
       D = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]"
       s = $0
+      u = newest("UNESTABLISHED " D)
       b = newest("(FAILS|DOES NOT HOLD|NO LONGER HOLDS) " D)
       h = newest("HOLDS " D)
       latest = (h > b) ? h : b
+      if (u != "" && u >= latest) { unest++; next }
       if (latest == "") { never++; next }
       if (oldest == "" || latest < oldest) oldest = latest
       if (b != "" && b >= h) breached++
     }
-    END { printf "%d %d %s\n", never, breached, oldest }')
+    END { printf "%d %d %d %s\n", never, breached, unest, oldest }')
   set -- $_stats
-  _never=$1; _breached=$2; _oldest=${3:-}
+  _never=$1; _breached=$2; _unest=$3; _oldest=${4:-}
   _b=''
   [ "$_breached" -gt 0 ] && _b=", $_breached breached at the last re-check"
+  _u=''
+  [ "$_unest" -gt 0 ] && _u="$_unest not yet established, which the backlog makes true"
   if [ "$_never" -gt 0 ]; then
-    printf ', standing: %s (%s never re-checked%s)' "$_n" "$_never" "$_b"
+    printf ', standing: %s (%s never re-checked%s%s)' "$_n" "$_never" "$_b" "${_u:+, $_u}"
+  elif [ -n "$_oldest" ]; then
+    printf ', standing: %s (oldest re-check %sd ago%s%s)' "$_n" "$(( (NOW_S - $(date_epoch "$_oldest")) / 86400 ))" "$_b" "${_u:+, $_u}"
   else
-    printf ', standing: %s (oldest re-check %sd ago%s)' "$_n" "$(( (NOW_S - $(date_epoch "$_oldest")) / 86400 ))" "$_b"
+    printf ', standing: %s (%s)' "$_n" "$_u"
   fi
 }
 
