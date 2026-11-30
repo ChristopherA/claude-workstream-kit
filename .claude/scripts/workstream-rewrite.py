@@ -98,7 +98,11 @@ it carries, terminal or deferred, each in its place, re-wrapped; a sentence neve
 before a lower-case word; a deferred or undispositioned
 entry is byte-identical after, and so is a terminal one already that
 short or one with an EXTENDED written after its last terminal marker.
-An entry is read whole, its indented follow-on paragraphs included.
+An entry is read whole, its indented follow-on paragraphs included;
+one whose dropped follow-on paragraph names another Learning's number
+(`L18 is skipped in this file`) may be a note about the section and is
+left whole and reported SKIPPED, and every follow-on paragraph a
+condensation drops has its opening quoted on the entry's report line.
 A terminal entry is also left whole, and reported `SKIPPED L<n>`, when
 a kept sentence after a dropped one opens on neither a disposition
 marker nor an integration target, or points back (`that task`,
@@ -1677,6 +1681,27 @@ def learning_loss(before, after):
 
 
 FENCE_RE = re.compile(r'^\s*(?:```|~~~|\|)')
+# Another Learning's number in an entry's follow-on paragraph: the
+# paragraph may be a note about the SECTION -- `(L18 is skipped in this
+# file: ...)` -- that the fold reads as the entry's, so condensing the
+# entry dropped the only record of why the number is unused and the
+# next author minted it.
+OTHER_LEARNING_RE = re.compile(r'(?<![\w#./-])L([0-9]+)\b')
+
+
+def dropped_follow_ons(lid, tail, new):
+    """([(paragraph opening, other Learning numbers)]) for each follow-on
+    paragraph of a condensed entry whose opening the condensed text no
+    longer carries."""
+    out = []
+    flat = ' '.join(new.split())
+    for t in tail:
+        para = ' '.join(t[2].split())
+        if para[:40] in flat:
+            continue
+        others = sorted({int(n) for n in OTHER_LEARNING_RE.findall(para)} - {int(lid[1:])})
+        out.append((para, ["L%d" % n for n in others]))
+    return out
 
 
 def condense_learnings(lines, keep=(), held=None):
@@ -1715,6 +1740,13 @@ def condense_learnings(lines, keep=(), held=None):
                     why = "a follow-on paragraph holds a code block or table, which a re-wrap would break"
             else:
                 new, why = condense_learning_why(text)
+            drops = dropped_follow_ons(lid, tail, new) if (tail and new is not None) else []
+            section_notes = [(p, o) for p, o in drops if o]
+            if section_notes:
+                p, o = section_notes[0]
+                why = ("a follow-on paragraph names %s, another Learning's number, and may be a note about "
+                       "the section that condensing would drop: %s" % (", ".join(o), p[:80]))
+                new = None
             if new is not None and lid in keep:
                 entries.append("KEPT %s: --keep" % lid)
                 kept += 1
@@ -1736,7 +1768,10 @@ def condense_learnings(lines, keep=(), held=None):
                 condensed += 1
                 follow_on += len(tail)
                 lm = LEARNING_RE.match(raw[0])
-                entries.append(entry_line("L" + lm.group(1), before_b, after_b, wrapped[0]))
+                line = entry_line("L" + lm.group(1), before_b, after_b, wrapped[0])
+                for p, _o in drops:
+                    line += " [drops follow-on paragraph: %s]" % p[:60]
+                entries.append(line)
                 out.extend(wrapped)
                 continue
         out.extend(raw)

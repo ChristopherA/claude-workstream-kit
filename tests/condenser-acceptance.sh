@@ -464,6 +464,11 @@ A fixture.
   ```
   a fenced block a re-wrap would break
   ```
+- L6 (2026-01-01): The sixth insight. A middle sentence the condenser
+  would drop. APPLIED 2026-01-02 to docs/u.md.
+
+  (L9 is skipped in this file: another workstream's L9 is cited from
+  ACTIVE.md, and a bare L9 here would read as that one.)
 - L5 (2026-01-01): The control insight. A middle sentence the condenser
   would drop. APPLIED 2026-01-02 to docs/v.md.
 
@@ -482,6 +487,10 @@ check "L3, EXTENDED in a follow-on paragraph after its terminal marker, is left 
   "tentry L3 | grep -q 'middle sentence' && tentry L3 | grep -qF 'EXTENDED 2026-01-03'"
 check "L4, whose follow-on paragraph holds a fenced block, is left whole and reported" \
   "tentry L4 | grep -q 'middle sentence' && grep -q 'a fenced block a re-wrap would break' \"\$TW\" && grep -q '^SKIPPED L4: a follow-on paragraph holds a code block' \"\$T/tail.txt\""
+check "L6, whose follow-on paragraph names another Learning's number (L9), is left whole and reported, the note kept" \
+  "tentry L6 | grep -q 'middle sentence' && grep -qF '(L9 is skipped in this file:' \"\$TW\" && grep -q '^SKIPPED L6: a follow-on paragraph names L9, another Learning' \"\$T/tail.txt\""
+check "L1's report line quotes the opening of the follow-on paragraph its condensation drops" \
+  "grep -E '^L1 [0-9]+->[0-9]+: ' \"\$T/tail.txt\" | grep -qF '[drops follow-on paragraph: A spent follow-on paragraph that the disposition makes'"
 check "L5 condenses and the flush-left paragraph after it stays (the control)" \
   "! tentry L5 | grep -q 'middle sentence' && grep -qx 'A flush-left paragraph that belongs to the section, not to L5.' \"\$TW\""
 cp "$TW" "$T/tail-after1.md"
