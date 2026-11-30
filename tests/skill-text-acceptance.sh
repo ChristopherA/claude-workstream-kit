@@ -74,6 +74,12 @@ M3B=$(awk '/^## Move 3b/{on=1; next} on && /^## /{exit} on' "$EXTRACT")
 check "Move 3b orders condensing before the dry run, and the tag after the dry runs' re-points" \
   'case "$M3B" in *"Order the work so the refusals are few"*"needs no tag for a dry run"*"tag THAT commit"*) true ;; *) false ;; esac'
 
+M2=$(awk '/^## Move 2/{on=1; next} on && /^## /{exit} on' "$EXTRACT")
+check "Move 2 sends a file that may rotate to Move 3b's decision before its scripts and Move 3" \
+  'case "$M2" in *"take Move 3b'"'"'s decision before this move'"'"'s scripts and Move 3"*) true ;; *) false ;; esac'
+check "Move 3b decides the rotation before records, learnings and archive, and runs them only on what stays" \
+  'case "$M3B" in *"Decide it BEFORE this run'"'"'s \`records\`, \`learnings\` and \`archive\`, and run them only on what stays"*"Order the work so the refusals are few"*) true ;; *) false ;; esac'
+
 echo "== workstream-upgrade: notes the release may have made false"
 UPGRADE="$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md"
 M8=$(awk '/^## Move 8/{on=1; next} on && /^## /{exit} on' "$UPGRADE")
