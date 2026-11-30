@@ -227,7 +227,7 @@ echo "== Dates derive from git, from the last checkbox or Decision change"
 check "no false STALENESS from a 2020 updated: field" \
   "! grep -q '^STALENESS: no checkbox or Decision changed' \"\$T/out.txt\""
 check "no false ACTIVE.md lag from a 2020 updated: field" \
-  "! grep -q 'ACTIVE.md last changed' \"\$T/out.txt\""
+  "! grep -q 'ACTIVE.md last changed [0-9]*d before' \"\$T/out.txt\""
 check "fixture: gamma's LAST commit is the reflow at NOW (sanity)" \
   "[ \"\$(git log -1 --format=%s -- .state/workstreams/maintain/gamma/workstream.md)\" = 'reflow gamma prose' ]"
 check "genuinely old workstream IS flagged STALE despite the reflow commit (green side)" \
@@ -390,6 +390,52 @@ check "roster still prints with pointer none" "grep -q 'Workstreams (6)' \"\$T/o
 check "SIZE still reaches an unpointed workstream" "grep -q 'project/beta.*SIZE' \"\$T/out2.txt\""
 check "no active-detail line when unpointed" "! grep -q 'Active workstream:' \"\$T/out2.txt\""
 check "hook exits 0 when unpointed" "CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" >/dev/null"
+
+echo "== Uncommitted tracked files, and the commit-count lag"
+# A fixture of its own, so the main one's state does not decide the case.
+U="$T/dirty"
+mkdir -p "$U/.state/workstreams/project/one"
+(
+  cd "$U"
+  git init -q -b main
+  git config user.name "kit tests"; git config user.email "tests@example.invalid"
+  git config commit.gpgsign false
+)
+mk_ws "$U/.state/workstreams/project/one/workstream.md" project active 1 0 0
+printf -- '---\nworkstream: project/one\ntask: none\n---\n## Now\nFixture.\n' > "$U/.state/ACTIVE.md"
+i=1; while [ "$i" -le 6 ]; do echo "file $i" > "$U/f$i.txt"; i=$((i + 1)); done
+( cd "$U" && commit_at "$NOW" 'fixture' )
+OUTU=$(CLAUDE_PROJECT_DIR="$U" sh "$HOOK")
+check "a clean tree prints no UNCOMMITTED line" "! printf '%s\n' \"\$OUTU\" | grep -q '^UNCOMMITTED:'"
+echo new > "$U/untracked.txt"
+OUTU=$(CLAUDE_PROJECT_DIR="$U" sh "$HOOK")
+check "an untracked file alone prints no UNCOMMITTED line" "! printf '%s\n' \"\$OUTU\" | grep -q '^UNCOMMITTED:'"
+echo edit >> "$U/f1.txt"
+echo edit >> "$U/.state/workstreams/project/one/workstream.md"
+OUTU=$(CLAUDE_PROJECT_DIR="$U" sh "$HOOK")
+check "tracked edits print one line naming the state file first" \
+  "printf '%s\n' \"\$OUTU\" | grep -q '^UNCOMMITTED: 2 tracked file(s) changed and not committed: .state/workstreams/project/one/workstream.md, f1.txt\\.'"
+i=2; while [ "$i" -le 6 ]; do echo edit >> "$U/f$i.txt"; i=$((i + 1)); done
+OUTU=$(CLAUDE_PROJECT_DIR="$U" sh "$HOOK")
+check "past five names the line counts the rest" \
+  "printf '%s\n' \"\$OUTU\" | grep -q '^UNCOMMITTED: 7 tracked file(s) .*, f4.txt and 2 more\\.'"
+check "the UNCOMMITTED line is one line" "[ \"\$(printf '%s\n' \"\$OUTU\" | grep -c '^UNCOMMITTED:')\" = 1 ]"
+( cd "$U" && git checkout -q -- . && rm -f untracked.txt )
+echo "- note one" >> "$U/.state/workstreams/project/one/workstream.md"
+( cd "$U" && commit_at "$NOW" 'one workstream change' )
+OUTU=$(CLAUDE_PROJECT_DIR="$U" sh "$HOOK")
+check "one workstream commit past ACTIVE.md prints no lag line" "! printf '%s\n' \"\$OUTU\" | grep -q 'commits changed workstream files'"
+echo "- note two" >> "$U/.state/workstreams/project/one/workstream.md"
+( cd "$U" && commit_at "$NOW" 'a second workstream change' )
+echo "other" >> "$U/f1.txt"
+( cd "$U" && commit_at "$NOW" 'a change outside the workstreams' )
+OUTU=$(CLAUDE_PROJECT_DIR="$U" sh "$HOOK")
+check "two workstream commits past ACTIVE.md print the lag line, counting only those" \
+  "printf '%s\n' \"\$OUTU\" | grep -q '^STALENESS: 2 commits changed workstream files since ACTIVE.md last changed'"
+echo "Fixture again." >> "$U/.state/ACTIVE.md"
+( cd "$U" && commit_at "$NOW" 'pointer updated' )
+OUTU=$(CLAUDE_PROJECT_DIR="$U" sh "$HOOK")
+check "an ACTIVE.md commit resets the count" "! printf '%s\n' \"\$OUTU\" | grep -q 'commits changed workstream files'"
 
 echo "== Degenerate inputs"
 rm -rf "$T/.state/workstreams"

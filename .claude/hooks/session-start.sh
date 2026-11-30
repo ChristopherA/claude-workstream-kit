@@ -198,8 +198,22 @@ if [ -n "${WS:-}" ] && [ "$WS" != "none" ]; then
     LAST_COMMIT_S=$(git -C "$PROJECT_DIR" log -1 --format=%ct 2>/dev/null || true)
     [ -n "$LAST_COMMIT_S" ] || LAST_COMMIT_S=$NOW_S
     LAG_D=$(( (LAST_COMMIT_S - ACT_S) / 86400 ))
+    # Days alone miss a short, dense gap: a five-day sitting committed four
+    # workstream changes after ACTIVE.md last moved, and the next session got
+    # no signal because five is under seven. So the lag is also counted in
+    # COMMITS that changed a workstream file since ACTIVE.md's own last
+    # commit; one such commit is ordinary (a capture that also updates the
+    # pointer lands as two), two is where a census of 35 consumers found the
+    # pointer genuinely behind. Silent while ACTIVE.md has no commit.
+    ACT_SHA=$(git -C "$PROJECT_DIR" log -1 --format=%H -- "$STATE/ACTIVE.md" 2>/dev/null || true)
+    WS_LAG_N=0
+    if [ -n "$ACT_SHA" ]; then
+      WS_LAG_N=$(git -C "$PROJECT_DIR" rev-list --count "${ACT_SHA}..HEAD" -- "$STATE/workstreams" 2>/dev/null || echo 0)
+    fi
     if [ "$LAG_D" -gt 7 ]; then
       echo "STALENESS: ACTIVE.md last changed ${LAG_D}d before the repo's last commit -- work may be happening outside the workstream. Reconcile before new task work."
+    elif [ "$WS_LAG_N" -ge 2 ]; then
+      echo "STALENESS: $WS_LAG_N commits changed workstream files since ACTIVE.md last changed -- its Now and Next may describe an earlier session. Reconcile before new task work."
     fi
     AGE_D=$(age_days "$WS_FILE")
     if [ "$STATUS" != "paused" ] && [ "$AGE_D" -gt "$STALE_DAYS" ]; then
@@ -208,6 +222,23 @@ if [ -n "${WS:-}" ] && [ "$WS" != "none" ]; then
   else
     echo "WARNING: ACTIVE.md points at $WS but $WS_FILE is missing."
   fi
+fi
+
+# Uncommitted TRACKED changes, one bounded line: a session that ended as the
+# user's last answer arrived left decisions written and uncommitted, and the
+# next session read a record that did not hold them. Untracked files are
+# left out on purpose -- a census found them in a third of consumer trees for
+# ordinary reasons (media, drafts, logs), where tracked edits sat in under a
+# tenth -- since a line that fires that often trains its reader to skip it.
+# State files are named first; at most five names print.
+DIRTY=$(git -C "$PROJECT_DIR" diff --name-only HEAD -- 2>/dev/null || true)
+if [ -n "$DIRTY" ]; then
+  DIRTY_N=$(printf '%s\n' "$DIRTY" | grep -c .)
+  DIRTY_SORTED=$( { printf '%s\n' "$DIRTY" | grep '^\.state/' || true; printf '%s\n' "$DIRTY" | grep -v '^\.state/' || true; } )
+  DIRTY_SHOWN=$(printf '%s\n' "$DIRTY_SORTED" | head -5 | awk 'NR > 1 { printf ", " } { printf "%s", $0 }')
+  DIRTY_MORE=''
+  [ "$DIRTY_N" -gt 5 ] && DIRTY_MORE=" and $((DIRTY_N - 5)) more"
+  echo "UNCOMMITTED: $DIRTY_N tracked file(s) changed and not committed: $DIRTY_SHOWN$DIRTY_MORE. A session may have ended before committing; read \`git status\` before trusting the record."
 fi
 
 # Roster: EVERY workstream, not only the one ACTIVE.md points at. The pointer
