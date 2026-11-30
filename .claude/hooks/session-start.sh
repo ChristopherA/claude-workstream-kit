@@ -342,13 +342,26 @@ fi
 
 # Handoff inbox count + oldest age. The directory is NAMED: a project whose
 # deletion criteria spoke of a different inbox read "inbox is empty" as
-# true for eleven days while a real handoff sat untriaged elsewhere.
+# true for eleven days while a real handoff sat untriaged elsewhere. A
+# handoff is aged by its frontmatter `date:`, the day it was filed, and by
+# file mtime only when it carries none: mtime is reset by a fresh clone and
+# by a stash and pop, and an upgrade's stash re-wrote three uncommitted
+# handoffs as new, reporting 17 days for one filed 78 days before.
+handoff_date() {
+  awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit }
+       NR > 1 && /^date: *[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { sub(/^date: */, ""); print substr($0, 1, 10); exit }' "$1" 2>/dev/null || true
+}
 HCOUNT=0
 OLDEST_D=0
 for f in "$STATE/handoffs"/*.md; do
   [ -f "$f" ] || continue
   HCOUNT=$((HCOUNT + 1))
-  F_S=$(date -r "$f" +%s 2>/dev/null || stat -c %Y "$f" 2>/dev/null || echo "$NOW_S")
+  F_S=""
+  F_DATE=$(handoff_date "$f")
+  if [ -n "$F_DATE" ]; then
+    F_S=$(date -j -f %Y-%m-%d "$F_DATE" +%s 2>/dev/null || date -d "$F_DATE" +%s 2>/dev/null || true)
+  fi
+  [ -n "$F_S" ] || F_S=$(date -r "$f" +%s 2>/dev/null || stat -c %Y "$f" 2>/dev/null || echo "$NOW_S")
   D=$(( (NOW_S - F_S) / 86400 ))
   [ "$D" -gt "$OLDEST_D" ] && OLDEST_D=$D || true
 done

@@ -297,6 +297,21 @@ check "handoff line names .state/handoffs/" \
   "CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -q 'Handoffs pending in .state/handoffs/: 1'"
 rm -f "$T/.state/handoffs/from-elsewhere-20260101-000000.md"
 
+echo "== A handoff is aged by its frontmatter date, mtime only without one"
+H="$T/.state/handoffs"
+FILED=$(date -r "$((NOW - 30 * 86400))" +%Y-%m-%d 2>/dev/null || date -d "@$((NOW - 30 * 86400))" +%Y-%m-%d)
+printf -- '---\nfrom: elsewhere\ndate: %s\nitems: 1\n---\nbody\n' "$FILED" > "$H/from-elsewhere-dated.md"
+check "fixture: the dated handoff's mtime is today, as a stash pop leaves it" \
+  "[ \$(( (NOW - \$(date -r \"\$H/from-elsewhere-dated.md\" +%s 2>/dev/null || stat -c %Y \"\$H/from-elsewhere-dated.md\")) / 86400 )) -eq 0 ]"
+check "a dated handoff with a fresh mtime reports its filing age" \
+  "CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -qE 'Handoffs pending in .state/handoffs/: 1 \\(oldest: (29|30)d\\)'"
+rm -f "$H/from-elsewhere-dated.md"
+printf -- 'no frontmatter here\ndate: 2001-01-01\n' > "$H/from-elsewhere-undated.md"
+touch -t "$(date -r "$((NOW - 10 * 86400))" +%Y%m%d%H%M 2>/dev/null || date -d "@$((NOW - 10 * 86400))" +%Y%m%d%H%M)" "$H/from-elsewhere-undated.md"
+check "control: a handoff with no frontmatter date is aged by mtime, a body date ignored" \
+  "CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -qE 'Handoffs pending in .state/handoffs/: 1 \\(oldest: (9|10)d\\)'"
+rm -f "$H/from-elsewhere-undated.md"
+
 echo "== Installed kit version against the kit checkout's VERSION"
 mkdir -p "$T/kit"
 echo "0.10.1" > "$T/.claude/workstream-kit.version"

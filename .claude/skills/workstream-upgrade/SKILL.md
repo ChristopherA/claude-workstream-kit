@@ -50,7 +50,7 @@ Run `sh <kit>/install.sh --dry-run <project root>` and show the whole report (RE
 
 ## Move 5 — Stash uncommitted work, then apply
 
-`git status --short` in the project. If anything is uncommitted, `git stash push -u -m "pre-kit-upgrade"` and report what went in; an empty tree needs no stash, so say that rather than stashing nothing.
+`git status --short` in the project. If anything is uncommitted, `git stash push -u -m "pre-kit-upgrade"` and report what went in; an empty tree needs no stash, so say that rather than stashing nothing. Name any file under `.state/handoffs/` in that report as a handoff awaiting triage, and do not commit it: it is a sender's filing, the receive's to process, and the hook ages it by its `date:` line, which the stash and pop do not change.
 
 The order is load-bearing: **the stash comes after the preview, never before it.** The dry run's instance-ahead classification is the only thing that surfaces a payload file someone edited locally, and an uncommitted edit is exactly the case it must catch. Stash first and the report comes back clean, the upgrade lands, and the pop drops a stale edit on top of new payload with nothing having noticed. Stash even though the installer refuses to overwrite a locally modified payload file, because that refusal's escape hatch is `--force`, which is safe only against COMMITTED content: a discarded uncommitted edit has no commit to cite and nothing to say it existed.
 

@@ -161,6 +161,14 @@ check "it lists a disagreement touching an irreversible or shared-visible gate f
 check "it keeps Move 3 declining to rank chains" \
   'grep -q "Priority is not derived" "$STATUS"'
 
+echo "== workstream-upgrade: the stash names uncommitted handoffs and commits none"
+M5U=$(awk '/^## Move 5/{on=1; next} on && /^## /{exit} on' "$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md")
+check "Move 5 is found" '[ -n "$M5U" ]'
+check "it names a stashed file under .state/handoffs/ as a handoff awaiting triage, not to be committed" \
+  'printf "%s" "$M5U" | grep -q "Name any file under \`.state/handoffs/\` in that report as a handoff awaiting triage, and do not commit it"'
+check "the rule says the inbox age is read from the date: line" \
+  'grep -q "the inbox age alone is each handoff.s \`date:\` line, else its file mtime" "$KIT_DIR/.claude/rules/workstreams-rule.md"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
