@@ -83,6 +83,9 @@ check "Move 3b decides the rotation before records, learnings and archive, and r
 check "Move 3b names --not-cited for a sentence that only repeats a leaving block's opening words" \
   'case "$M3B" in *"only repeats a leaving block"*"--not-cited <phrase>"*"never an ID match"*) true ;; *) false ;; esac'
 
+check "Move 2 names --release-repo for Decisions that ship in another repository's releases" \
+  'case "$M2" in *"ANOTHER repository"*"--release-repo <its checkout>"*) true ;; *) false ;; esac'
+
 echo "== workstream-upgrade: notes the release may have made false"
 UPGRADE="$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md"
 M8=$(awk '/^## Move 8/{on=1; next} on && /^## /{exit} on' "$UPGRADE")

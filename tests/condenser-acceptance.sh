@@ -684,6 +684,33 @@ check "after the write, the cited Decisions keep their detail and D3 lost its se
 rc=0; python3 "$SCRIPT" decisions "$DW" --decisions D1 --release v0.1.0 --keep '#BD-1' >/dev/null 2>&1 || rc=$?
 check "--keep with a task ID is refused: exit 2" '[ "$rc" -eq 2 ]'
 
+echo "== decisions: a release in another repository"
+# A workstream stewarding another repository ships its Decisions in that
+# repository's tags, which --release resolved only against the
+# repository holding the file, so the tag was refused and the one line
+# possible was `Landed at` a local commit. --release-repo resolves it
+# there and names the repository on the line.
+mkdir -p "$T/prod"
+( cd "$T/prod" && git init -q -b main && git config user.email t@example.invalid && git config user.name T \
+  && git config commit.gpgsign false && git config tag.gpgsign false && git remote add origin https://example.invalid/acme/product-kit.git \
+  && printf 'x\n' > f && git add f && git commit -q -m product && git tag v9.0.0 )
+PRODSHA=$(git -C "$T/prod" rev-parse --short HEAD)
+cp "$T/dec-original.md" "$DW"
+rc=0; python3 "$SCRIPT" decisions "$DW" --decisions D3 --release v9.0.0 >"$T/rr.txt" 2>&1 || rc=$?
+check "the other repository's tag without --release-repo: refused (exit 1), naming this repository" \
+  "[ \"\$rc\" -eq 1 ] && grep -q 'v9.0.0 is neither a tag nor a commit this repository resolves' \"\$T/rr.txt\" && cmp -s \"\$DW\" \"\$T/dec-original.md\""
+rc=0; python3 "$SCRIPT" decisions "$DW" --decisions D3 --release v9.0.0 --release-repo "$T/prod" --write >"$T/rr.txt" 2>&1 || rc=$?
+check "with --release-repo: D3 condenses and its line names the release and the repository, from its origin URL" \
+  "[ \"\$rc\" -eq 0 ] && grep -A4 '^### D3 ' \"\$DW\" | grep -q '^Shipped in v9.0.0 in product-kit\. Condensed' && ! grep -qF 'only a closed Decision mentions' \"\$DW\""
+cp "$T/dec-original.md" "$DW"
+rc=0; python3 "$SCRIPT" decisions "$DW" --decisions D3 --release "$PRODSHA" --release-repo "$T/prod" --write >"$T/rr.txt" 2>&1 || rc=$?
+check "a commit there reads Landed at, naming the repository" \
+  "[ \"\$rc\" -eq 0 ] && grep -A4 '^### D3 ' \"\$DW\" | grep -q \"^Landed at \$PRODSHA in product-kit\\. Condensed\""
+cp "$T/dec-original.md" "$DW"
+rc=0; python3 "$SCRIPT" decisions "$DW" --decisions D3 --release v9.0.0 --release-repo "$T/absent-repo" >"$T/rr.txt" 2>&1 || rc=$?
+check "a --release-repo that is not a directory: refused (exit 1), file unchanged" \
+  "[ \"\$rc\" -eq 1 ] && grep -q 'absent-repo is not a directory' \"\$T/rr.txt\" && cmp -s \"\$DW\" \"\$T/dec-original.md\""
+
 echo "== records: a record held only by a note the same run condenses"
 # On 0.11.5 the held set was read once, before the run: a record cited
 # as its note only by ANOTHER record's note was held, the citing note

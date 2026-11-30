@@ -18,7 +18,7 @@ live in workstream-record.py. Standard library only.
 
 Usage:
   workstream-rewrite.py records   <workstream.md> [--write] [--date YYYY-MM-DD] [--keep <#ID>]...
-  workstream-rewrite.py decisions <workstream.md> --decisions D1,D4-D9 --release <tag>
+  workstream-rewrite.py decisions <workstream.md> --decisions D1,D4-D9 --release <tag> [--release-repo <path>]
                                   [--write] [--date YYYY-MM-DD] [--keep D<n>]...
   workstream-rewrite.py learnings <workstream.md> [--write] [--date YYYY-MM-DD] [--keep L<n>]...
   workstream-rewrite.py rotate    <workstream.md> --tag ws/<name>-<date> [--write]
@@ -84,7 +84,13 @@ numeric order. A Decision already one paragraph long is byte-identical
 after. --release must be a tag or a commit the repository holding the
 file resolves, refused otherwise; the line reads `Shipped in` for a
 tag and `Landed at` for a commit, since a project workstream's
-Decisions land in commits rather than releases. A named Decision that
+Decisions land in commits rather than releases. A workstream that
+stewards ANOTHER repository -- its Decisions ship in that repository's
+releases -- passes `--release-repo <path>`: the tag or commit is
+resolved there instead, and the line names the repository, `Shipped
+in <tag> in <name>`, the name read from its origin URL or else its
+top-level directory, since a bare tag is ambiguous once two
+repositories are in play. A named Decision that
 live content cites -- the same reading `records` gives a record -- is
 left whole and reported `SKIPPED D<n>: cited by live content at
 <file>:<line>`; `--keep D<n>` leaves any named Decision whole.
@@ -1297,22 +1303,48 @@ def strip_blank(ls):
     return ls
 
 
-def resolve_release(path, value):
+def repository_name(cwd):
+    """The name a condensed line gives a repository: its origin URL's
+    last part without `.git`, else its top-level directory's name -- a
+    worktree checkout's directory is often a branch name, so the URL
+    comes first."""
+    rc, out = git(['config', '--get', 'remote.origin.url'], cwd)
+    url = out.strip().rstrip('/') if rc == 0 else ''
+    if url:
+        name = re.split(r'[/:]', url)[-1]
+        if name.endswith('.git'):
+            name = name[:-4]
+        if name:
+            return name
+    rc, out = git(['rev-parse', '--show-toplevel'], cwd)
+    return os.path.basename(out.strip()) if rc == 0 and out.strip() else os.path.basename(cwd)
+
+
+def resolve_release(path, value, repo=None):
     """('tag' | 'commit', value) for a --release the repository holding
-    path resolves; a Refusal otherwise. A tag that did not exist once
-    passed unchecked into a line reading `Shipped in`, and a project
-    workstream's Decisions land in commits rather than releases, so
-    the line is worded by kind: `Shipped in <tag>`, `Landed at <sha>`."""
-    cwd = os.path.dirname(os.path.abspath(path))
+    path resolves -- or, with repo, the repository at that path, the
+    value then naming it (`v0.11.0 in claude-workstream-kit`); a Refusal
+    otherwise. A tag that did not exist once passed unchecked into a
+    line reading `Shipped in`, and a project workstream's Decisions land
+    in commits rather than releases, so the line is worded by kind:
+    `Shipped in <tag>`, `Landed at <sha>`. A workstream stewarding
+    another repository ships its Decisions in THAT repository's tags,
+    which the guard refused, so the only line it could write was a
+    true and misleading `Landed at` an install commit."""
+    cwd = os.path.abspath(repo) if repo else os.path.dirname(os.path.abspath(path))
+    where = "%s at %s" % ("the --release-repo", repo) if repo else "this repository"
+    if repo and not os.path.isdir(cwd):
+        raise Refusal("--release-repo %s is not a directory" % repo)
     rc, out = git(['tag', '-l', '--', value], cwd)
     if rc != 0:
-        raise Refusal("--release %s cannot be checked: not a git repository" % value)
+        raise Refusal("--release %s cannot be checked: %s is not a git repository" % (value, where))
+    suffix = " in %s" % repository_name(cwd) if repo else ""
     if out.strip() == value:
-        return 'tag', value
+        return 'tag', value + suffix
     rc, out = git(['rev-parse', '--verify', '--quiet', value + '^{commit}'], cwd)
     if rc == 0 and out.strip():
-        return 'commit', value
-    raise Refusal("--release %s is neither a tag nor a commit this repository resolves" % value)
+        return 'commit', value + suffix
+    raise Refusal("--release %s is neither a tag nor a commit %s resolves" % (value, where))
 
 
 def condense_decisions(lines, wanted, release, mark, kind='tag', held=None, keep=()):
@@ -1387,7 +1419,7 @@ def condense_decisions(lines, wanted, release, mark, kind='tag', held=None, keep
     return lines[:start + 1] + rebuilt + lines[end:], report, entries
 
 
-def run_condense(path, do_tasks, decisions, release, date, dry, keep=()):
+def run_condense(path, do_tasks, decisions, release, date, dry, keep=(), release_repo=None):
     """The shipped script's whole run, kept for the forwarding shim:
     records unless --no-tasks, then the named Decisions, one report."""
     text = load(path)
@@ -1424,7 +1456,7 @@ def run_condense(path, do_tasks, decisions, release, date, dry, keep=()):
             report.append(r)
             entries.extend(ents)
         if decisions is not None:
-            kind, release = resolve_release(path, release)
+            kind, release = resolve_release(path, release, release_repo)
             wanted = parse_decisions(decisions)
             dkeep = {k for k in keep if re.fullmatch(r"D[0-9]+", k)}
             dctx = condense_context(path, lines)
@@ -1453,7 +1485,7 @@ def cmd_records(args):
 
 
 def cmd_decisions(args):
-    rest, o = parse_options(args, flags=('--write',), values=('--date', '--decisions', '--release'),
+    rest, o = parse_options(args, flags=('--write',), values=('--date', '--decisions', '--release', '--release-repo'),
                             multi=('--keep',))
     if len(rest) != 1:
         usage("decisions takes exactly one workstream.md")
@@ -1463,7 +1495,8 @@ def cmd_decisions(args):
         if not re.fullmatch(r"D[0-9]+", k):
             usage("--keep %r is not a Decision ID (D<n>)" % k)
     return run_condense(rest[0], False, o['--decisions'], o['--release'],
-                        o['--date'] or datetime.date.today().isoformat(), not o['--write'], o['--keep'])
+                        o['--date'] or datetime.date.today().isoformat(), not o['--write'], o['--keep'],
+                        o['--release-repo'])
 
 
 # --- learnings: terminal entries condense to statement plus disposition -----
