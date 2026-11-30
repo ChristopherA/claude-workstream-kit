@@ -1,7 +1,7 @@
 #!/bin/sh
 # Acceptance test for the status line (registered by default, set-if-absent).
 # Mechanical -- no Claude Code session required. Run from anywhere:
-# tests/statusline-acceptance.sh
+#   sh tests/statusline-acceptance.sh
 set -eu
 
 KIT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

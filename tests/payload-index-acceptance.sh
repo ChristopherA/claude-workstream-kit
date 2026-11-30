@@ -47,6 +47,10 @@ check "fixture: the copy is not a git checkout" "! git -C \"$T/kitcopy\" rev-par
 check "the fallback installs the tracked payload" "[ -f \"$T/p2/.claude/rules/workstreams-rule.md\" ] && [ -f \"$T/p2/.claude/scripts/workstream-record.py\" ]"
 check "and, having no index to ask, it installs the scratch file too (the documented limit of a plain copy)" "[ -f \"$T/p2/.claude/skills/zz-scratch-untracked.md\" ]"
 
+echo "== The suites are run with sh, so none is tracked executable"
+check "fixture: the kit tracks acceptance suites" "[ \"\$(git -C \"\$KIT_DIR\" ls-files -- 'tests/*-acceptance.sh' | wc -l | tr -d ' ')\" -gt 0 ]"
+check "no file under tests/ is tracked at 100755" "! git -C \"\$KIT_DIR\" ls-files -s -- tests/ | grep -q '^100755'"
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "PAYLOAD-INDEX ACCEPTANCE: ALL CHECKS PASS"; else echo "PAYLOAD-INDEX ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"

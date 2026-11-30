@@ -1,7 +1,7 @@
 #!/bin/sh
 # End-to-end acceptance test for the workstream kit: three `claude -p` sessions
 # create, work, and close a demo workstream in a throwaway project.
-# Run from anywhere: <kit-checkout>/tests/va3-acceptance.sh
+# Run from anywhere: sh <kit-checkout>/tests/va3-acceptance.sh
 #
 # It runs on a fully configured account as well as a clean one -- user-level
 # rules simply load into the three sessions -- and it has taken between nine

@@ -178,6 +178,10 @@ Install registers it in `settings.json` automatically — but only when no `stat
 
 Report it as your user- or project-level instructions direct; with none, open an issue on this repository. That includes an edit you made to an installed payload file because you needed the behaviour now — the right immediate move, and one nothing routes afterward: report it the same session, with the diff, since the edit is invisible between upgrades, blocks your next upgrade under the overwrite refusal, and leaves every other consumer without it. A version stamp cannot see an in-place edit; only comparing the file's content against the kit can. Do not send a handoff into this repository: it is itself kit-installed, so it carries a tracked `.state/handoffs/` inbox, and a handoff committed there is committed to a public repository — while handoffs routinely name the private projects they come from. The inbox stays tracked because an uncommitted handoff does not reach the receiver's other machines, so the destination is documented rather than the inbox disabled.
 
+## Running the tests
+
+Each suite under `tests/` is a POSIX shell script run with `sh`, from anywhere: `sh tests/<name>-acceptance.sh`. No suite is executable by mode, so `./tests/<name>.sh` is refused for all of them alike. Each builds its own fixture in a temporary directory, prints a `PASS` or `FAIL` line per check, and exits 0 only when every check passes. `va3-acceptance.sh` is the exception in kind: it drives three `claude -p` sessions against a throwaway project, needs a logged-in Claude Code, and takes ten minutes or more, so its header says what it needs before it runs.
+
 ## Team-scale alternative
 
 For teams that want handoffs with notifications, search, and ownership, GitHub Issues with cross-repo references (`owner/repo#N`) are the right tool; this kit's file-based handoffs are optimized for single-operator multi-project accounts.
