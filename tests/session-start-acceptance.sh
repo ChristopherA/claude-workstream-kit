@@ -461,13 +461,17 @@ mkdir -p "$P/.state/workstreams/feature/kept" "$P/.state/workstreams/feature/nam
   git config user.name "kit tests"; git config user.email "tests@example.invalid"
   git config commit.gpgsign false
 )
-for n in kept named; do mk_ws "$P/.state/workstreams/feature/$n/workstream.md" feature paused 1 0 0; done
+KEPT="$P/.state/workstreams/feature/kept/workstream.md"
+NAMED="$P/.state/workstreams/feature/named/workstream.md"
 # Both keep the create template's guidance comment; only named adds its own trigger.
-for n in kept named; do
+add_template_comment() {
+  mk_ws "$1" feature paused 1 0 0
   sed 's/^a reflow may rewrap without changing any task\.$/&\
 <!-- A paused workstream says here what resumes it; the hook'"'"'s NO-RESUME flag reads only the frontmatter and this section. -->/' \
-    "$P/.state/workstreams/feature/$n/workstream.md" > "$P/w.tmp" && mv "$P/w.tmp" "$P/.state/workstreams/feature/$n/workstream.md"
-done
+    "$1" > "$P/w.tmp" && mv "$P/w.tmp" "$1"
+}
+add_template_comment "$KEPT"
+add_template_comment "$NAMED"
 sed 's/^a reflow may rewrap without changing any task\.$/& Resume when the vendor ships./' \
   "$P/.state/workstreams/feature/named/workstream.md" > "$P/w.tmp" && mv "$P/w.tmp" "$P/.state/workstreams/feature/named/workstream.md"
 printf -- '---\nworkstream: none\ntask: none\n---\n' > "$P/.state/ACTIVE.md"
