@@ -65,7 +65,11 @@ backticked command or a count -- is left whole and reported SKIPPED,
 as is one whose kept clause opens an item of an enumerated list
 (`(1)`, `(a)`, `2.`), whose lead-in and siblings would drop,
 and with no commit leading a note, every lead clause carrying a
-command or a count is kept, as an issue's is. A record dated before
+command or a count is kept, as an issue's is. A kept clause ending at
+`: ` whose sentence goes on to a count or a backticked command runs to
+the sentence's end, the colon leading in to what a measurement found;
+a record that leaves no shorter is left whole and reported SKIPPED.
+A record dated before
 its colon (`- [x] #ID (2026-01-02): ...`, any parenthetical) keeps the
 parenthetical verbatim, its date dating a note that names none; any
 other line the record script reads as done is reported `SKIPPED <ID>:
@@ -513,6 +517,25 @@ def segments(text):
     return [(s, e) for s, e in out if text[s:e].strip()]
 
 
+def carried_span(note, segs, k):
+    """(start, end) of clause k as kept: a clause ending at `: ` whose
+    sentence goes on to state a result -- a backticked command or a
+    count, `carries_evidence` -- is a lead-in to what it found, so it
+    runs on to the end of its sentence, the `;` items the colon
+    introduces included. Cut at the colon, a measurement kept where it
+    ran and dropped what it found (`On a scratchpad clone of X at
+    f27ff33, maintain/x.`). A colon followed by no result -- a listing,
+    the record's accreted detail -- still ends the clause."""
+    s, e = segs[k]
+    if not note.startswith(': ', e):
+        return s, e
+    end, j = e, k
+    while j + 1 < len(segs) and not (end >= len(note) or note[end] in '.!?'):
+        j += 1
+        end = segs[j][1]
+    return (s, end) if carries_evidence(note[e:end]) else (s, e)
+
+
 # A kept clause's opener the condensed note already carries: a status
 # word in any case with its date, a date alone, or an upper-case status
 # word alone -- never a lower-case verb that is the clause's own (`closed
@@ -647,11 +670,13 @@ def note_evidence(note, ctx):
     segs = segments(note)
 
     def keep_clause(at):
-        for s, e in segs:
+        for k, (s, e) in enumerate(segs):
             if s <= at < e:
-                txt = segment_text(note, s, e)
-                if txt not in kept:
-                    kept.append(txt)
+                txt = segment_text(note, *carried_span(note, segs, k))
+                if any(txt in x for x in kept):
+                    return
+                kept[:] = [x for x in kept if x not in txt]
+                kept.append(txt)
                 return
 
     for t in unresolved:
@@ -672,21 +697,27 @@ def note_evidence(note, ctx):
     handles = []
     ident = IDENT_RE.search(lead)
     if ident:
-        for s, e in segs:
+        for k, (s, e) in enumerate(segs):
             if s <= ident.start() < e:
-                handles.append(segment_text(note, s, e))
+                handles.append(segment_text(note, *carried_span(note, segs, k)))
                 break
     # A command or count is the evidence only when the lead IS the note
     # -- opening with its status word or date -- and not a one-line
     # record's description quoting a command.
     off = note.find(lead) if lead.strip() else -1
     if off >= 0 and NOTE_START_RE.match(lead.strip()):
-        for s, e in segs:
+        for k, (s, e) in enumerate(segs):
             if off <= s < off + len(lead) and carries_evidence(note[s:e]):
-                txt = segment_text(note, s, e)
-                if txt not in handles:
+                txt = segment_text(note, *carried_span(note, segs, k))
+                if not any(txt in x for x in handles):
+                    handles[:] = [x for x in handles if x not in txt]
                     handles.append(txt)
-    return made, handles + [k for k in kept if k not in handles], unresolved, unmade
+    # A clause carried past its colon can contain another kept clause;
+    # each is kept once, inside the longer.
+    both = handles + kept
+    out = [x for i, x in enumerate(both)
+           if x not in both[:i] and not any(x != y and x in y for y in both)]
+    return made, out, unresolved, unmade
 
 
 # A kept clause that is one item of an enumerated list -- `(1) ...`,
@@ -1196,7 +1227,12 @@ def condense_range(lines, start, end, mark, ctx):
             continue
         after = len('\n'.join(new))
         if after >= size:
-            out.extend(whole)  # already at or under the condensed form
+            # What it keeps -- a clause carried to its finding, most often
+            # -- leaves it no shorter; said, since a record left whole in
+            # silence reads as condensed.
+            entries.append("SKIPPED %s: its condensed form is no shorter (%d->%d bytes); left whole" % (tid, size, after))
+            skipped += 1
+            out.extend(whole)
             continue
         out.extend(new)
         condensed += 1

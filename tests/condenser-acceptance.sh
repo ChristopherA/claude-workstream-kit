@@ -746,6 +746,46 @@ check "the record whose kept clause opens an item is SKIPPED, naming the item, a
 check "the control, whose list items are all dropped, still condenses" \
   "grep -q '^#QG-2 ' \"$T/r342.txt\" && ! grep -qF 'the rule is applied to every commit; (2)' \"$W342\""
 
+echo "== records: a kept clause cut at its colon keeps what it found"
+# On 0.11.7 a note `On a scratchpad clone of X at <hash>, maintain/x:
+# <hash> condensed 14 then 4; ...` condensed to the clause before the
+# colon, saying where the measurement ran and dropping what it found,
+# with nothing in the report. A clause ending at `: ` whose sentence
+# goes on to a count or a backticked command now runs to the sentence's
+# end; one followed by no result still ends at the colon; and a record
+# the carried clause leaves no shorter is reported SKIPPED, not left
+# whole in silence.
+W355="$T/fx355.md"
+cat > "$W355" <<FIX
+---
+name: fx
+type: maintain
+status: active
+---
+## Purpose
+A fixture.
+
+## Backlog
+### Done (QH)
+- [x] #QH-1: the record whose kept clause leads in to a measurement
+  DONE 2026-01-01 at $SHORT in claude-workstream-kit: built the fixture. On a scratchpad clone of other-proj at cafe123, maintain/x: the old script condensed 14 then 4; the new one condenses 18 and a second run is a no-op. $P
+- [x] #QH-2: the record whose colon introduces no result
+  DONE 2026-01-02 at $SHORT in claude-workstream-kit: built the fixture. The evaluation ran at cafe123, with the listing kept here: the options, the build notes and the audit, none of which the note need carry. $P
+- [x] #QH-3: the record its carried clause leaves no shorter
+  DONE 2026-01-03 at cafe123 in other-proj: the sweep over the whole tree found 12 hits in the payload, every one of them a fixture identifier that the allow file names by its path and that the installer never copies, so the public consumer carried them by hand into its own allow file for the first push, and the second push found none of them again. Checked.
+
+## Decisions
+### D1 (2026-01-01): A call
+Reasoning.
+FIX
+rc=0; python3 "$SCRIPT" records "$W355" --write --date 2026-02-02 >"$T/r355.txt" 2>&1 || rc=$?
+check "a clause ending at its colon keeps the counts that follow it, to the sentence's end" \
+  "[ \"\$rc\" -eq 0 ] && grep -q '^#QH-1 ' \"$T/r355.txt\" && grep -qF 'maintain/x: the old script condensed 14 then 4; the new one condenses 18 and a second run is a no-op. Condensed 2026-02-02 at extract' \"$W355\""
+check "a colon followed by no count or command still ends the kept clause" \
+  "grep -q '^#QH-2 ' \"$T/r355.txt\" && grep -qF 'The evaluation ran at cafe123, with the listing kept here. Condensed 2026-02-02' \"$W355\" && ! grep -qF 'none of which the note need carry' \"$W355\""
+check "a record the carried clause leaves no shorter is reported SKIPPED and left byte-identical" \
+  "grep -q '^SKIPPED #QH-3: its condensed form is no shorter' \"$T/r355.txt\" && grep -qF 'the second push found none of them again. Checked.' \"$W355\""
+
 echo "== the extract skill"
 check "Move 3 names the cites step and --keep beside the records command" \
   "awk '/^## Move 3 /{on=1;next} /^## /{on=0} on' \"$SKILL\" | grep -q 'cites' && awk '/^## Move 3 /{on=1;next} /^## /{on=0} on' \"$SKILL\" | grep -q -- '--keep'"
