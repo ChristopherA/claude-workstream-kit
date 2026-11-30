@@ -80,6 +80,9 @@ check "Move 2 sends a file that may rotate to Move 3b's decision before its scri
 check "Move 3b decides the rotation before records, learnings and archive, and runs them only on what stays" \
   'case "$M3B" in *"Decide it BEFORE this run'"'"'s \`records\`, \`learnings\` and \`archive\`, and run them only on what stays"*"Order the work so the refusals are few"*) true ;; *) false ;; esac'
 
+check "Move 3b names --not-cited for a sentence that only repeats a leaving block's opening words" \
+  'case "$M3B" in *"only repeats a leaving block"*"--not-cited <phrase>"*"never an ID match"*) true ;; *) false ;; esac'
+
 echo "== workstream-upgrade: notes the release may have made false"
 UPGRADE="$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md"
 M8=$(awk '/^## Move 8/{on=1; next} on && /^## /{exit} on' "$UPGRADE")

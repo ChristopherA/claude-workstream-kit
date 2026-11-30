@@ -438,6 +438,23 @@ git add -A && git commit -q -m citing && git tag -f -a ws/k-2026-02-02 -m rotati
 rc=0; python3 "$SCRIPT" rotate "$KW" --tag ws/k-2026-02-02 --date 2026-02-02 >"$T/sib-o.txt" 2>"$T/sib-e.txt" || rc=$?
 check "the phrase inside another task's description still refuses (exit 1), naming #PP-2's line only" \
   '[ "$rc" -eq 1 ] && grep -q "1 reference(s) to a leaving block" "$T/sib-e.txt" && grep -q "project/p/workstream.md:12 " "$T/sib-e.txt"'
+# A sentence that repeats a leaving block's opening words without citing
+# it could pass only by --keep, which keeps the done block in the file.
+# --not-cited dismisses that phrase's matches, reported, and the block
+# leaves; a phrase that is no leaving block's lead is refused, and an ID
+# match is never dismissed.
+rc=0; python3 "$SCRIPT" rotate "$KW" --tag ws/k-2026-02-02 --date 2026-02-02 --not-cited "sweep the stale markers over" --write >"$T/sib-o.txt" 2>"$T/sib-e.txt" || rc=$?
+check "--not-cited on the phrase: exit 0, #KB-1 gone, one DISMISSED line naming #PP-2's line" \
+  '[ "$rc" -eq 0 ] && ! grep -q "#KB-1" "$KW" && [ "$(grep -c "^DISMISSED " "$T/sib-o.txt")" -eq 1 ] && grep -q "^DISMISSED .*project/p/workstream.md:12 .*by --not-cited" "$T/sib-o.txt"'
+git checkout -q -- "$KW"
+rc=0; python3 "$SCRIPT" rotate "$KW" --tag ws/k-2026-02-02 --date 2026-02-02 --not-cited "the stale markers over this" >"$T/sib-o.txt" 2>"$T/sib-e.txt" || rc=$?
+check "--not-cited on words that are no leaving block's lead: exit 2, naming them, file unchanged" \
+  '[ "$rc" -eq 2 ] && grep -q "the stale markers over this" "$T/sib-e.txt" && git diff --quiet -- "$KW"'
+printf -- '- [ ] #PP-3: re-check #KB-1 in maintain/k, the first sweep\n' >> "$PW"
+git add -A && git commit -q -m "an ID citation" && git tag -f -a ws/k-2026-02-02 -m rotation >/dev/null
+rc=0; python3 "$SCRIPT" rotate "$KW" --tag ws/k-2026-02-02 --date 2026-02-02 --not-cited "sweep the stale markers over" >"$T/sib-o.txt" 2>"$T/sib-e.txt" || rc=$?
+check "an ID citation is not dismissed by --not-cited: exit 1, naming #PP-3's line" \
+  '[ "$rc" -eq 1 ] && grep -q "project/p/workstream.md:13 .*cites leaving task .#KB-1." "$T/sib-e.txt" && grep -q "^DISMISSED .*workstream.md:12 " "$T/sib-o.txt"'
 cd "$T"
 
 echo "== Usage"

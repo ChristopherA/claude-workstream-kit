@@ -22,7 +22,7 @@ Usage:
                                   [--write] [--date YYYY-MM-DD] [--keep D<n>]...
   workstream-rewrite.py learnings <workstream.md> [--write] [--date YYYY-MM-DD] [--keep L<n>]...
   workstream-rewrite.py rotate    <workstream.md> --tag ws/<name>-<date> [--write]
-                                  [--date YYYY-MM-DD] [--keep <phrase>]...
+                                  [--date YYYY-MM-DD] [--keep <phrase>]... [--not-cited <phrase>]...
                                   [--allow-stale-claims]
   workstream-rewrite.py archive   <workstream.md> [--phases CODE[,CODE...]]
                                   [--headings <heading>]... [--write]
@@ -132,7 +132,12 @@ output, and each names the block's first line beside the citing line);
 in another file a bare-ID match is a hit only when its home is this
 workstream, and the home-less ones are listed without refusing; a
 lead-phrase match exactly where a task line's own description begins
-is a sibling task opening with the same words and is not a hit;
+is a sibling task opening with the same words and is not a hit, and
+`--not-cited <phrase>`, repeatable, dismisses the phrase matches of a
+leaving block's lead phrase that the operator has read as a mention
+rather than a citation -- each reported `DISMISSED`, the block still
+leaving, an ID match never dismissed, and a phrase that is no leaving
+block's lead refused;
 after the rewrite, every count a surviving criterion, gate line or
 critical-path sentence states about a section that was true before
 and is false after is reported with both figures and refuses the run
@@ -2094,7 +2099,7 @@ ID_HOME_RE = HomeRE(
 OWN_DESCRIPTION_RE = re.compile(r'^ *- \[[ xX]\] #[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]+:\s*')
 
 
-def sweep_removed(root, path, new_lines, leaving, tag, old_lines=None):
+def sweep_removed(root, path, new_lines, leaving, tag, old_lines=None, not_cited=()):
     """Hits in the surviving text and in the live content of every other
     state file for each leaving block's ID and lead phrase. A hit whose
     sentence names the tag is a re-pointed reference and is not a hit.
@@ -2114,9 +2119,14 @@ def sweep_removed(root, path, new_lines, leaving, tag, old_lines=None):
     workstream with low-numbered IDs was refused on some forty of other
     workstreams' own D1s and L2s, four of them real. A lead-phrase match
     that is exactly where a task line's own description begins is a
-    sibling task opening with the same words, and is not a hit."""
+    sibling task opening with the same words, and is not a hit. A
+    phrase match whose needle is in not_cited -- the operator has read
+    the sentence as repeating the words without citing the block -- is
+    returned in `dismissed` rather than as a hit; an ID match never is."""
     hits = []
     bare = []
+    dismissed = []
+    not_cited = {p.lower() for p in not_cited}
     wid = workstream_id(path)
     active_ws = None
     targets = [(os.path.relpath(path, root), new_lines, 'surviving text')]
@@ -2188,10 +2198,11 @@ def sweep_removed(root, path, new_lines, leaving, tag, old_lines=None):
                             bare.append({"file": rel, "line": line_at(starts, m.start()),
                                          "needle": needle, "sentence": sentence[:160]})
                             continue
-                    hits.append({"file": rel, "line": line_at(starts, m.start()), "block": start,
-                                 "scope": scope, "leaving": kind, "needle": needle,
-                                 "sentence": sentence[:160]})
-    return hits, bare
+                    hit = {"file": rel, "line": line_at(starts, m.start()), "block": start,
+                           "scope": scope, "leaving": kind, "needle": needle,
+                           "sentence": sentence[:160]}
+                    (dismissed if (not is_id and needle.lower() in not_cited) else hits).append(hit)
+    return hits, bare, dismissed
 
 
 NOT_A_COUNT_RE = re.compile(
@@ -2265,7 +2276,7 @@ def stale_claims(old_lines, new_lines):
 
 def cmd_rotate(args):
     rest, o = parse_options(args, flags=('--write', '--allow-stale-claims'),
-                            values=('--date', '--tag'), multi=('--keep',))
+                            values=('--date', '--tag'), multi=('--keep', '--not-cited'))
     if len(rest) != 1:
         usage("rotate takes exactly one workstream.md")
     if not o['--tag']:
@@ -2305,7 +2316,15 @@ def cmd_rotate(args):
     except Refusal as e:
         sys.stderr.write("%s: %s in %s\n" % (PROG, e, path))
         return 1
-    hits, bare = sweep_removed(root, path, new_lines, leaving, tag, old_lines)
+    leads = {p.lower() for _k, _i, p, _f in leaving if p}
+    unknown = [p for p in o['--not-cited'] if p.lower() not in leads]
+    if unknown:
+        usage("--not-cited %s is no leaving block's lead phrase (the refusal lines quote each one)"
+              % ", ".join(repr(p) for p in unknown))
+    hits, bare, dismissed = sweep_removed(root, path, new_lines, leaving, tag, old_lines, o['--not-cited'])
+    for d in dismissed:
+        print("DISMISSED %s:%s (block %s, %s) phrase %r of a leaving %s, by --not-cited: %s" % (
+            d["file"], d["line"], d["block"], d["scope"], d["needle"], d["leaving"], d["sentence"]))
     if bare:
         sys.stderr.write("%s: %d home-less mention(s) of a leaving ID in other files, not counted "
                          "(IDs are per-workstream; give a citation its home if it means this one)\n"
