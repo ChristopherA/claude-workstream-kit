@@ -115,8 +115,12 @@ check "with no kit named, tests/kitonly.sh is missing" \
   '[ "$(env -u WORKSTREAM_KIT_DIR python3 "$SCRIPT" paths "$T" | jq -r "[.missing[] | select(.path == \"tests/kitonly.sh\")] | length")" = "1" ]'
 check "with WORKSTREAM_KIT_DIR in the environment, it exists, resolved_in kit, listed under kit, absent from missing" \
   '[ "$(WORKSTREAM_KIT_DIR="$T/kit" python3 "$SCRIPT" paths "$T" | jq -r "[(.paths[] | select(.path == \"tests/kitonly.sh\") | \"\\(.exists) \\(.resolved_in)\"), ([.kit[].path] | join(\",\")), ([.missing[] | select(.path == \"tests/kitonly.sh\")] | length)] | join(\" \")")" = "true kit tests/kitonly.sh 0" ]'
+printf '{"env": {"WORKSTREAM_KIT_DIR": "%s"}}\n' "$T/kit" > "$T/.claude/settings.local.json"
+check "with the kit named only in settings.local.json env (as install.sh writes it), the same" \
+  '[ "$(env -u WORKSTREAM_KIT_DIR python3 "$SCRIPT" paths "$T" | jq -r ".paths[] | select(.path == \"tests/kitonly.sh\") | .resolved_in")" = "kit" ]'
+rm -f "$T/.claude/settings.local.json"
 printf '{"env": {"WORKSTREAM_KIT_DIR": "%s"}}\n' "$T/kit" > "$T/.claude/settings.json"
-check "with the kit named only in settings.json env (as install.sh writes it), the same" \
+check "with the kit named only in settings.json env (where earlier installs wrote it), the same" \
   '[ "$(env -u WORKSTREAM_KIT_DIR python3 "$SCRIPT" paths "$T" | jq -r ".paths[] | select(.path == \"tests/kitonly.sh\") | .resolved_in")" = "kit" ]'
 check "docs/nowhere.md on the same line stays missing with the kit named" \
   '[ "$(WORKSTREAM_KIT_DIR="$T/kit" python3 "$SCRIPT" paths "$T" | jq -r "[.missing[] | select(.path == \"docs/nowhere.md\")] | length")" = "1" ]'

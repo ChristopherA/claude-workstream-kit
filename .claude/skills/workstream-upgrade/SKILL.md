@@ -22,7 +22,7 @@ Upgrading is re-running `install.sh` from a newer kit checkout (README, Upgradin
 
 ## Move 1 — Locate the kit checkout
 
-The path comes from `WORKSTREAM_KIT_DIR` in `.claude/settings.json`'s `env`, which `install.sh` recorded when it last ran; an argument the user gives wins over it. If neither names a directory holding `install.sh` and `VERSION`, stop and ask where the checkout is or whether to clone `github.com/ChristopherA/claude-workstream-kit` -- never clone to a path the user did not name, since the recorded path is what every later upgrade reads.
+The path comes from `WORKSTREAM_KIT_DIR` in the `env` of `.claude/settings.local.json`, which `install.sh` recorded when it last ran, or of `.claude/settings.json`, where earlier installs recorded it; an argument the user gives wins over it. If neither names a directory holding `install.sh` and `VERSION`, stop and ask where the checkout is or whether to clone `github.com/ChristopherA/claude-workstream-kit` -- never clone to a path the user did not name, since the recorded path is what every later upgrade reads.
 
 ## Move 2 — Refresh the checkout
 
@@ -54,7 +54,7 @@ Run `sh <kit>/install.sh --dry-run <project root>` and show the whole report (RE
 
 The order is load-bearing: **the stash comes after the preview, never before it.** The dry run's instance-ahead classification is the only thing that surfaces a payload file someone edited locally, and an uncommitted edit is exactly the case it must catch. Stash first and the report comes back clean, the upgrade lands, and the pop drops a stale edit on top of new payload with nothing having noticed. Stash even though the installer refuses to overwrite a locally modified payload file, because that refusal's escape hatch is `--force`, which is safe only against COMMITTED content: a discarded uncommitted edit has no commit to cite and nothing to say it existed.
 
-Then `sh <kit>/install.sh <project root>`. It copies the payload, merges the hook registration and the kit path into `settings.json`, and re-stamps `workstream-kit.version` and `workstream-kit.source`. Existing `.state/` is never overwritten; a seed file that is missing (`.state/PROJECT.md` most often) is restored AND STAGED, so expect it in the index afterwards.
+Then `sh <kit>/install.sh <project root>`. It copies the payload, merges the hook registrations into `settings.json` and moves the kit path out of it into the untracked `settings.local.json` (pass `--record-kit-dir <checkout>` when running from a temporary worktree, so the path recorded is the persistent one), and re-stamps `workstream-kit.version` and `workstream-kit.source`. Existing `.state/` is never overwritten; a seed file that is missing (`.state/PROJECT.md` most often) is restored AND STAGED, so expect it in the index afterwards.
 
 Several projects in one pass do this per project -- stash, apply, commit, restore, then the next. Never carry one stash across two repositories. Each target passes Move 3 on its own, and a target another Claude Code session is working is skipped and named, not upgraded: a commit there lands on a tree that session did not pre-flight.
 

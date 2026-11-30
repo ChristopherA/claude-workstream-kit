@@ -1374,12 +1374,16 @@ def anchored(tok):
 
 def kit_dir(root):
     """The kit checkout a project installed from: WORKSTREAM_KIT_DIR in
-    the environment, else the same key in the project's settings.json
-    env, which install.sh writes. None when neither names a directory."""
+    the environment, else the same key in the project's
+    settings.local.json env, which install.sh writes, else in its
+    settings.json, where installs before the move wrote it. None when
+    none names a directory."""
     cand = os.environ.get('WORKSTREAM_KIT_DIR')
-    if not cand:
+    for name in ('settings.local.json', 'settings.json'):
+        if cand:
+            break
         try:
-            with open(os.path.join(root, '.claude', 'settings.json')) as fh:
+            with open(os.path.join(root, '.claude', name)) as fh:
                 cand = (json.load(fh).get('env') or {}).get('WORKSTREAM_KIT_DIR')
         except (OSError, ValueError, AttributeError):
             cand = None

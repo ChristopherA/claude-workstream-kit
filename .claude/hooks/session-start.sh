@@ -387,7 +387,8 @@ fi
 
 # Installed kit version against the kit checkout's VERSION. The checkout
 # is located by WORKSTREAM_KIT_DIR alone, which install.sh records in the
-# consumer's settings.json env as the path it ran from -- so the hook
+# consumer's untracked settings.local.json env as the path it ran from, or
+# the one its --record-kit-dir names -- so the hook
 # carries no layout convention of its own (an earlier version guessed two
 # fleet-specific worktree layouts under $HOME, a private convention in a
 # public hook). One external fact every kit-using project shares,

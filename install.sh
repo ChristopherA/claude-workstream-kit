@@ -1,8 +1,14 @@
 #!/bin/sh
 # Install (or update) the Claude Workstream Kit into a target project.
-# Usage: ./install.sh [--dry-run] /path/to/project
+# Usage: ./install.sh [--dry-run] [--force] [--record-kit-dir <path>] /path/to/project
 #   --dry-run    (alias --check) report per-file drift and exit WITHOUT writing
 #   --force      overwrite locally modified payload files instead of refusing
+#   --record-kit-dir <path>
+#                the kit checkout to record for the session-start hook, when it
+#                is not the one this script runs from -- installing a release
+#                from a temporary worktree while the persistent checkout sits
+#                elsewhere recorded the temporary path, which then resolved
+#                nowhere
 # Exit codes: 0 in sync / installed, 1 drift or stamp-behind, 2 usage,
 #             3 payload untrackable in the target (see ignored_payload_paths).
 # Idempotent: re-run to update the .claude/ payload; existing .state/ is never touched.
@@ -16,14 +22,23 @@ set -eu
 # Normalize to absolute paths at entry.
 KIT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
-USAGE="Usage: $0 [--dry-run] [--force] /path/to/project"
+USAGE="Usage: $0 [--dry-run] [--force] [--record-kit-dir <path>] /path/to/project"
 DRY_RUN=0
 FORCE=0
 TARGET_ARG=""
-for arg in "$@"; do
+RECORD_ARG=""
+while [ "$#" -gt 0 ]; do
+  arg=$1
   case "$arg" in
     --dry-run|--check) DRY_RUN=1 ;;
     --force) FORCE=1 ;;
+    --record-kit-dir)
+      if [ "$#" -lt 2 ]; then
+        echo "ERROR: --record-kit-dir needs a path" >&2
+        exit 2
+      fi
+      shift; RECORD_ARG=$1 ;;
+    --record-kit-dir=*) RECORD_ARG=${arg#--record-kit-dir=} ;;
     -*) echo "ERROR: unknown option '$arg'" >&2
         echo "$USAGE" >&2
         exit 2 ;;
@@ -33,10 +48,24 @@ for arg in "$@"; do
        fi
        TARGET_ARG="$arg" ;;
   esac
+  shift
 done
 if [ -z "$TARGET_ARG" ]; then
   echo "$USAGE" >&2
   exit 2
+fi
+# The kit path recorded for the session-start hook: this checkout, unless
+# --record-kit-dir names another, which must itself be a kit checkout.
+RECORD_KIT_DIR=$KIT_DIR
+if [ -n "$RECORD_ARG" ]; then
+  RECORD_KIT_DIR=$(CDPATH= cd -- "$RECORD_ARG" 2>/dev/null && pwd) || {
+    echo "ERROR: --record-kit-dir '$RECORD_ARG' is not a directory" >&2
+    exit 2
+  }
+  if [ ! -f "$RECORD_KIT_DIR/VERSION" ] || [ ! -f "$RECORD_KIT_DIR/install.sh" ]; then
+    echo "ERROR: --record-kit-dir '$RECORD_ARG' holds no VERSION and install.sh, so it is not a kit checkout" >&2
+    exit 2
+  fi
 fi
 TARGET=$(CDPATH= cd -- "$TARGET_ARG" 2>/dev/null && pwd) || {
   echo "ERROR: target directory '$TARGET_ARG' does not exist" >&2
@@ -86,11 +115,13 @@ payload_files() {
 # PreCompact and SessionEnd, two events whose hook output reaches only the
 # debug log, so it never reached the model, and a registration left behind
 # would run a script the payload no longer carries. Groups emptied by the
-# removal go, and so does an event key left with no groups. It also records
-# the kit checkout's path as the WORKSTREAM_KIT_DIR env entry -- the path this
-# installer ran from, rewritten on every install -- which the session-start
-# hook reads to compare the installed version against the checkout, so the
-# hook needs no layout convention of its own.
+# removal go, and so does an event key left with no groups. It also REMOVES
+# the WORKSTREAM_KIT_DIR env entry earlier installs wrote here: the path is
+# one machine's, and in a tracked file it churned between machines whose
+# checkouts sat at different paths and would publish an installing machine's
+# account name from a public consumer. The entry now lives in the untracked
+# settings.local.json (LOCAL_MERGE_JQ below), where the session-start hook
+# still reads it through Claude Code's env.
 #
 # Both hooks are registered THROUGH THEIR INTERPRETER, so the mode bit is not
 # load-bearing: registered by path, a checkout whose executables lost their
@@ -107,8 +138,7 @@ RETIRED_HOOK_CMD='"$CLAUDE_PROJECT_DIR"/.claude/hooks/capture-nudge.sh'
 # each one (refusing a locally modified copy without --force, like any payload).
 RETIRED_PAYLOAD='.claude/hooks/capture-nudge.sh'
 HOOK_MERGE_JQ='
-  .env //= {}
-  | .env.WORKSTREAM_KIT_DIR = $kd
+  (if (.env | type) == "object" then (.env |= del(.WORKSTREAM_KIT_DIR)) | (if .env == {} then del(.env) else . end) else . end)
   | .hooks //= {}
   | .hooks |= with_entries(
       if (.value | type) == "array" then
@@ -125,6 +155,22 @@ HOOK_MERGE_JQ='
       else . end)
   | .hooks |= with_entries(select(((.value | type) == "array" and (.value | length) == 0) | not))
 '
+
+# The kit checkout's path, written to .claude/settings.local.json, which
+# Claude Code reads beside settings.json and which the target's git ignores
+# (local_settings_unignored below): the session-start hook compares the
+# installed version against the checkout found there, so it needs no layout
+# convention of its own.
+LOCAL_MERGE_JQ='.env //= {} | .env.WORKSTREAM_KIT_DIR = $kd'
+LOCAL_IGNORE_COMMENT='# One machine'"'"'s Claude Code settings, the kit checkout path among them, are never committed (claude-workstream-kit install.sh).'
+
+# True when the target is a git repository whose ignores do NOT cover
+# .claude/settings.local.json. Like the bytecode test, it asks the patterns
+# alone, global excludes included.
+local_settings_unignored() {
+  git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1 || return 1
+  ! git -C "$TARGET" check-ignore -q --no-index .claude/settings.local.json 2>/dev/null
+}
 
 # Classify a target file that DIFFERS from the kit HEAD version. Walk the kit's
 # history for that path: if the target's content equals any blob the kit ever
@@ -268,6 +314,10 @@ if [ "$DRY_RUN" -eq 1 ]; then
     echo "  + .claude/.gitignore  (would ignore Python bytecode: the target's ignores do not cover it under .claude/)"
     drift=1
   fi
+  if local_settings_unignored; then
+    echo "  + .claude/.gitignore  (would ignore settings.local.json, where the kit path is recorded: the target's ignores do not cover it)"
+    drift=1
+  fi
 
   # CLAUDE.md marker block.
   tcm="$TARGET/.claude/CLAUDE.md"
@@ -298,18 +348,32 @@ if [ "$DRY_RUN" -eq 1 ]; then
   elif command -v jq >/dev/null 2>&1; then
     merged=$(mktemp)
     cur=$(mktemp)
-    jq --arg ss "$SS_CMD" --arg bi "$BI_CMD" --arg oss "$OLD_SS_CMD" --arg obi "$OLD_BI_CMD" --arg cn "$RETIRED_HOOK_CMD" --arg kd "$KIT_DIR" "$HOOK_MERGE_JQ" "$tsj" | jq -S . > "$merged"
+    jq --arg ss "$SS_CMD" --arg bi "$BI_CMD" --arg oss "$OLD_SS_CMD" --arg obi "$OLD_BI_CMD" --arg cn "$RETIRED_HOOK_CMD" "$HOOK_MERGE_JQ" "$tsj" | jq -S . > "$merged"
     jq -S . "$tsj" > "$cur"
     if cmp -s "$merged" "$cur"; then
-      echo "  = .claude/settings.json  settings merge is a no-op (session-start registered, kit path recorded, nothing retired)"
+      echo "  = .claude/settings.json  settings merge is a no-op (session-start registered, no kit path in the tracked file, nothing retired)"
     else
-      echo "  ~ .claude/settings.json  settings merge would change registrations or the recorded kit path:"
+      echo "  ~ .claude/settings.json  settings merge would change registrations or move the kit path out to settings.local.json:"
       diff "$cur" "$merged" | sed 's/^/        /' || true
       drift=1
     fi
     rm -f "$merged" "$cur"
   else
     echo "  ? .claude/settings.json  jq absent -- cannot check the hook merge"
+  fi
+
+  # settings.local.json: the recorded kit path (one machine's, never committed).
+  tlj="$TARGET/.claude/settings.local.json"
+  if ! command -v jq >/dev/null 2>&1; then
+    echo "  ? .claude/settings.local.json  jq absent -- cannot check the recorded kit path"
+  elif [ ! -f "$tlj" ]; then
+    echo "  + .claude/settings.local.json  (absent -- would record the kit path $RECORD_KIT_DIR)"
+    drift=1
+  elif [ "$(jq -r '.env.WORKSTREAM_KIT_DIR // ""' "$tlj" 2>/dev/null)" = "$RECORD_KIT_DIR" ]; then
+    echo "  = .claude/settings.local.json  records the kit path $RECORD_KIT_DIR"
+  else
+    echo "  ~ .claude/settings.local.json  would record the kit path $RECORD_KIT_DIR (now: $(jq -r '.env.WORKSTREAM_KIT_DIR // "none"' "$tlj" 2>/dev/null || echo unreadable))"
+    drift=1
   fi
 
   # Status-line merge (set-if-absent, never clobber).
@@ -484,24 +548,33 @@ else
   echo "  appended kit block to existing .claude/CLAUDE.md"
 fi
 
-# --- settings.json: merge hook registrations and the kit path ---------------
+# --- settings.json: merge hook registrations; settings.local.json: the kit path
 if [ ! -f "$TARGET/.claude/settings.json" ] && ! command -v jq >/dev/null 2>&1; then
   cp "$KIT_DIR/.claude/settings.json" "$TARGET/.claude/settings.json"
   echo "  wrote .claude/settings.json (session-start and bare-id-guard hooks registered)"
-  echo "  ACTION REQUIRED: jq absent -- add to .claude/settings.json by hand:"
-  echo "    env -> WORKSTREAM_KIT_DIR: $KIT_DIR"
+  echo "  ACTION REQUIRED: jq absent -- add to .claude/settings.local.json by hand:"
+  echo "    env -> WORKSTREAM_KIT_DIR: $RECORD_KIT_DIR"
 elif command -v jq >/dev/null 2>&1; then
   [ -f "$TARGET/.claude/settings.json" ] || cp "$KIT_DIR/.claude/settings.json" "$TARGET/.claude/settings.json"
-  jq --arg ss "$SS_CMD" --arg bi "$BI_CMD" --arg oss "$OLD_SS_CMD" --arg obi "$OLD_BI_CMD" --arg cn "$RETIRED_HOOK_CMD" --arg kd "$KIT_DIR" "$HOOK_MERGE_JQ" \
+  jq --arg ss "$SS_CMD" --arg bi "$BI_CMD" --arg oss "$OLD_SS_CMD" --arg obi "$OLD_BI_CMD" --arg cn "$RETIRED_HOOK_CMD" "$HOOK_MERGE_JQ" \
     "$TARGET/.claude/settings.json" > "$TARGET/.claude/settings.json.tmp"
   mv "$TARGET/.claude/settings.json.tmp" "$TARGET/.claude/settings.json"
-  echo "  merged the session-start and bare-id-guard hooks and the kit path into settings.json (retired registrations removed)"
+  echo "  merged the session-start and bare-id-guard hooks into settings.json (retired registrations and any kit path removed)"
+  tlj="$TARGET/.claude/settings.local.json"
+  [ -f "$tlj" ] || printf '{}\n' > "$tlj"
+  jq --arg kd "$RECORD_KIT_DIR" "$LOCAL_MERGE_JQ" "$tlj" > "$tlj.tmp"
+  mv "$tlj.tmp" "$tlj"
+  echo "  recorded the kit path $RECORD_KIT_DIR in settings.local.json"
+  if git -C "$TARGET" ls-files --error-unmatch .claude/settings.local.json >/dev/null 2>&1; then
+    echo "  WARNING: .claude/settings.local.json is TRACKED in this project, so the machine path just recorded will be committed; untrack it with git rm --cached .claude/settings.local.json" >&2
+  fi
 else
   echo "  ACTION REQUIRED: edit .claude/settings.json by hand:"
   echo "    SessionStart -> command: $SS_CMD"
   echo "    Stop -> command: $BI_CMD"
-  echo "    env -> WORKSTREAM_KIT_DIR: $KIT_DIR"
   echo "    remove any PreCompact or SessionEnd entry running: $RETIRED_HOOK_CMD"
+  echo "    remove any env -> WORKSTREAM_KIT_DIR entry, and record it in .claude/settings.local.json instead:"
+  echo "    env -> WORKSTREAM_KIT_DIR: $RECORD_KIT_DIR"
 fi
 
 # --- statusLine: workstream-aware status line (set-if-absent) ----------------
@@ -531,6 +604,11 @@ if bytecode_unignored; then
   [ -f "$TARGET/.claude/.gitignore" ] || printf '%s\n' "$BYTECODE_IGNORE_COMMENT" > "$TARGET/.claude/.gitignore"
   printf '%s\n' '__pycache__/' >> "$TARGET/.claude/.gitignore"
   echo "  added __pycache__/ to .claude/.gitignore (commit it with the payload)"
+fi
+if local_settings_unignored; then
+  [ -f "$TARGET/.claude/.gitignore" ] || : > "$TARGET/.claude/.gitignore"
+  printf '%s\n%s\n' "$LOCAL_IGNORE_COMMENT" 'settings.local.json' >> "$TARGET/.claude/.gitignore"
+  echo "  added settings.local.json to .claude/.gitignore (commit it with the payload)"
 fi
 
 # --- .state/ seed (never overwrite existing state) --------------------------

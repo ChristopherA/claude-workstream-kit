@@ -73,8 +73,10 @@ check "the registered SessionStart command still exits 0" \
 check "the registered Stop command still exits 0" \
   "echo '{}' | CLAUDE_PROJECT_DIR=\"\$A\" sh -c \"\$(jq -r '.hooks.Stop[0].hooks[0].command' \"\$A/.claude/settings.json\")\" >/dev/null 2>&1"
 chmod +x "$A/.claude/hooks/session-start.sh" "$A/.claude/hooks/bare-id-guard.py"
-check "the merge records the kit checkout's path as the WORKSTREAM_KIT_DIR env entry" \
-  "[ \"\$(jq -r '.env.WORKSTREAM_KIT_DIR' \"\$A/.claude/settings.json\")\" = \"\$KIT_DIR\" ]"
+check "the install records the kit checkout's path as the WORKSTREAM_KIT_DIR env entry in settings.local.json" \
+  "[ \"\$(jq -r '.env.WORKSTREAM_KIT_DIR' \"\$A/.claude/settings.local.json\")\" = \"\$KIT_DIR\" ]"
+check "the tracked settings.json carries no kit path" \
+  "! jq -e '.env.WORKSTREAM_KIT_DIR' \"\$A/.claude/settings.json\" >/dev/null"
 set +e; DRY2=$(sh "$KIT_DIR/install.sh" --dry-run "$A" 2>&1); DRC2=$?; set -e
 check "second dry-run reports nothing to remove" "! printf '%s' \"\$DRY2\" | grep -q 'retired -- would be removed'"
 check "second dry-run finds the settings merge a no-op (the recorded path is stable)" \
@@ -99,10 +101,61 @@ set +e; DRYC=$(sh "$KIT_DIR/install.sh" --dry-run "$C" 2>&1); set -e
 check "dry-run prints no retired line" "! printf '%s' \"\$DRYC\" | grep -q 'retired -- would be removed'"
 sh "$KIT_DIR/install.sh" "$C" > "$T/c-install.txt" 2>&1
 check "install prints no removal line" "! grep -q 'removed retired' \"\$T/c-install.txt\""
-check "a fresh settings.json records the kit checkout's path too" \
-  "[ \"\$(jq -r '.env.WORKSTREAM_KIT_DIR' \"\$C/.claude/settings.json\")\" = \"\$KIT_DIR\" ]"
+check "a fresh install records the kit checkout's path in settings.local.json too" \
+  "[ \"\$(jq -r '.env.WORKSTREAM_KIT_DIR' \"\$C/.claude/settings.local.json\")\" = \"\$KIT_DIR\" ]"
 check "the kit's own settings carry no PreCompact or SessionEnd key" \
   "! jq -e '.hooks.PreCompact, .hooks.SessionEnd' \"\$C/.claude/settings.json\" 2>/dev/null | grep -q '\\['"
+
+echo "== D: the kit path moves out of the tracked settings into settings.local.json"
+D="$T/d"; mk_target "$D"
+# The target's own excludes only: a machine whose global git ignore already
+# covers settings.local.json would otherwise decide the .gitignore case.
+git -C "$D" config core.excludesFile /dev/null
+jq --arg kd "/elsewhere/old-machine/kit" '.env = {"WORKSTREAM_KIT_DIR": $kd, "KEEP_ME": "1"}' "$D/.claude/settings.json" > "$D/s.tmp" && mv "$D/s.tmp" "$D/.claude/settings.json"
+(cd "$D" && git add -A && git commit -q -m 'an earlier install recorded the path in the tracked file')
+check "fixture: D's tracked settings.json carries an earlier install's kit path" \
+  "[ \"\$(jq -r '.env.WORKSTREAM_KIT_DIR' \"\$D/.claude/settings.json\")\" = /elsewhere/old-machine/kit ]"
+set +e; DRYD=$(sh "$KIT_DIR/install.sh" --dry-run "$D" 2>&1); set -e
+check "dry-run says the path moves out of settings.json" "printf '%s' \"\$DRYD\" | grep -q 'move the kit path out to settings.local.json'"
+check "dry-run says settings.local.json would record this checkout" \
+  "printf '%s' \"\$DRYD\" | grep -qF \"+ .claude/settings.local.json  (absent -- would record the kit path \$KIT_DIR)\""
+check "dry-run says .claude/.gitignore would cover settings.local.json" "printf '%s' \"\$DRYD\" | grep -q 'would ignore settings.local.json'"
+check "fixture: the dry run wrote nothing" "[ ! -f \"\$D/.claude/settings.local.json\" ]"
+sh "$KIT_DIR/install.sh" "$D" > "$T/d-install.txt" 2>&1
+check "the tracked settings.json loses the kit path and keeps its other env entry" \
+  "! jq -e '.env.WORKSTREAM_KIT_DIR' \"\$D/.claude/settings.json\" >/dev/null && [ \"\$(jq -r '.env.KEEP_ME' \"\$D/.claude/settings.json\")\" = 1 ]"
+check "settings.local.json records this checkout" "[ \"\$(jq -r '.env.WORKSTREAM_KIT_DIR' \"\$D/.claude/settings.local.json\")\" = \"\$KIT_DIR\" ]"
+check "the target's git ignores settings.local.json, and git status does not list it" \
+  "git -C \"\$D\" check-ignore -q .claude/settings.local.json && ! git -C \"\$D\" status --porcelain | grep -q settings.local.json"
+check "the .gitignore line is added once across two installs" \
+  "sh \"\$KIT_DIR/install.sh\" \"\$D\" >/dev/null 2>&1 && [ \"\$(grep -cx 'settings.local.json' \"\$D/.claude/.gitignore\")\" = 1 ]"
+set +e; DRYD2=$(sh "$KIT_DIR/install.sh" --dry-run "$D" 2>&1); set -e
+check "a second dry run finds both settings files a no-op" \
+  "printf '%s' \"\$DRYD2\" | grep -q 'settings merge is a no-op' && printf '%s' \"\$DRYD2\" | grep -qF \"= .claude/settings.local.json  records the kit path \$KIT_DIR\""
+check "an existing settings.local.json keeps its other keys" \
+  "jq '.permissions = {\"allow\": [\"Bash(ls)\"]}' \"\$D/.claude/settings.local.json\" > \"\$D/l.tmp\" && mv \"\$D/l.tmp\" \"\$D/.claude/settings.local.json\" && sh \"\$KIT_DIR/install.sh\" \"\$D\" >/dev/null 2>&1 && [ \"\$(jq -r '.permissions.allow[0]' \"\$D/.claude/settings.local.json\")\" = 'Bash(ls)' ]"
+
+DX="$T/dx"; mk_target "$DX"
+printf '%s\n' '**/.claude/settings.local.json' > "$T/dx-excludes"
+git -C "$DX" config core.excludesFile "$T/dx-excludes"
+sh "$KIT_DIR/install.sh" "$DX" > "$T/dx-install.txt" 2>&1
+check "control: a target whose excludes already cover settings.local.json gets no .gitignore line for it" \
+  "git -C \"\$DX\" check-ignore -q .claude/settings.local.json && ! grep -qx 'settings.local.json' \"\$DX/.claude/.gitignore\" 2>/dev/null"
+
+echo "== E: --record-kit-dir records a persistent checkout other than the one running"
+E="$T/e"; mk_target "$E"
+P="$T/persistent-kit"; mkdir -p "$P"; cp "$KIT_DIR/VERSION" "$KIT_DIR/install.sh" "$P/"
+P=$(CDPATH= cd -- "$P" && pwd)  # the installer records the normalized path
+sh "$KIT_DIR/install.sh" --record-kit-dir "$P" "$E" > "$T/e-install.txt" 2>&1
+check "the flag's checkout is the one recorded" "[ \"\$(jq -r '.env.WORKSTREAM_KIT_DIR' \"\$E/.claude/settings.local.json\")\" = \"\$P\" ]"
+sh "$KIT_DIR/install.sh" --record-kit-dir="$P" "$E" > "$T/e-install2.txt" 2>&1
+check "the = form records the same" "[ \"\$(jq -r '.env.WORKSTREAM_KIT_DIR' \"\$E/.claude/settings.local.json\")\" = \"\$P\" ]"
+set +e; sh "$KIT_DIR/install.sh" --record-kit-dir "$T/not-a-kit" "$E" > "$T/e-bad.txt" 2>&1; RCE=$?; set -e
+check "a path that is no directory exits 2" "[ \"\$RCE\" -eq 2 ] && grep -q 'is not a directory' \"\$T/e-bad.txt\""
+mkdir -p "$T/plain-dir"
+set +e; sh "$KIT_DIR/install.sh" --record-kit-dir "$T/plain-dir" "$E" > "$T/e-bad2.txt" 2>&1; RCE2=$?; set -e
+check "a directory that is no kit checkout exits 2" "[ \"\$RCE2\" -eq 2 ] && grep -q 'not a kit checkout' \"\$T/e-bad2.txt\""
+check "control: a refused flag left the recorded path unchanged" "[ \"\$(jq -r '.env.WORKSTREAM_KIT_DIR' \"\$E/.claude/settings.local.json\")\" = \"\$P\" ]"
 
 echo
 if [ "$RESULT" -eq 0 ]; then
