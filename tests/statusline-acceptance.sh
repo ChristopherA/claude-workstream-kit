@@ -3,6 +3,11 @@
 # Mechanical -- no Claude Code session required. Run from anywhere:
 #   sh tests/statusline-acceptance.sh
 set -eu
+# The status line's own settings come from the environment, and a user who
+# sets the documented zone (or context directory) made the default-zone
+# checks below fail with no code changed. Each check that wants a value
+# passes it on its own command line.
+unset WORKSTREAM_KIT_SMART_ZONE_K WORKSTREAM_KIT_CONTEXT_DIR
 
 KIT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 PROJ="${TMPDIR:-/tmp}/kit-statusline-proj.$$"
