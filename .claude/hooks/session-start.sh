@@ -177,6 +177,39 @@ frontmatter_value() { grep "^$2:" "$1" 2>/dev/null | head -1 | cut -d' ' -f2 || 
 
 echo "--- Workstreams ---"
 
+# Which checkout was read, when the repository has more than one. Claude
+# Code resumes a session in the worktree it last worked in but runs this
+# hook in the launch directory first, and nothing the hook is given names
+# the worktree: CLAUDE_PROJECT_DIR, the working directory and the hook
+# input's cwd all name the launch directory on a resume (measured with a
+# session that entered a worktree and was resumed from the main checkout).
+# So a resumed session was shown the main checkout's ACTIVE.md while its
+# branch was many tasks further on. The hook cannot know where the session
+# will work; it says which checkout it read and lists every other worktree
+# whose branch carries .state/ commits this checkout lacks, which is the
+# signal that the state shown is not the newest.
+WT_PORC=$(git -C "$PROJECT_DIR" worktree list --porcelain 2>/dev/null || true)
+WT_N=$(printf '%s\n' "$WT_PORC" | grep -c '^worktree ' || true)
+if [ "${WT_N:-0}" -gt 1 ]; then
+  HERE_REAL=$(CDPATH= cd -- "$PROJECT_DIR" && pwd -P)
+  HERE_BRANCH=$(git -C "$PROJECT_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')
+  echo "Checkout read: $PROJECT_DIR ($HERE_BRANCH), one of $WT_N worktrees of this repository."
+  TAB=$(printf '\t')
+  printf '%s\n' "$WT_PORC" | awk '
+    /^worktree / { p = substr($0, 10); h = ""; b = "(detached)" }
+    /^HEAD /     { h = $2 }
+    /^branch /   { b = $2; sub(/^refs\/heads\//, "", b) }
+    /^$/         { if (p != "") print p "\t" h "\t" b; p = "" }
+    END          { if (p != "") print p "\t" h "\t" b }' |
+  while IFS="$TAB" read -r wt_path wt_head wt_branch; do
+    [ -d "$wt_path" ] || continue
+    [ "$(CDPATH= cd -- "$wt_path" && pwd -P)" = "$HERE_REAL" ] && continue
+    wt_n=$(git -C "$PROJECT_DIR" rev-list --count "HEAD..$wt_head" -- .state 2>/dev/null || echo 0)
+    [ "${wt_n:-0}" -gt 0 ] || continue
+    echo "  NEWER STATE: $wt_path ($wt_branch) has $wt_n commit(s) changing .state/ that this checkout lacks -- if the session works there, read its own .state/ACTIVE.md, not the one below."
+  done
+fi
+
 # ACTIVE.md: print whole file (kept short by convention).
 if [ -f "$STATE/ACTIVE.md" ]; then
   cat "$STATE/ACTIVE.md"

@@ -399,6 +399,36 @@ rm -f "$T/.claude/workstream-kit.version"
 check "no installed stamp: no Kit line" \
   "! WORKSTREAM_KIT_DIR=\"\$T/kit\" CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -q '^Kit:'"
 
+echo "== Which checkout was read, and worktrees holding newer state"
+# A resumed session can work in a worktree while the hook reads the launch
+# directory; nothing the hook is given names the worktree. It names the
+# checkout it read and lists other worktrees with .state/ commits this one
+# lacks.
+check "a repository with one worktree: no checkout line" \
+  "! CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -q -e '^Checkout read:' -e 'NEWER STATE'"
+WM="$T/wtmain"
+mkdir -p "$WM/.state"
+WM=$(CDPATH= cd -- "$WM" && pwd)
+printf -- '---\nworkstream: none\ntask: none\n---\n## Now\nmain\n' > "$WM/.state/ACTIVE.md"
+git -C "$WM" init -q
+git -C "$WM" config commit.gpgsign false
+git -C "$WM" config user.name fixture
+git -C "$WM" config user.email fixture@example.invalid
+git -C "$WM" add -A && git -C "$WM" commit -q -m init
+git -C "$WM" worktree add -q "$T/wtside" -b side
+printf -- '---\nworkstream: none\ntask: none\n---\n## Now\nside, further on\n' > "$T/wtside/.state/ACTIVE.md"
+git -C "$T/wtside" add -A && git -C "$T/wtside" commit -q -m 'state moves on the side branch'
+echo code > "$T/wtside/code.txt" && git -C "$T/wtside" add -A && git -C "$T/wtside" commit -q -m 'a code commit'
+check "from the main checkout: names the checkout read and the worktree with one .state commit it lacks" \
+  "CLAUDE_PROJECT_DIR=\"\$WM\" sh \"\$HOOK\" | grep -q \"^Checkout read: \$WM (\" && CLAUDE_PROJECT_DIR=\"\$WM\" sh \"\$HOOK\" | grep -q 'NEWER STATE: .*/wtside (side) has 1 commit(s) changing .state/ that this checkout lacks'"
+check "the checkout line comes before ACTIVE.md, so it is read first" \
+  "[ \"\$(CLAUDE_PROJECT_DIR=\"\$WM\" sh \"\$HOOK\" | grep -n -e '^Checkout read:' -e '^## Now' | head -1 | cut -d: -f2)\" = 'Checkout read' ]"
+check "from the worktree, ahead of main: the checkout line, and no NEWER STATE (main lacks nothing it has)" \
+  "CLAUDE_PROJECT_DIR=\"\$T/wtside\" sh \"\$HOOK\" | grep -q '^Checkout read: .*/wtside (side), one of 2 worktrees' && ! CLAUDE_PROJECT_DIR=\"\$T/wtside\" sh \"\$HOOK\" | grep -q 'NEWER STATE'"
+git -C "$T/wtside" reset -q --hard HEAD~2 && echo more > "$T/wtside/code.txt" && git -C "$T/wtside" add -A && git -C "$T/wtside" commit -q -m 'code only'
+check "control: a worktree ahead only in code, not in .state/: no NEWER STATE line" \
+  "CLAUDE_PROJECT_DIR=\"\$WM\" sh \"\$HOOK\" | grep -q '^Checkout read:' && ! CLAUDE_PROJECT_DIR=\"\$WM\" sh \"\$HOOK\" | grep -q 'NEWER STATE'"
+
 echo "== The drain trigger: fires when python3 is on the path, silent otherwise"
 # beta is oversized and delta has an undispositioned Learning; alpha's two
 # STANDING lines are both stamped today by now, so it is quiet, as is gamma.
