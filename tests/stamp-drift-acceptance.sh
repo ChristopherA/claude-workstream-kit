@@ -75,6 +75,43 @@ rc=$(run_dry)
 check "S4 exit non-zero"           "[ \"$rc\" != 0 ]"
 check "S4 prints stamp-behind"     "grep -qi 'stamp-behind' \"$WORK/out\""
 
+echo "== S5: the target installed from a NEWER kit than this checkout (by version)"
+# A project upgraded on one machine and pulled on another whose checkout was
+# not: every file the newer release changed read as a local edit and the
+# stamp as a SAFE stamp-only apply, so the advice was a downgrade.
+"$KIT_DIR/install.sh" "$PROJ" >/dev/null 2>&1   # restore current stamps
+printf '99.0.0\n' > "$PROJ/.claude/workstream-kit.version"
+printf 'version: 99.0.0\nsource: 0123abc\nref: v99.0.0\n' > "$PROJ/.claude/workstream-kit.source"
+rc=$(run_dry)
+check "S5 exit non-zero"                       "[ \"$rc\" != 0 ]"
+check "S5 says the checkout is behind and to pull" "grep -q '^  ! checkout behind: the target was installed at 99.0.0 from 0123abc, newer than this kit checkout' \"$WORK/out\" && grep -q '^Checkout behind: .*Pull this kit checkout' \"$WORK/out\""
+check "S5 the stamp is a downgrade, never a SAFE stamp-only apply" "grep -q 'stamp-ahead (version 99.0.0 -> $VERSION would DOWNGRADE' \"$WORK/out\" && ! grep -q 'SAFE stamp-only' \"$WORK/out\""
+set +e; "$KIT_DIR/install.sh" "$PROJ" >"$WORK/real" 2>&1; rc=$?; set -e
+check "S5 a real install refuses (exit 1) and leaves the stamp alone" "[ \"$rc\" = 1 ] && grep -q 'refusing to install: the target was installed at 99.0.0' \"$WORK/real\" && [ \"\$(head -n1 \"$PROJ/.claude/workstream-kit.version\")\" = 99.0.0 ]"
+"$KIT_DIR/install.sh" --force "$PROJ" >/dev/null 2>&1
+check "S5 --force downgrades deliberately" "[ \"\$(head -n1 \"$PROJ/.claude/workstream-kit.version\")\" = \"$VERSION\" ]"
+
+echo "== S6: the target's source one commit past this checkout (by ancestry)"
+CL="$WORK/kitclone"
+git clone -q "$KIT_DIR" "$CL"
+cp "$KIT_DIR/install.sh" "$CL/install.sh"   # the edited installer, over the clone's committed copy
+git -C "$CL" config commit.gpgsign false
+git -C "$CL" config user.name fixture
+git -C "$CL" config user.email fixture@example.invalid
+git -C "$CL" commit -q --allow-empty -m 'a later release'
+NEWER=$(git -C "$CL" rev-parse --short HEAD)
+git -C "$CL" checkout -q --detach HEAD~1
+printf '%s\n' "$VERSION" > "$PROJ/.claude/workstream-kit.version"
+printf 'version: %s\nsource: %s\nref: later\n' "$VERSION" "$NEWER" > "$PROJ/.claude/workstream-kit.source"
+set +e; "$CL/install.sh" --dry-run "$PROJ" >"$WORK/out" 2>&1; rc=$?; set -e
+check "S6 a source one commit past the checkout's HEAD, at the same VERSION: checkout behind" \
+  "[ \"$rc\" = 1 ] && grep -q \"checkout behind: the target's installed source $NEWER is 1 commit(s) past this kit checkout's HEAD\" \"$WORK/out\""
+git -C "$CL" checkout -q -- install.sh
+git -C "$CL" checkout -q "$(git -C "$CL" rev-parse --abbrev-ref '@{-1}' 2>/dev/null || echo main)"
+cp "$KIT_DIR/install.sh" "$CL/install.sh"
+set +e; "$CL/install.sh" --dry-run "$PROJ" >"$WORK/out" 2>&1; set -e
+check "S6 control: the same stamp read from the checkout at that commit is not behind" "! grep -q 'checkout behind' \"$WORK/out\""
+
 echo
 if [ "$RESULT" -eq 0 ]; then
   echo "STAMP-DRIFT ACCEPTANCE: ALL CHECKS PASS"

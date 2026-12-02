@@ -394,6 +394,22 @@ if [ -n "$MODE_LOST" ]; then
   echo "MODE: $MODE_N tracked executable(s) are not executable on disk (first: $(printf '%s\n' "$MODE_LOST" | head -1)). Anything run by path fails with exit 126; restore with \`git checkout -- <path>\` or chmod +x, then check \`git status -sb\` for a checkout left behind."
 fi
 
+# Versions compared as numbers, field by field: lt, eq, gt, or unknown for
+# a form that is not dotted digits. A string comparison cannot order
+# 0.11.10 after 0.11.9, and an inequality alone cannot say which side is
+# behind.
+version_cmp() {
+  awk -v a="$1" -v b="$2" 'BEGIN {
+    if (a !~ /^[0-9]+(\.[0-9]+)*$/ || b !~ /^[0-9]+(\.[0-9]+)*$/) { print "unknown"; exit }
+    na = split(a, x, "."); nb = split(b, y, "."); n = (na > nb) ? na : nb
+    for (i = 1; i <= n; i++) {
+      p = (i <= na) ? x[i] + 0 : 0; q = (i <= nb) ? y[i] + 0 : 0
+      if (p < q) { print "lt"; exit }
+      if (p > q) { print "gt"; exit }
+    }
+    print "eq" }'
+}
+
 # Installed kit version against the kit checkout's VERSION. The checkout
 # is located by WORKSTREAM_KIT_DIR alone, which install.sh records in the
 # consumer's untracked settings.local.json env as the path it ran from, or
@@ -435,7 +451,24 @@ if [ -n "$INSTALLED" ]; then
         ANCESTOR=no
       fi
     fi
-    if [ "$AVAILABLE" != "$INSTALLED" ]; then
+    # The CHECKOUT can be the one behind: a project upgraded on one machine
+    # and pulled on another whose kit checkout was not. Ancestry decides
+    # where the installed source resolves here (the checkout's tip is an
+    # ancestor of it); where it does not, the versions compared as numbers
+    # do. Reading any inequality as "upgrade" sent such a project to an
+    # install that would downgrade it. The source has to sit on a branch,
+    # local or remote-tracking: a commit kept only by a backup tag is a
+    # re-cut's leftover, not a release this checkout has yet to pull.
+    BEHIND=""
+    if [ "$ANCESTOR" = no ] && git -C "$KIT_DIR" merge-base --is-ancestor HEAD "$SOURCE" >/dev/null 2>&1 &&
+       [ -n "$(git -C "$KIT_DIR" for-each-ref --contains "$SOURCE" --format='%(refname)' refs/heads refs/remotes 2>/dev/null)" ]; then
+      BEHIND=$(git -C "$KIT_DIR" rev-list --count "HEAD..$SOURCE" 2>/dev/null || echo '?')" commit(s)"
+    elif [ "$ANCESTOR" != yes ] && [ "$(version_cmp "$INSTALLED" "$AVAILABLE")" = gt ]; then
+      BEHIND="version"
+    fi
+    if [ -n "$BEHIND" ]; then
+      echo "Kit: $INSTALLED installed, but the kit checkout is BEHIND it (has $AVAILABLE${SOURCE:+, installed source $SOURCE}) -- pull the kit checkout ($KIT_DIR); /workstream-upgrade from it now would downgrade this project."
+    elif [ "$AVAILABLE" != "$INSTALLED" ]; then
       echo "Kit: $INSTALLED installed, kit checkout has $AVAILABLE -- upgrade with /workstream-upgrade (re-runs install.sh from the kit checkout; README, Upgrading)."
     elif [ "$ANCESTOR" = no ]; then
       echo "Kit: $INSTALLED installed from $SOURCE, which is not in this kit checkout's history (a re-cut, or another checkout) -- re-install with /workstream-upgrade."

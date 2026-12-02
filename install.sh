@@ -213,6 +213,49 @@ classify_direction() {
   echo "instance-ahead: locally modified, route it to the kit before re-install"
 }
 
+# Versions compared as numbers, field by field: lt, eq, gt, or unknown for a
+# form that is not dotted digits. A string comparison cannot order 0.11.10
+# after 0.11.9, and an inequality alone cannot say which side is behind.
+version_cmp() {
+  awk -v a="$1" -v b="$2" 'BEGIN {
+    if (a !~ /^[0-9]+(\.[0-9]+)*$/ || b !~ /^[0-9]+(\.[0-9]+)*$/) { print "unknown"; exit }
+    na = split(a, x, "."); nb = split(b, y, "."); n = (na > nb) ? na : nb
+    for (i = 1; i <= n; i++) {
+      p = (i <= na) ? x[i] + 0 : 0; q = (i <= nb) ? y[i] + 0 : 0
+      if (p < q) { print "lt"; exit }
+      if (p > q) { print "gt"; exit }
+    }
+    print "eq" }'
+}
+
+# Succeeds, printing why, when the target was installed from a kit NEWER than
+# this checkout: a project upgraded on one machine and pulled on another whose
+# kit checkout was not. Every file the newer release changed then matches no
+# blob this checkout ever shipped and reads as a local edit, and the stamp
+# reads as one to rewrite, so the run advised an install that downgrades.
+# Ancestry decides where the installed source sits on a branch here (local or
+# remote-tracking; a commit kept only by a backup tag is a re-cut's leftover);
+# otherwise the two versions, compared as numbers.
+target_newer() {
+  tn_ver=$(head -n1 "$TARGET/.claude/workstream-kit.version" 2>/dev/null | tr -d ' ' || true)
+  tn_src=$(sed -n 's/^source: //p' "$TARGET/.claude/workstream-kit.source" 2>/dev/null | head -n1 | tr -d ' ' || true)
+  if [ "$KIT_IS_GIT" -eq 1 ] && [ -n "$tn_src" ]; then
+    if git -C "$KIT_DIR" merge-base --is-ancestor "$tn_src" HEAD 2>/dev/null; then
+      return 1
+    fi
+    if git -C "$KIT_DIR" merge-base --is-ancestor HEAD "$tn_src" 2>/dev/null &&
+       [ -n "$(git -C "$KIT_DIR" for-each-ref --contains "$tn_src" --format='%(refname)' refs/heads refs/remotes 2>/dev/null)" ]; then
+      echo "the target's installed source $tn_src is $(git -C "$KIT_DIR" rev-list --count "HEAD..$tn_src") commit(s) past this kit checkout's HEAD"
+      return 0
+    fi
+  fi
+  if [ -n "$tn_ver" ] && [ "$(version_cmp "$tn_ver" "$VERSION")" = gt ]; then
+    echo "the target was installed at $tn_ver${tn_src:+ from $tn_src}, newer than this kit checkout's $VERSION"
+    return 0
+  fi
+  return 1
+}
+
 # Payload paths the TARGET's git cannot track. The kit's stated value is
 # durability that travels with the repo like tests or docs, and a payload hidden
 # by the target's .gitignore defeats exactly that while presenting as success:
@@ -279,6 +322,11 @@ if [ "$DRY_RUN" -eq 1 ]; then
       echo "  currency: installed source $tgt_src is not in this kit's history"
     fi
   fi
+  BEHIND=0
+  if BEHIND_WHY=$(target_newer); then
+    BEHIND=1
+    echo "  ! checkout behind: $BEHIND_WHY -- pull this kit checkout and re-run; drift below is this checkout's age, not the target's edits"
+  fi
 
   drift=0
 
@@ -298,7 +346,11 @@ if [ "$DRY_RUN" -eq 1 ]; then
     elif cmp -s "$f" "$tf"; then
       :
     else
-      echo "  ~ $rel  ($(classify_direction "$rel" "$tf"))"
+      cls=$(classify_direction "$rel" "$tf")
+      case "$BEHIND:$cls" in
+        1:instance-ahead*) cls="not a version this checkout knows -- the checkout is behind, so the target likely holds the newer release's copy; pull before reading it as a local edit" ;;
+      esac
+      echo "  ~ $rel  ($cls)"
       pdrift=$((pdrift + 1))
     fi
   done < "$payload_list"
@@ -419,7 +471,9 @@ if [ "$DRY_RUN" -eq 1 ]; then
     sdrift=1
     stamp_reason="${stamp_reason:+$stamp_reason; }.source absent -> would be created"
   fi
-  if [ "$sdrift" -eq 1 ]; then
+  if [ "$BEHIND" -eq 1 ]; then
+    echo "  ! stamp-ahead (version $tgt_ver -> $VERSION would DOWNGRADE the target) -- not a safe apply; pull the kit checkout"
+  elif [ "$sdrift" -eq 1 ]; then
     echo "  ~ stamp-behind ($stamp_reason) -- SAFE stamp-only apply"
     echo "        real install would write .version -> $VERSION, .source -> source: $SRC_SHA, ref: $SRC_DESC"
   else
@@ -429,6 +483,9 @@ if [ "$DRY_RUN" -eq 1 ]; then
   if [ "$untrackable" -eq 1 ]; then
     echo "Untrackable: the target's git ignores the payload paths listed above, so an install there cannot be committed and the kit does not travel with the repo -- on another machine the state files arrive with no hook, no rule and no skills to operate on them. Make .claude/ trackable (see README, 'Payload visibility'), then re-run. This dry run made no changes."
     exit 3
+  elif [ "$BEHIND" -eq 1 ]; then
+    echo "Checkout behind: $BEHIND_WHY. Pull this kit checkout (git -C $KIT_DIR pull) and re-run; an install from it now would downgrade the target. This dry run made no changes."
+    exit 1
   elif [ "$drift" -eq 0 ] && [ "$sdrift" -eq 0 ]; then
     echo "In sync: payload, merges, and version stamp match the kit; a real install would make no required change (it may refresh .source provenance -- see any currency note above). This dry run made no changes."
     exit 0
@@ -439,6 +496,16 @@ if [ "$DRY_RUN" -eq 1 ]; then
     echo "Drift above. Re-run without --dry-run to apply; route any 'instance-ahead' file to the kit FIRST. Nothing written."
     exit 1
   fi
+fi
+
+# --- refuse to downgrade from a checkout behind the target -----------------
+# Without this the local-edit refusal below fired on every file the newer
+# release changed and told the user to route them to the kit.
+if [ "$FORCE" -eq 0 ] && BEHIND_WHY=$(target_newer); then
+  echo "ERROR: refusing to install: $BEHIND_WHY." >&2
+  echo "This kit checkout is behind the target, so installing from it would downgrade it." >&2
+  echo "Pull the checkout (git -C $KIT_DIR pull) and re-run, or re-run with --force to downgrade deliberately." >&2
+  exit 1
 fi
 
 # --- refuse to overwrite locally modified payload files ---------------------

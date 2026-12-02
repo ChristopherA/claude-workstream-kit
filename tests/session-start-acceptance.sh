@@ -357,6 +357,34 @@ printf 'version: 0.10.1\nsource: %s\nref: v0.10.1\n' "$KIT_OLD" > "$T/.claude/wo
 check "a source commit reachable only through a tag, not an ancestor of the tip: not in history, never 'unreleased build' or 'matches'" \
   "WORKSTREAM_KIT_DIR=\"\$T/kit\" CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep '^Kit:' | grep -q 'not in this kit checkout.s history' && ! WORKSTREAM_KIT_DIR=\"\$T/kit\" CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep '^Kit:' | grep -q -e 'unreleased' -e 'matches'"
 printf 'version: 0.10.1\nsource: %s\nref: v0.10.1\n' "$(git -C "$T/kit" rev-parse --short HEAD)" > "$T/.claude/workstream-kit.source"
+# The CHECKOUT behind the project: a project upgraded on one machine,
+# pulled on another whose kit checkout was not. Read as an upgrade, the
+# advice was an install that downgrades.
+git -C "$T/kit" checkout -q "$KIT_BRANCH"
+echo "0.10.2" > "$T/kit/VERSION" && git -C "$T/kit" add VERSION && git -C "$T/kit" commit -q -m 'newer release'
+KIT_NEWER=$(git -C "$T/kit" rev-parse --short HEAD)
+echo "0.10.2" > "$T/.claude/workstream-kit.version"
+printf 'version: 0.10.2\nsource: %s\nref: v0.10.2\n' "$KIT_NEWER" > "$T/.claude/workstream-kit.source"
+git -C "$T/kit" checkout -q --detach HEAD~1
+check "fixture: the checkout is at 0.10.1, one commit behind the installed source" \
+  "[ \"\$(cat \"\$T/kit/VERSION\")\" = 0.10.1 ] && git -C \"\$T/kit\" merge-base --is-ancestor HEAD \"$KIT_NEWER\""
+check "a checkout behind the installed source (by ancestry): says BEHIND and to pull, never to upgrade" \
+  "WORKSTREAM_KIT_DIR=\"\$T/kit\" CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep '^Kit:' | grep -q 'kit checkout is BEHIND it (has 0.10.1, installed source $KIT_NEWER) -- pull the kit checkout' && ! WORKSTREAM_KIT_DIR=\"\$T/kit\" CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep '^Kit:' | grep -q 'upgrade with'"
+# The installed source unknown to this checkout (never fetched): the
+# versions decide, compared as numbers -- 0.10.10 is after 0.10.9, which
+# a string comparison gets backwards.
+printf 'version: 0.10.10\nsource: 0123abc\nref: v0.10.10\n' > "$T/.claude/workstream-kit.source"
+echo "0.10.10" > "$T/.claude/workstream-kit.version"
+echo "0.10.9" > "$T/kit/VERSION"
+check "a source this checkout lacks, installed 0.10.10 against a checkout at 0.10.9: BEHIND" \
+  "WORKSTREAM_KIT_DIR=\"\$T/kit\" CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep '^Kit:' | grep -q 'Kit: 0.10.10 installed, but the kit checkout is BEHIND it (has 0.10.9'"
+echo "0.10.9" > "$T/.claude/workstream-kit.version"
+echo "0.10.10" > "$T/kit/VERSION"
+check "control: installed 0.10.9 against a checkout at 0.10.10: upgrade, not BEHIND" \
+  "WORKSTREAM_KIT_DIR=\"\$T/kit\" CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep '^Kit:' | grep -q 'Kit: 0.10.9 installed, kit checkout has 0.10.10 -- upgrade' && ! WORKSTREAM_KIT_DIR=\"\$T/kit\" CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -q 'BEHIND'"
+git -C "$T/kit" checkout -q -- VERSION
+git -C "$T/kit" checkout -q "$KIT_BRANCH"
+echo "0.10.1" > "$T/.claude/workstream-kit.version"
 rm -f "$T/.claude/workstream-kit.source"
 check "WORKSTREAM_KIT_DIR names no checkout: silent, no Kit line (degrades rather than guesses)" \
   "! WORKSTREAM_KIT_DIR=\"\$T/nokit\" CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -q '^Kit:'"
