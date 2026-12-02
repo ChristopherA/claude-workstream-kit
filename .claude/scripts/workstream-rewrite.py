@@ -132,8 +132,9 @@ section the kit does not know, verbatim) and write ONE rotation
 paragraph first under Purpose -- `Rotated <date>; the record before
 it is at <tag>`, every earlier rotation's tag listed after it newest
 first, rewritten in place at each rotation -- and, when Learnings
-leave, the numbering note at the head of Learnings saying which L
-range is at which tag and what the next Learning is. Three checks
+leave, the numbering note at the head of Learnings saying which runs
+of L numbers are at which tag, a run never spanning a number another
+tag holds, and what the next Learning is. Three checks
 the hand rotation of 2026-09-04 passed while losing content: before
 writing, every leaving block's ID and lead phrase is searched for in
 the surviving text and in the live content of every other state file,
@@ -1991,7 +1992,35 @@ TAG = r'ws/[\w-]+(?:\.[\w-]+)*'
 ROTATED_RE = re.compile(r'^Rotated [0-9]{4}-[0-9]{2}-[0-9]{2}; the record before it is at (' + TAG + ')')
 TAG_RE = re.compile(TAG)
 NUMBERING_RE = re.compile(r'^Numbering continues from the rotation tag')
-RANGE_RE = re.compile(r'\bL([0-9]+)(?: to L([0-9]+))?\b(?: are| is)? at (' + TAG + ')')
+# A tag's Learnings are a LIST of runs -- `L2 to L4, L6 and L7 at
+# <tag>` -- since a number in the middle can sit at another tag; the
+# oldest notes name the tag first (`<tag>, whose file holds L1 to L<n>`).
+# A pattern reading only `L<n> to L<m> at <tag>` took the list's last
+# run alone, and the next rotation would have dropped the rest.
+RANGE_ITEM = r'L[0-9]+(?: to L[0-9]+)?'
+RANGE_LIST = RANGE_ITEM + r'(?:(?:,\s*(?:and\s+)?|\s+and\s+)' + RANGE_ITEM + r')*'
+RANGE_RE = re.compile(r'\b(' + RANGE_LIST + r')\b(?: are| is)? at (' + TAG + ')')
+RANGE_HOLDS_RE = re.compile(r'(' + TAG + r'),? whose file holds (' + RANGE_LIST + ')')
+
+
+def numbering_ranges(text):
+    """[(lo, hi, tag)] for every run a numbering note names."""
+    out = []
+    for runs, tag in RANGE_RE.findall(text) + [(r, t) for t, r in RANGE_HOLDS_RE.findall(text)]:
+        for lo, hi in re.findall(r'L([0-9]+)(?: to L([0-9]+))?', runs):
+            out.append((int(lo), int(hi or lo), tag))
+    return out
+
+
+def consecutive_runs(nos):
+    """[(lo, hi)] for the runs of consecutive numbers in nos."""
+    runs = []
+    for n in sorted(set(nos)):
+        if runs and n == runs[-1][1] + 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    return [tuple(r) for r in runs]
 
 
 def rotation_paragraph(date, tags):
@@ -2010,9 +2039,14 @@ def numbering_note(ranges, next_no):
     """The Learnings numbering note: which L range sits at which tag,
     and the next number to mint, one sentence so that the citation
     sweep sees the current tag beside every leaving ID it names."""
+    nos = {}
+    for lo, hi, tag in ranges:
+        nos.setdefault(tag, set()).update(range(lo, hi + 1))
     parts = []
-    for lo, hi, tag in sorted(ranges):
-        parts.append(('L%d at %s' % (lo, tag)) if lo == hi else ('L%d to L%d at %s' % (lo, hi, tag)))
+    for tag in sorted(nos, key=lambda g: min(nos[g])):
+        runs = [('L%d' % lo) if lo == hi else ('L%d to L%d' % (lo, hi)) for lo, hi in consecutive_runs(nos[tag])]
+        listed = runs[0] if len(runs) == 1 else ', '.join(runs[:-1]) + ' and ' + runs[-1]
+        parts.append('%s at %s' % (listed, tag))
     listed = parts[0] if len(parts) == 1 else ', '.join(parts[:-1]) + ' and ' + parts[-1]
     text = ('Numbering continues from the rotation tags: %s; the next Learning is L%d, '
             'and a citation to any L resolves to exactly one entry across the tags.' % (listed, next_no))
@@ -2193,8 +2227,7 @@ def rotate(path, lines, tag, date, keeps):
                     all_nos.append(int(LEARNING_RE.match(raw[0]).group(1)))
                 if kind == 'para' and NUMBERING_RE.match(text):
                     note = (gap, raw)
-                    for lo, hi, t in RANGE_RE.findall(text):
-                        ranges.append((int(lo), int(hi or lo), t))
+                    ranges.extend(numbering_ranges(text))
                     continue
                 if kind == 'item' and LEARNING_RE.match(raw[0]) and disposition(text) == 'terminal' and not keep_by_phrase(text):
                     m = LEARNING_RE.match(raw[0])
@@ -2208,7 +2241,10 @@ def rotate(path, lines, tag, date, keeps):
                 # range, at the head of the section; a note that was
                 # there is rewritten rather than left naming one tag.
                 ranges = [r for r in ranges if r[2] != tag]
-                ranges.append((min(leaving_nos), max(leaving_nos), tag))
+                # One range per run of consecutive numbers: a single
+                # min-to-max range spanned L5, held at an earlier tag,
+                # and claimed it at this one too.
+                ranges.extend((lo, hi, tag) for lo, hi in consecutive_runs(leaving_nos))
                 head = numbering_note(ranges, max(all_nos) + 1)
                 while new and new[0].strip() == '':
                     new.pop(0)

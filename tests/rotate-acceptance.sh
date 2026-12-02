@@ -216,6 +216,34 @@ check "the numbering note carries both ranges and the next number: L1 to L2 at t
   '[ "$(grep -c "^Numbering continues" "$W")" = 1 ] && sed -n "/^## Learnings/,/^- L3/p" "$W" | tr "\n" " " | grep -q "rotation tags: L1 to L2 at ws/kit-2026-02-02 and L4 at ws/kit-2026-03-03; the next Learning is L5, and a citation"'
 git add -A && git commit -q -m "rotated twice"
 
+echo "== A leaving run around a number an earlier rotation took is written as a list, and read back"
+# The reported case: an earlier rotation took L<k>, the next wrote one
+# range across it, claiming L<k> at two tags. Here L6 leaves
+# first, L5 and L7 at the next tag, and a fifth rotation must carry the
+# list form forward rather than its last run alone.
+sed -i.bak 's|^- L3 (2026-01-01): Tracked work. QUEUED 2026-01-02 for #QG-3\.$|&\
+- L5 (2026-04-01): A fifth insight. QUEUED 2026-04-01 for #QG-3.\
+- L6 (2026-04-01): A sixth insight. APPLIED 2026-04-02 to docs/six.md.\
+- L7 (2026-04-01): A seventh insight. QUEUED 2026-04-01 for #QG-3.|' "$W" && rm -f "$W.bak"
+git add -A && git commit -q -m "L5 to L7" && git tag -a ws/kit-2026-04-04 -m "rotation 3"
+python3 "$SCRIPT" rotate "$W" --tag ws/kit-2026-04-04 --write --date 2026-04-04 --keep "intake-channel note" --allow-stale-claims >/dev/null
+git add -A && git commit -q -m "rotated three times"
+sed -i.bak 's|^\(- L[57] (2026-04-01): A [a-z]* insight\.\) QUEUED 2026-04-01 for #QG-3\.$|\1 APPLIED 2026-05-01 to docs/later.md.|' "$W" && rm -f "$W.bak"
+git add -A && git commit -q -m "L5 and L7 applied" && git tag -a ws/kit-2026-05-05 -m "rotation 4"
+python3 "$SCRIPT" rotate "$W" --tag ws/kit-2026-05-05 --write --date 2026-05-05 --keep "intake-channel note" --allow-stale-claims >/dev/null
+NOTE=$(sed -n "/^## Learnings/,/^- L3/p" "$W" | tr "\n" " ")
+check "a leaving run around a number another tag holds is a list: L5 and L7 at the fourth tag, L6 still at the third, never L5 to L7" \
+  'printf "%s" "$NOTE" | grep -q "L5 and L7 at ws/kit-2026-05-05" && printf "%s" "$NOTE" | grep -q "L6 at ws/kit-2026-04-04" && ! printf "%s" "$NOTE" | grep -q "L5 to L7"'
+git add -A && git commit -q -m "rotated four times"
+sed -i.bak 's|^- L3 (2026-01-01): Tracked work. QUEUED 2026-01-02 for #QG-3\.$|&\
+- L8 (2026-06-01): An eighth insight. APPLIED 2026-06-02 to docs/eight.md.|' "$W" && rm -f "$W.bak"
+git add -A && git commit -q -m "L8" && git tag -a ws/kit-2026-06-06 -m "rotation 5"
+python3 "$SCRIPT" rotate "$W" --tag ws/kit-2026-06-06 --write --date 2026-06-06 --keep "intake-channel note" --allow-stale-claims >/dev/null
+NOTE=$(sed -n "/^## Learnings/,/^- L3/p" "$W" | tr "\n" " ")
+check "the next rotation reads the list form back: L5 and L7 still at the fourth tag, L8 at the fifth, next L9" \
+  'printf "%s" "$NOTE" | grep -q "L5 and L7 at ws/kit-2026-05-05" && printf "%s" "$NOTE" | grep -q "L8 at ws/kit-2026-06-06" && printf "%s" "$NOTE" | grep -q "the next Learning is L9,"'
+git add -A && git commit -q -m "rotated five times"
+
 echo "== A non-conforming file (wrapped open line) is refused"
 printf -- '- [ ] #QG-9: a new task wrapped against\nthe convention\n' >> "$W"
 rc=0; python3 "$SCRIPT" rotate "$W" --tag ws/kit-2026-02-02 --write --date 2026-03-03 >/dev/null 2>"$T/e.txt" || rc=$?
