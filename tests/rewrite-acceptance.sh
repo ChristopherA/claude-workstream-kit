@@ -129,7 +129,7 @@ check "decisions dry run prints the same entry shape: D3 and D1, bytes before->a
   "printf '%s' \"\$OUT\" | grep -qE '^D3 [0-9]+->[0-9]+: ### D3 ' && printf '%s' \"\$OUT\" | grep -qE '^D1 [0-9]+->[0-9]+: ### D1 ' && [ \"\$(printf '%s\\n' \"\$OUT\" | grep -cE '^D[0-9]+ [0-9]+->[0-9]+: ')\" = 2 ]"
 OUT=$(python3 "$SCRIPT" decisions "$W" --write --decisions D1,D3 --release v0.1.0 --date 2026-05-05)
 check "write reports decisions_condensed=2 and WRITTEN" "printf '%s' \"\$OUT\" | grep -q 'decisions_condensed=2' && printf '%s' \"\$OUT\" | grep -q WRITTEN"
-check "Decisions now run D1, D2, D3, D4" "[ \"\$(grep -E '^### D[0-9]+' \"\$W\" | cut -d' ' -f2 | tr '\\n' ' ')\" = 'D1 D2 D3 D4 ' ]"
+check "Decisions now run D4, D3, D2, D1: the section ran mostly newest-first (D4 D3 D1 D2), so it keeps that direction" "[ \"\$(grep -E '^### D[0-9]+' \"\$W\" | cut -d' ' -f2 | tr '\\n' ' ')\" = 'D4 D3 D2 D1 ' ]"
 check "D3 keeps its heading and wrapped reasoning, then names the release" \
   "grep -A3 '^### D3 ' \"\$W\" | grep -q 'hard-wrapped over' && grep -A3 '^### D3 ' \"\$W\" | grep -q 'Shipped in v0.1.0. Condensed 2026-05-05 at extract'"
 check "removed side: D3's and D1's second paragraphs are gone, D2's survives" \
@@ -147,10 +147,27 @@ check "a range names D2 as well: dry run reports one more to condense" "printf '
 OUT=$(python3 "$SCRIPT" decisions "$W" --write --decisions D4 --release v0.1.0 --date 2026-06-06)
 check "a Decision already one paragraph long (D4) is byte-identical after: condensed=0, NO CHANGE, no release line added" \
   "printf '%s' \"\$OUT\" | grep -q 'decisions_condensed=0 ' && printf '%s' \"\$OUT\" | grep -q 'NO CHANGE' && cmp -s \"\$W\" \"\$T/after2.md\" && ! grep -A2 '^### D4 ' \"\$W\" | grep -q 'Shipped in'"
+check "and the report names it: SKIPPED D4, one paragraph, counted in skipped" \
+  "printf '%s' \"\$OUT\" | grep -qx 'SKIPPED D4: one paragraph, already at the condensed form; left whole' && printf '%s' \"\$OUT\" | grep -q 'skipped=1 '"
+OUT=$(python3 "$SCRIPT" decisions "$W" --decisions D1,D3 --release v0.1.0 --date 2026-06-06)
+check "a Decision already condensed is named too: SKIPPED D1 and D3, already condensed" \
+  "printf '%s' \"\$OUT\" | grep -qx 'SKIPPED D1: already condensed (its marker); left whole' && printf '%s' \"\$OUT\" | grep -qx 'SKIPPED D3: already condensed (its marker); left whole'"
 OUT=$(python3 "$SCRIPT" decisions "$W" --write --decisions D2 --release "$SHA" --date 2026-06-06)
 check "a commit as --release: D2 condenses and its line reads Landed at <sha>, not Shipped in" \
   "printf '%s' \"\$OUT\" | grep -q 'decisions_condensed=1 ' && grep -A2 '^### D2 ' \"\$W\" | grep -q \"Landed at $SHA. Condensed 2026-06-06 at extract\" && ! grep -A2 '^### D2 ' \"\$W\" | grep -q 'Shipped in'"
 cp "$W" "$T/after3.md"
+# A newest-first section with a straggler, and a run that condenses
+# nothing: the order is left alone. One that condenses keeps the
+# section newest-first rather than flipping it.
+NF="$T/newest.md"
+printf -- '---\nname: nf\ntype: maintain\nstatus: active\n---\n## Backlog\n### X (XX)\n- [ ] #XX-1: open\n\n## Decisions\n### D5 (2026-01-05): Five\nOne paragraph.\n\n### D3 (2026-01-03): Three\nOne paragraph.\n\n### D4 (2026-01-04): Four\nOne paragraph.\n\nA second paragraph.\n\n### D1 (2026-01-01): One\nOne paragraph.\n' > "$NF"
+cp "$NF" "$T/newest-original.md"
+OUT=$(python3 "$SCRIPT" decisions "$NF" --write --decisions D5,D3 --release v0.1.0 --date 2026-06-06)
+check "a run that condenses nothing reorders nothing: NO CHANGE, byte-identical, both named as SKIPPED" \
+  "printf '%s' \"\$OUT\" | grep -q 'decisions_condensed=0 .*reordered=no' && printf '%s' \"\$OUT\" | grep -q 'NO CHANGE' && cmp -s \"\$NF\" \"\$T/newest-original.md\" && [ \"\$(printf '%s\\n' \"\$OUT\" | grep -c '^SKIPPED D[35]: one paragraph')\" = 2 ]"
+OUT=$(python3 "$SCRIPT" decisions "$NF" --write --decisions D4 --release v0.1.0 --date 2026-06-06)
+check "a run that condenses in a newest-first section keeps it newest-first: D5 D4 D3 D1" \
+  "printf '%s' \"\$OUT\" | grep -q 'decisions_condensed=1 .*reordered=yes order=newest-first' && [ \"\$(grep -E '^### D[0-9]+' \"\$NF\" | cut -d' ' -f2 | tr '\\n' ' ')\" = 'D5 D4 D3 D1 ' ]"
 rc=0; python3 "$SCRIPT" decisions "$W" --write --decisions D1 --release v9.9.9 --date 2026-06-06 >"$T/o.txt" 2>"$T/e.txt" || rc=$?
 check "a --release that is neither a tag nor a commit: exit 1, stderr names it, file unchanged" \
   "[ \"\$rc\" -eq 1 ] && grep -q 'v9.9.9' \"\$T/e.txt\" && cmp -s \"\$W\" \"\$T/after3.md\""

@@ -81,8 +81,12 @@ as orphaned_note_lines and left in place.
 
 `decisions`: each named Decision condenses to its heading, its first
 paragraph and a line naming the release; the section is restored to
-numeric order. A Decision already one paragraph long is byte-identical
-after. --release must be a tag or a commit the repository holding the
+numeric order in its OWN direction -- newest-first where most adjacent
+headings already run that way, ascending otherwise -- and a run that
+condenses nothing reorders nothing. A Decision already one paragraph
+long is byte-identical after, and reported `SKIPPED D<n>: one paragraph
+...`, as one already condensed is, so the report accounts for every
+Decision named. --release must be a tag or a commit the repository holding the
 file resolves, refused otherwise; the line reads `Shipped in` for a
 tag and `Landed at` for a commit, since a project workstream's
 Decisions land in commits rather than releases. A workstream that
@@ -1420,6 +1424,11 @@ def condense_decisions(lines, wanted, release, mark, kind='tag', held=None, keep
                 # One paragraph only: already at or under the condensed
                 # form. Adding the release line would GROW it (four
                 # such Decisions gained 114 bytes each on a dry run).
+                # Reported, as `records` reports a note already at its
+                # form: a run naming seven Decisions that reported five
+                # did not account for the two it passed over.
+                entries.append("SKIPPED %s: one paragraph, already at the condensed form; left whole" % did)
+                skipped += 1
                 new_blocks.append((n, bl))
                 continue
             verb = "Shipped in" if kind == 'tag' else "Landed at"
@@ -1431,9 +1440,20 @@ def condense_decisions(lines, wanted, release, mark, kind='tag', held=None, keep
             condensed += 1
             entries.append(entry_line("D%d" % n, before_b, after_b, head))
             bl = cond
+        elif n in wanted:
+            entries.append("SKIPPED %s: already condensed (its marker); left whole" % did)
+            skipped += 1
         new_blocks.append((n, bl))
+    # Restored to numeric order in the section's OWN direction, and only
+    # by a run that condensed something: a run that condensed nothing
+    # moved a newest-first section of 1,238 lines into ascending order,
+    # reported only as `reordered=yes`. The direction is the majority of
+    # adjacent pairs, ties ascending.
     order_before = [n for n, _ in new_blocks]
-    new_blocks.sort(key=lambda t: t[0])
+    pairs = list(zip(order_before, order_before[1:]))
+    newest_first = sum(a > b for a, b in pairs) > sum(a < b for a, b in pairs)
+    if condensed:
+        new_blocks.sort(key=lambda t: t[0], reverse=newest_first)
     reordered = order_before != [n for n, _ in new_blocks]
     rebuilt = strip_blank(preamble)
     for _n, bl in new_blocks:
@@ -1441,8 +1461,9 @@ def condense_decisions(lines, wanted, release, mark, kind='tag', held=None, keep
             rebuilt.append("")
         rebuilt.extend(bl)
     rebuilt.append("")
-    report = "decisions_condensed=%d bytes_saved=%d reordered=%s skipped=%d kept=%d" % (
-        condensed, saved, "yes" if reordered else "no", skipped, kept)
+    report = "decisions_condensed=%d bytes_saved=%d reordered=%s order=%s skipped=%d kept=%d" % (
+        condensed, saved, "yes" if reordered else "no", "newest-first" if newest_first else "ascending",
+        skipped, kept)
     return lines[:start + 1] + rebuilt + lines[end:], report, entries
 
 
