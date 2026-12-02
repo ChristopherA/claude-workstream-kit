@@ -232,6 +232,57 @@ FW="$T/forwarded.md"
 OUT=$(python3 "$SCRIPT" records "$FW" --write --date 2026-05-05)
 check "a FORWARDED note keeps where the record went, as a SUPERSEDED one does" \
   "grep -A1 -- '- \\[x\\] #QE-1' \"\$FW\" | grep -qF 'FORWARDED 2026-03-01 by D3 (the third decision) as evidence to #QN-2 in explore/next (the sweep)'"
+# The older words were read anywhere in upper case too, so a DONE note
+# took its status from prose in its own dated sentence: `carry their
+# destination as SUPERSEDED and MOVED do` condensed it to MOVED, and a
+# list of the words, `DECLINED, DROPPED, FORWARDED and ROUTED, the
+# four`, to DROPPED. A word opening an ID's gloss (`#QE-9 (moved to
+# ...)`) describes that ID. A shouted run that opens a clause and ends in
+# a date, and a bold `**DONE**:`, are still statuses (the controls); a
+# record with no status word is dated by its own `(<date>)` before a
+# date its note mentions; and a wrapped line that begins with a status
+# word mid-sentence is not where the note starts.
+SW="$T/status-words.md"
+{
+  printf -- '---\nname: sw\ntype: maintain\nstatus: active\n---\n## Purpose\nA fixture.\n\n## Backlog\n### Evaluate (QE)\n'
+  printf -- '- [x] #QE-1: Probe the words. %s\n' "$LONG"
+  printf -- '  DONE 2026-03-01 at commit 0ab12cd: the new words carry their destination as SUPERSEDED and MOVED do, %s.\n' "$LONG"
+  printf -- '- [x] #QE-2: Probe the list. %s\n' "$LONG"
+  printf -- '  DONE 2026-03-01 at commit 0ab12cd: DECLINED, DROPPED, FORWARDED and ROUTED, the four closing words, now open a clause, %s.\n' "$LONG"
+  printf -- '- [x] #QE-3: Probe the gloss. %s\n' "$LONG"
+  printf -- '  DONE 2026-03-01 at commit 0ab12cd: %s; its other half is #QE-9 (moved to explore/next as #QN-6).\n' "$LONG"
+  printf -- '- [x] #QE-4: Probe the shouted run. %s\n' "$LONG"
+  printf -- '  DECIDED IN PART 2026-03-01 by the user. %s. FULLY DECIDED AND SPENT 2026-03-09 by the user.\n' "$LONG"
+  printf -- '- [x] #QE-5: Probe the bold opener. %s\n' "$LONG"
+  printf -- '  **DONE**: %s, finished 2026-03-04 at commit 0ab12cd; %s; the box was last used 2026-02-02.\n' "$LONG" "$LONG"
+  printf -- '- [x] #QE-6 (2026-03-07): Probe the separator. Compared against a 2026-01-15 snapshot, %s %s %s.\n' "$LONG" "$LONG" "$LONG"
+  printf -- '- [x] #QE-7: Probe the wrap. %s\n' "$LONG"
+  printf -- '  Learnings: all nineteen carry a disposition (eighteen marked APPLIED or\n'
+  printf -- '  MOVED, one marked RESOLVED). %s.\n' "$LONG"
+} > "$SW"
+OUT=$(python3 "$SCRIPT" records "$SW" --date 2026-05-05)
+for n in 1 2 3; do
+  check "#QE-$n: a status word in a DONE note's prose, list or gloss is not its status: DONE 2026-03-01" \
+    "printf '%s' \"\$OUT\" | grep -q '^#QE-$n .*: DONE 2026-03-01;'"
+done
+check "a shouted run opening a clause and ending in a date stays the status: DECIDED 2026-03-09 (control)" \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-4 .*: DECIDED 2026-03-09'"
+check "a bold **DONE**: opener stays the status, dated in its own sentence (control)" \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-5 .*: DONE 2026-03-04'"
+check "a record with no status word takes its own (date), not a date its note mentions" \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-6 .* DONE 2026-03-07;'"
+check "a wrapped line beginning MOVED mid-sentence is not the note's start: skipped, never MOVED n.d." \
+  "printf '%s' \"\$OUT\" | grep -q '^SKIPPED #QE-7' && ! printf '%s' \"\$OUT\" | grep -q 'MOVED n.d.'"
+DS="$T/done-dash.md"
+{
+  printf -- '---\nname: ds\ntype: maintain\nstatus: active\n---\n## Purpose\nA fixture.\n\n## Backlog\n### Evaluate (QE)\n'
+  printf -- '- [x] #QE-1 (2026-03-07): Disposition every Learning; deploy what is durable out of .state/\n'
+  printf -- '  Done -- every Learning carries a dated disposition whose\n'
+  printf -- '  target exists, %s %s.\n' "$LONG" "$LONG"
+} > "$DS"
+OUT=$(python3 "$SCRIPT" records "$DS" --date 2026-05-05)
+check "an undated note opener right after the one-line task line still starts the note (control)" \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-1 .*: DONE 2026-03-07'"
 
 echo "== reflow: one paragraph of wrapped prose"
 # An exact-string edit of wrapped prose fails because the author cannot

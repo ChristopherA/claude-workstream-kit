@@ -360,17 +360,66 @@ POINTER_RE = re.compile(
     r"\b(superseded|absorbed|merged|moved|forwarded|routed)(?:\s+(?:on\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b)?"
     r"\s+(?:by|to|into|as|in)\s+", re.I)
 POINTER_MAX = 240  # characters; a pointer clause with no end in that span is not guessed at
+# A parenthesis directly after an ID is that ID's gloss -- `#XY-13 (moved
+# to maintain/x as #XZ-6)` -- and a status word opening it describes the
+# other ID, never this record: a DONE note took a sibling task's move as
+# its own and condensed to `MOVED`.
+GLOSS_BEFORE_RE = re.compile(r"(?:#[A-Z][A-Z0-9]*-[0-9]+[a-z]?|\b(?:D|L|OQ-)[0-9]+)`?\s*\($")
+# An upper-case run around a status word -- `FULLY DECIDED AND SPENT
+# 2026-08-28`, `**DONE IN FACT, verified 2026-08-05**` -- read as one
+# shouted status: back to its first word, on to its last.
+RUN_BACK_RE = re.compile(r"(?:\b(?:AND|[A-Z]{2,})(?:\s+|-))*$")
+RUN_FWD_RE = re.compile(r"(?:(?:\s+|-)(?:AND|[A-Z]{2,})\b)*")
+RUN_OPENS_RE = re.compile(r"(?:^|\*\(|\(|\*\*|[.;:,]\s|\s--\s|\s\u2014\s)$")
+RUN_DATE_RE = re.compile(r"[,:]?\s+(?:\(?[a-z]+\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b")
+
+
+def follows_status(body, end, depth=0):
+    """Whether what follows a status word at end is a status form: a
+    date, a pointer's preposition, or another status word that is itself
+    so followed. A run that never reaches one is a list naming the words
+    -- `DECLINED, DROPPED, FORWARDED and ROUTED, the four` -- and every
+    member of it once read as the record's status."""
+    m = CLAUSE_STATUS_FOLLOW_RE.match(body, end)
+    if not m:
+        return False
+    if m.group(0).startswith(',') and depth < 6:
+        return follows_status(body, m.end(), depth + 1)
+    return True
+
+
+def shouted_status(body, start, end):
+    """Whether the upper-case run holding the word at start..end opens a
+    clause and ends in a date or a closing `**`."""
+    back = RUN_BACK_RE.search(body[:start]).group(0)
+    if not RUN_OPENS_RE.search(body[:start - len(back)]):
+        return False
+    stop = RUN_FWD_RE.match(body, end).end()
+    return bool(RUN_DATE_RE.match(body, stop) or re.match(r"[.:]?[*][*]", body[stop:]))
 
 
 def status_marks(body):
-    """(start, end, WORD, upper) for every status word in body: upper
-    case anywhere, or any case where it opens a clause."""
+    """(start, end, WORD, upper) for every status word in body USED as a
+    status: one that opens a clause, upper case or followed by a status
+    form; one anywhere followed by a status form; or an upper-case run
+    that opens a clause and ends in a date or `**`. Never a word in
+    prose, which an upper-case match anywhere once read -- `carry their
+    destination as SUPERSEDED and MOVED do` condensed a DONE note to
+    `MOVED`, `GitHub shows PR #21 MERGED` one to `MERGED` -- nor a word
+    opening an ID's gloss."""
     seen = {}
-    for m in STATUS_RE.finditer(body):
-        seen[m.start(1)] = (m.start(1), m.end(1), m.group(1), True)
     for m in CLAUSE_STATUS_RE.finditer(body):
-        if m.start(1) not in seen and CLAUSE_STATUS_FOLLOW_RE.match(body, m.end(1)):
-            seen[m.start(1)] = (m.start(1), m.end(1), m.group(1).upper(), False)
+        word = m.group(1)
+        upper = word in STATUS_WORDS
+        if GLOSS_BEFORE_RE.search(body[:m.start(1)]):
+            continue
+        if upper or follows_status(body, m.end(1)):
+            seen[m.start(1)] = (m.start(1), m.end(1), word.upper(), upper)
+    for m in STATUS_RE.finditer(body):
+        if m.start(1) in seen or GLOSS_BEFORE_RE.search(body[:m.start(1)]):
+            continue
+        if follows_status(body, m.end(1)) or shouted_status(body, m.start(1), m.end(1)):
+            seen[m.start(1)] = (m.start(1), m.end(1), m.group(1), True)
     return [seen[k] for k in sorted(seen)]
 
 
@@ -404,9 +453,9 @@ def clause_end(text, start, limit=POINTER_MAX):
 def pointer_of(note):
     """(verb, phrase_after_verb_and_date, whole_phrase) for the LAST
     closing pointer in note, or None. Its verb must itself be a status
-    mark -- upper case, or opening a clause -- so prose that says `the
-    rounds moved to another skill` is not read as where the record
-    went."""
+    mark -- a word used as a status, by status_marks -- so prose
+    that says `the rounds moved to another skill` is not read as where
+    the record went."""
     found = None
     starts = {m[0] for m in status_marks(note)}
     for m in POINTER_RE.finditer(note):
@@ -423,7 +472,7 @@ def entry_line(ident, before, after, line):
     return "%s %d->%d: %s" % (ident, before, after, line.strip()[:160])
 
 
-def status_and_date(body, dates):
+def status_and_date(body, dates, fallback=None):
     """The record's LAST DATED status word and the date in that word's
     own sentence (the record script's marker rule): after the word
     first, else anywhere in the sentence. Never the block's last date,
@@ -436,8 +485,11 @@ def status_and_date(body, dates):
     note is dated by the LAST of its sentences that opens with a date
     (`2026-01-02 at abc1234: ...`) -- a note kept as several dated
     paragraphs was dated by its first, which is the work's start rather
-    than its close -- and otherwise the block's last date stands, since
-    nothing else ties a date to the status."""
+    than its close -- and otherwise the record's own dated separator
+    (fallback) stands, then the block's last date, since nothing else
+    ties a date to the status: a note whose only status word was prose
+    was dated by `a 2026-07-13 snapshot` it mentioned over the
+    `(verified 2026-07-20)` its record carries."""
     marks = status_marks(body)
     for start, end, word, _upper in reversed(marks):
         s, e = sentence_span(body, start)
@@ -454,7 +506,7 @@ def status_and_date(body, dates):
                                    for s in split_sentences(body)) if m]
     if opened:
         return "DONE", opened[-1]
-    return "DONE", (dates[-1] if dates else "n.d.")
+    return "DONE", (fallback or (dates[-1] if dates else "n.d."))
 
 
 # A Decision a record cites: the ID standing as its own token, never
@@ -796,7 +848,7 @@ def condensed_note(note, ctx, mark, fallback_date=None):
         if m:
             raise SplitList("a kept clause is one item of an enumerated list (`%s`), whose lead-in and "
                             "siblings the condensation would drop -- condense by hand or leave it" % m.group(0).strip())
-    mark_word, date = status_and_date(note, dates)
+    mark_word, date = status_and_date(note, dates, fallback_date)
     if date == "n.d." and fallback_date:
         date = fallback_date
     head = "%s %s" % (mark_word, date)
@@ -1059,6 +1111,22 @@ NOTE_START_RE = re.compile(
     + r"|(?i:" + "|".join(CLAUSE_WORDS) + r"):?\s+(?:on\s+)?" + DATE_PAT + ")")
 
 
+def note_starts(prev, line, first=False):
+    """Whether a continuation line opens the completion note. A dated
+    opener does wherever it falls; an undated one only after a line
+    that ends a sentence, since a wrap can put a status word at the head
+    of a line mid-sentence -- `(18 marked APPLIED or` then `MOVED, one
+    marked RESOLVED).` -- and the description's tail was condensed as the
+    note, under that word. The line after the task line is a boundary
+    (first): the task line is one line and ends without a full stop."""
+    text = line.strip()
+    if not NOTE_START_RE.match(text):
+        return False
+    if first or DATE_RE.search(text[:60]):
+        return True
+    return bool(re.search(r"[.:;!?)*`]$", prev.rstrip()))
+
+
 def first_sentence(body):
     """The description's first sentence, found on a copy with code spans
     blanked inside their backticks: a description quoting a sentence
@@ -1129,7 +1197,8 @@ def condense_record(raw, mark, ctx, tail=""):
             raise Refusal("%s: the description would not survive the condensation" % tid)
         return new, first, absent
     if cont:
-        k = next((k for k, c in enumerate(cont) if c[:1].isspace() and NOTE_START_RE.match(c.strip())), None)
+        k = next((k for k, c in enumerate(cont)
+                  if c[:1].isspace() and note_starts(raw[k], c, k == 0)), None)
         if k is None:
             return None, None, "continuation lines that are neither a note nor recognisably the description"
         desc, note_lines = raw[:k + 1], cont[k:]
