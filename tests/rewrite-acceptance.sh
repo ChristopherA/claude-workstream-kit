@@ -173,6 +173,37 @@ printf -- '## Learnings\n- L1: x\n' > "$T/nobacklog.md"
 rc=0; python3 "$SCRIPT" records "$T/nobacklog.md" >/dev/null 2>&1 || rc=$?
 check "a file with no ## Backlog: records refuses with exit 1" '[ "$rc" -eq 1 ]'
 
+echo "== records: a record closed by a word other than DONE keeps that word"
+# A note opening with DECLINED was written back as DONE, dated from
+# another sentence: a record closed unbuilt read as built. Each closing
+# word completion notes are found to open with is kept with its own date.
+CW="$T/closing.md"
+{
+  printf -- '---\nname: cw\ntype: maintain\nstatus: active\n---\n## Purpose\nA fixture.\n\n## Backlog\n### Evaluate (QE)\n'
+  for w in DECLINED DROPPED FORWARDED ROUTED; do
+    printf -- '- [x] #QE-%s: Evaluate the %s option. %s %s\n' "$w" "$w" "$LONG" "$LONG"
+    printf -- '  %s 2026-03-01 by D3 (the third decision): not built, for its own reasons, %s. A later sentence was measured 2026-03-09.\n' "$w" "$LONG"
+  done
+  printf -- '\n## Decisions\n### D3 (2026-03-01): The sitting\nOne paragraph.\n'
+} > "$CW"
+sed -i.bak 's/#QE-DECLINED/#QE-1/; s/#QE-DROPPED/#QE-2/; s/#QE-FORWARDED/#QE-3/; s/#QE-ROUTED/#QE-4/' "$CW" && rm -f "$CW.bak"
+OUT=$(python3 "$SCRIPT" records "$CW" --write --date 2026-05-05)
+check "all four closing records condense" "printf '%s' \"\$OUT\" | grep -q '^condensed=4 '"
+for w in DECLINED DROPPED FORWARDED ROUTED; do
+  check "a $w note keeps $w with its own sentence's date, never DONE or the later date" \
+    "grep -A1 -- '- \\[x\\] #QE-[0-9]: Evaluate the $w option' \"\$CW\" | grep -q '$w 2026-03-01' && ! grep -A1 -- '- \\[x\\] #QE-[0-9]: Evaluate the $w option' \"\$CW\" | grep -qE 'DONE|2026-03-09;'"
+done
+FW="$T/forwarded.md"
+{
+  printf -- '---\nname: fw\ntype: maintain\nstatus: active\n---\n## Purpose\nA fixture.\n\n## Backlog\n### Evaluate (QE)\n'
+  printf -- '- [x] #QE-1: Evaluate the option. %s %s\n' "$LONG" "$LONG"
+  printf -- '  FORWARDED 2026-03-01 by D3 (the third decision) as evidence to #QN-2 in explore/next (the sweep); declined here.\n'
+  printf -- '\n## Decisions\n### D3 (2026-03-01): The sitting\nOne paragraph.\n'
+} > "$FW"
+OUT=$(python3 "$SCRIPT" records "$FW" --write --date 2026-05-05)
+check "a FORWARDED note keeps where the record went, as a SUPERSEDED one does" \
+  "grep -A1 -- '- \\[x\\] #QE-1' \"\$FW\" | grep -qF 'FORWARDED 2026-03-01 by D3 (the third decision) as evidence to #QN-2 in explore/next (the sweep)'"
+
 echo "== reflow: one paragraph of wrapped prose"
 # An exact-string edit of wrapped prose fails because the author cannot
 # guess the breaks, and a hand re-wrap joined a phase's task lines into

@@ -325,8 +325,15 @@ def finish(path, text, new, dry, report, extra_lines=()):
 DONE_RE = re.compile(r"^( *- \[x\] )(#" + TASK_ID_FORM + "|#" + GATE_ID_FORM + r")((?: \([^()]*\))?: ?)(.*)$")
 DATE_RE = re.compile(r"\b(20[0-9]{2}-[0-9]{2}-[0-9]{2})\b")
 SHA_RE = re.compile(r"\b(?=[0-9]*[a-f])[0-9a-f]{7,40}\b")  # a hash the note names verbatim, any repo; never a bare number
+# The closing words a completion note opens with. A note opening with a
+# word missing here was written back as DONE, dated from another
+# sentence: `DECLINED 2026-01-12 by D<n>` became `DONE 2026-01-13`, a
+# record closed unbuilt read as built. DECLINED, DROPPED, FORWARDED and
+# ROUTED are the four the consumers' files were found to use that this
+# tuple lacked.
 STATUS_WORDS = ('DONE', 'DECIDED', 'RETIRED', 'SUPERSEDED', 'CLOSED', 'SHIPPED', 'ABSORBED',
-                'RESOLVED', 'APPROVED', 'UNBLOCKED', 'MERGED', 'MOVED')
+                'RESOLVED', 'APPROVED', 'UNBLOCKED', 'MERGED', 'MOVED',
+                'DECLINED', 'DROPPED', 'FORWARDED', 'ROUTED')
 STATUS_RE = re.compile(r"\b(" + "|".join(STATUS_WORDS) + r")\b")
 # The same words in any case where they OPEN a clause -- `closed
 # 2026-01-12, superseded by #BD-12` -- which an upper-case-only match
@@ -341,10 +348,11 @@ CLAUSE_STATUS_FOLLOW_RE = re.compile(
     r"(?::?\s+(?:on\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b|\s+(?:by|to|into|as)\s|,\s+(?:"
     + "|".join(STATUS_WORDS) + r")\b)", re.I)
 # The pointer a closing verb carries -- `superseded by #BD-12 (the
-# replacement)`, `moved 2026-01-13 to feature/x as #XY-1` -- which is
-# the whole content of a record closed that way and was dropped.
+# replacement)`, `moved 2026-01-13 to feature/x as #XY-1`, `forwarded
+# 2026-01-14 by D<n> as evidence to #XX-2` -- which is the whole content
+# of a record closed that way and was dropped.
 POINTER_RE = re.compile(
-    r"\b(superseded|absorbed|merged|moved)(?:\s+(?:on\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b)?"
+    r"\b(superseded|absorbed|merged|moved|forwarded|routed)(?:\s+(?:on\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b)?"
     r"\s+(?:by|to|into|as|in)\s+", re.I)
 POINTER_MAX = 240  # characters; a pointer clause with no end in that span is not guessed at
 
