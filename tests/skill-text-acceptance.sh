@@ -193,6 +193,10 @@ check "the extract skill says when to stamp it and that it fires no drain" \
 check "the create template's STANDING comment names it" \
   'grep -q "UNESTABLISHED YYYY-MM-DD" "$KIT_DIR/.claude/skills/workstream-create/templates/workstream.md"'
 
+echo "== The rule: a rewrite verifies a carried marker at its destination"
+check "the mechanical-rewrite sentence goes on to markers carried from another record" \
+  'grep -q "A rewrite that CARRIES a disposition marker from another record verifies it at its destination before writing" "$KIT_DIR/.claude/rules/workstreams-rule.md"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
