@@ -312,6 +312,26 @@ check "control: a handoff with no frontmatter date is aged by mtime, a body date
   "CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -qE 'Handoffs pending in .state/handoffs/: 1 \\(oldest: (9|10)d\\)'"
 rm -f "$H/from-elsewhere-undated.md"
 
+echo "== Day ages are whole days from the day's midnight, stable from run to run"
+# BSD date -j took the unparsed time of day from the clock, so an age read
+# n or n-1 by whether a second ticked between two clock reads. A date shim
+# that sleeps a second before any `date -j` makes the tick certain: the
+# old parse then reads one day short every time, the fixed one never.
+DA="$T/dayage"
+mkdir -p "$DA/.state/handoffs" "$DA/.state/workstreams/maintain/aged" "$T/slowbin"
+DAY30=$(date -r "$((NOW - 30 * 86400))" +%Y-%m-%d 2>/dev/null || date -d "@$((NOW - 30 * 86400))" +%Y-%m-%d)
+printf -- '---\nworkstream: maintain/aged\ntask: none\n---\n## Now\nx\n' > "$DA/.state/ACTIVE.md"
+printf -- '---\nname: aged\ntype: maintain\nstatus: active\n---\n## Purpose\nA fixture.\n\n## Backlog\n### A (QA)\n- [ ] #QA-1: open\n\n## Deletion Criteria\n- [ ] STANDING: a condition -- HOLDS %s\n' "$DAY30" > "$DA/.state/workstreams/maintain/aged/workstream.md"
+printf -- '---\nfrom: elsewhere\ndate: %s\nitems: 1\n---\nbody\n' "$DAY30" > "$DA/.state/handoffs/from-elsewhere.md"
+REAL_DATE=$(command -v date)
+printf '#!/bin/sh\ncase "$1" in -j) sleep 1 ;; esac\nexec %s "$@"\n' "$REAL_DATE" > "$T/slowbin/date"
+chmod +x "$T/slowbin/date"
+check "fixture: the shim is the date the hook finds first" "[ \"\$(PATH=\"\$T/slowbin:\$PATH\" command -v date)\" = \"\$T/slowbin/date\" ]"
+check "a handoff dated 30 days ago reads 30d with a second passing mid-run, never 29d" \
+  "PATH=\"\$T/slowbin:\$PATH\" CLAUDE_PROJECT_DIR=\"\$DA\" sh \"\$HOOK\" | grep -q 'Handoffs pending in .state/handoffs/: 1 (oldest: 30d)'"
+check "a STANDING criterion re-checked 30 days ago reads 30d ago the same way" \
+  "PATH=\"\$T/slowbin:\$PATH\" CLAUDE_PROJECT_DIR=\"\$DA\" sh \"\$HOOK\" | grep -q 'oldest re-check 30d ago'"
+
 echo "== Installed kit version against the kit checkout's VERSION"
 mkdir -p "$T/kit"
 echo "0.10.1" > "$T/.claude/workstream-kit.version"

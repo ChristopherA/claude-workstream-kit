@@ -75,7 +75,11 @@ count_gates() { awk '/^## Deletion Criteria/ {f=1; next} /^## / {f=0} !f && /^ *
 count_criteria() {
   awk '/^## Deletion Criteria/ {f=1; next} /^## / {f=0} f && /^ *- \[ \]/ && !/STANDING/ {n++} END {print n+0}' "$1"
 }
-date_epoch() { date -j -f %Y-%m-%d "$1" +%s 2>/dev/null || date -d "$1" +%s 2>/dev/null || echo "$NOW_S"; }
+# A day's epoch at its midnight. BSD date -j fills the fields a format does
+# not name from the CURRENT clock, so `-f %Y-%m-%d` alone gave the day at
+# the present time of day, and an age in whole days came out n or n-1 from
+# run to run, by whether a second ticked between the two clock reads.
+date_epoch() { date -j -f '%Y-%m-%d %H:%M:%S' "$1 00:00:00" +%s 2>/dev/null || date -d "$1" +%s 2>/dev/null || echo "$NOW_S"; }
 standing_summary() {
   _lines=$(awk '/^## Deletion Criteria/ {f=1; next} /^## / {f=0} f && /^ *- \[ \]/ && /STANDING/' "$1")
   [ -n "$_lines" ] || return 0
@@ -401,7 +405,7 @@ for f in "$STATE/handoffs"/*.md; do
   F_S=""
   F_DATE=$(handoff_date "$f")
   if [ -n "$F_DATE" ]; then
-    F_S=$(date -j -f %Y-%m-%d "$F_DATE" +%s 2>/dev/null || date -d "$F_DATE" +%s 2>/dev/null || true)
+    F_S=$(date -j -f '%Y-%m-%d %H:%M:%S' "$F_DATE 00:00:00" +%s 2>/dev/null || date -d "$F_DATE" +%s 2>/dev/null || true)
   fi
   [ -n "$F_S" ] || F_S=$(date -r "$f" +%s 2>/dev/null || stat -c %Y "$f" 2>/dev/null || echo "$NOW_S")
   D=$(( (NOW_S - F_S) / 86400 ))
