@@ -210,6 +210,18 @@ for w in DECLINED DROPPED FORWARDED ROUTED; do
   check "a $w note keeps $w with its own sentence's date, never DONE or the later date" \
     "grep -A1 -- '- \\[x\\] #QE-[0-9]: Evaluate the $w option' \"\$CW\" | grep -q '$w 2026-03-01' && ! grep -A1 -- '- \\[x\\] #QE-[0-9]: Evaluate the $w option' \"\$CW\" | grep -qE 'DONE|2026-03-09;'"
 done
+# Read anywhere in upper case, the four also matched prose and displaced
+# a dated status: a record whose note said `every row would have read
+# DROPPED` condensed to `DROPPED n.d.` where it had been `DONE <date>`.
+PR="$T/prose.md"
+{
+  printf -- '---\nname: pr\ntype: maintain\nstatus: active\n---\n## Purpose\nA fixture.\n\n## Backlog\n### Evaluate (QE)\n'
+  printf -- '- [x] #QE-1: Probe the build. %s\n' "$LONG"
+  printf -- '  2026-03-01 at commit 0ab12cd: the probe ran, %s. Stale objects meant every row would have read DROPPED, the wrong verdict.\n' "$LONG"
+} > "$PR"
+OUT=$(python3 "$SCRIPT" records "$PR" --date 2026-05-05)
+check "an upper-case closing word in prose is not the record's status: DONE with the note's date, never DROPPED n.d." \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-1 .*: DONE 2026-03-01' && ! printf '%s' \"\$OUT\" | grep -q 'DROPPED n.d.'"
 FW="$T/forwarded.md"
 {
   printf -- '---\nname: fw\ntype: maintain\nstatus: active\n---\n## Purpose\nA fixture.\n\n## Backlog\n### Evaluate (QE)\n'

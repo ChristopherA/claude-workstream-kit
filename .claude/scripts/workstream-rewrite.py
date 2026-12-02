@@ -329,16 +329,17 @@ def finish(path, text, new, dry, report, extra_lines=()):
 DONE_RE = re.compile(r"^( *- \[x\] )(#" + TASK_ID_FORM + "|#" + GATE_ID_FORM + r")((?: \([^()]*\))?: ?)(.*)$")
 DATE_RE = re.compile(r"\b(20[0-9]{2}-[0-9]{2}-[0-9]{2})\b")
 SHA_RE = re.compile(r"\b(?=[0-9]*[a-f])[0-9a-f]{7,40}\b")  # a hash the note names verbatim, any repo; never a bare number
-# The closing words a completion note opens with. A note opening with a
-# word missing here was written back as DONE, dated from another
-# sentence: `DECLINED 2026-01-12 by D<n>` became `DONE 2026-01-13`, a
-# record closed unbuilt read as built. DECLINED, DROPPED, FORWARDED and
-# ROUTED are the four the consumers' files were found to use that this
-# tuple lacked.
 STATUS_WORDS = ('DONE', 'DECIDED', 'RETIRED', 'SUPERSEDED', 'CLOSED', 'SHIPPED', 'ABSORBED',
-                'RESOLVED', 'APPROVED', 'UNBLOCKED', 'MERGED', 'MOVED',
-                'DECLINED', 'DROPPED', 'FORWARDED', 'ROUTED')
+                'RESOLVED', 'APPROVED', 'UNBLOCKED', 'MERGED', 'MOVED')
 STATUS_RE = re.compile(r"\b(" + "|".join(STATUS_WORDS) + r")\b")
+# Closing words counted only where they OPEN a clause, never as an
+# upper-case word anywhere. A note opening with one missing from both
+# lists was written back as DONE, dated from another sentence:
+# `DECLINED 2026-01-12 by D<n>` became `DONE 2026-01-13`, a record closed
+# unbuilt read as built. These four are the ones the consumers' notes
+# were found to open with; read anywhere, they also matched prose
+# (`every row would have read DROPPED`) and displaced a dated status.
+CLAUSE_WORDS = STATUS_WORDS + ('DECLINED', 'DROPPED', 'FORWARDED', 'ROUTED')
 # The same words in any case where they OPEN a clause -- `closed
 # 2026-01-12, superseded by #BD-12` -- which an upper-case-only match
 # missed, writing DONE over a record closed unbuilt. Counted only when
@@ -347,10 +348,10 @@ STATUS_RE = re.compile(r"\b(" + "|".join(STATUS_WORDS) + r")\b")
 # not a closing -- and, like any mark, only when its sentence carries a
 # date, so a description's passing `done` never displaces a dated one.
 CLAUSE_STATUS_RE = re.compile(
-    r"(?:^|(?<=\*\()|(?<=\()|(?<=[.;:,]\s)|(?<=\s--\s))(" + "|".join(STATUS_WORDS) + r")\b", re.I)
+    r"(?:^|(?<=\*\()|(?<=\()|(?<=[.;:,]\s)|(?<=\s--\s))(" + "|".join(CLAUSE_WORDS) + r")\b", re.I)
 CLAUSE_STATUS_FOLLOW_RE = re.compile(
     r"(?::?\s+(?:on\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b|\s+(?:by|to|into|as)\s|,\s+(?:"
-    + "|".join(STATUS_WORDS) + r")\b)", re.I)
+    + "|".join(CLAUSE_WORDS) + r")\b)", re.I)
 # The pointer a closing verb carries -- `superseded by #BD-12 (the
 # replacement)`, `moved 2026-01-13 to feature/x as #XY-1`, `forwarded
 # 2026-01-14 by D<n> as evidence to #XX-2` -- which is the whole content
@@ -587,7 +588,7 @@ def carried_span(note, segs, k):
 # word alone -- never a lower-case verb that is the clause's own (`closed
 # issue 10 on the site`).
 SEGMENT_OPENER_RE = re.compile(
-    r"^[\s*(]*(?:(?:(?i:" + "|".join(STATUS_WORDS) + r")\s+)?(?:on\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b[\s:]*"
+    r"^[\s*(]*(?:(?:(?i:" + "|".join(CLAUSE_WORDS) + r")\s+)?(?:on\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b[\s:]*"
     r"|(?:" + "|".join(STATUS_WORDS) + r"|Done)\b[\s:]*)")
 # An identifier a note can rest on when no commit leads it.
 IDENT_RE = re.compile(
@@ -1055,7 +1056,7 @@ DATE_PAT = r"20[0-9]{2}-[0-9]{2}-[0-9]{2}\b"
 NOTE_START_RE = re.compile(
     r"^(?:\*\(|\*\*|\*)?(?:" + STATUS_RE.pattern + r"|Done\b|" + DATE_PAT
     + r"|[A-Z]{4,}:?\s+(?:on\s+)?" + DATE_PAT
-    + r"|(?i:" + "|".join(STATUS_WORDS) + r"):?\s+(?:on\s+)?" + DATE_PAT + ")")
+    + r"|(?i:" + "|".join(CLAUSE_WORDS) + r"):?\s+(?:on\s+)?" + DATE_PAT + ")")
 
 
 def first_sentence(body):
