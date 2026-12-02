@@ -546,13 +546,33 @@ def home_is_foreign(home, ctx):
     return h not in (ctx.own, ctx.own_name)
 
 
+# A space-separated run of IDs is a sequence, not a citation -- a
+# fixture's order, `(D4 D3 D1 D2)`, credited a real D3 as a note's
+# reasoning -- and a code span quoting a label or a command (`D1 T4 H3`,
+# `--decisions D1,D4-D9`) names the ID as text. A span that is the
+# ID alone, `D4`, is a citation and is kept.
+DEC_SPACE_RUN_RE = re.compile(r"[ \t]+D[0-9]+(?![\w/-])")
+
+
+def named_not_cited(note, m):
+    """Whether the Decision token m is a mention that cites nothing."""
+    for span in re.finditer(r"`[^`]*`", note):
+        if span.start() < m.start() < span.end():
+            return span.group(0) != "`%s`" % m.group(0)
+    before = note[:m.start()]
+    return bool(re.search(r"(?<![\w/-])D[0-9]+[ \t]+$", before) or DEC_SPACE_RUN_RE.match(note, m.end()))
+
+
 def decisions_cited(note, ctx):
     """(local, absent, foreign): the Decision IDs a note cites that this
     file defines, numeric order; those it names that this file does not,
     reported rather than cited, since a citation to nothing is the
     pointer the rule calls a defect; and those whose home is another
-    workstream, reported and never credited here."""
-    toks = list(DEC_TOKEN_RE.finditer(note))
+    workstream, reported and never credited here. Two kinds of mention
+    name no Decision and are skipped (named_not_cited): IDs in a run
+    separated only by spaces, and IDs inside a code span that holds more
+    than the ID alone."""
+    toks = [m for m in DEC_TOKEN_RE.finditer(note) if not named_not_cited(note, m)]
     runs = []
     for m in toks:
         if runs and DEC_GLUE_RE.match(note[runs[-1][-1].end():m.start()]):

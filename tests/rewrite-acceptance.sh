@@ -283,6 +283,24 @@ DS="$T/done-dash.md"
 OUT=$(python3 "$SCRIPT" records "$DS" --date 2026-05-05)
 check "an undated note opener right after the one-line task line still starts the note (control)" \
   "printf '%s' \"\$OUT\" | grep -q '^#QE-1 .*: DONE 2026-03-07'"
+# `reasoning in` credited every D<n> the note named, so a suite
+# fixture's order, `(D4 D3 D1 D2)`, put a real D3 among a note's
+# reasoning and reported the rest as Decisions missing here. A run of
+# IDs separated only by spaces, and a code span holding more than the ID
+# (a command, a label), name no Decision; a Decision in subject position
+# (`D1's rule`) and a span holding the ID alone (`D5`) still cite one.
+DR="$T/decision-runs.md"
+{
+  printf -- '---\nname: dr\ntype: maintain\nstatus: active\n---\n## Purpose\nA fixture.\n\n## Backlog\n### Evaluate (QE)\n'
+  printf -- '- [x] #QE-1: Probe the citations. %s\n' "$LONG"
+  printf -- '  DONE 2026-03-01 at commit 0ab12cd by D2 (the second decision): %s. The fixture (D4 D3 D9) now runs in order; the command was `--decisions D3,D4`. D1'"'"'s rule still holds, recorded as `D5`.\n' "$LONG"
+  printf -- '\n## Decisions\n### D1 (2026-03-01): One\nA.\n### D2 (2026-03-01): Two\nB.\n### D3 (2026-03-01): Three\nC.\n### D4 (2026-03-01): Four\nD.\n### D5 (2026-03-01): Five\nE.\n'
+} > "$DR"
+OUT=$(python3 "$SCRIPT" records "$DR" --date 2026-05-05)
+check "reasoning names the Decisions the note cites (D1, D2, D5), never a space-separated run's or a command's" \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-1 .*reasoning in D1, D2, D5;'"
+check "an ID in a space-separated run is not reported as a Decision missing here" \
+  "! printf '%s' \"\$OUT\" | grep -q 'no such Decision here'"
 
 echo "== reflow: one paragraph of wrapped prose"
 # An exact-string edit of wrapped prose fails because the author cannot
