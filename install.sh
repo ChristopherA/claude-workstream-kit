@@ -318,8 +318,16 @@ if [ "$DRY_RUN" -eq 1 ]; then
       n=$(git -C "$KIT_DIR" rev-list --count "$tgt_src..HEAD" 2>/dev/null || echo '?')
       [ "$n" = "0" ] && echo "  currency: installed source is kit HEAD" \
                      || echo "  currency: kit is $n commit(s) ahead of the installed source"
+    # Not an ancestor is one of two things, and "not in this kit's history"
+    # named neither: printed above "checkout behind ... N commit(s) past this
+    # kit checkout's HEAD", it read as a re-cut while the true case was a
+    # stale checkout. A commit the checkout holds is a newer release or a
+    # re-cut's leftover (the lines below say which); one it lacks was never
+    # fetched here.
+    elif git -C "$KIT_DIR" cat-file -e "${tgt_src}^{commit}" 2>/dev/null; then
+      echo "  currency: installed source $tgt_src is not an ancestor of this checkout's HEAD"
     else
-      echo "  currency: installed source $tgt_src is not in this kit's history"
+      echo "  currency: installed source $tgt_src is not in this kit checkout"
     fi
   fi
   BEHIND=0

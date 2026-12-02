@@ -85,6 +85,7 @@ printf 'version: 99.0.0\nsource: 0123abc\nref: v99.0.0\n' > "$PROJ/.claude/works
 rc=$(run_dry)
 check "S5 exit non-zero"                       "[ \"$rc\" != 0 ]"
 check "S5 says the checkout is behind and to pull" "grep -q '^  ! checkout behind: the target was installed at 99.0.0 from 0123abc, newer than this kit checkout' \"$WORK/out\" && grep -q '^Checkout behind: .*Pull this kit checkout' \"$WORK/out\""
+check "S5 a source this checkout lacks: currency says it is not in this kit checkout" "grep -q '^  currency: installed source 0123abc is not in this kit checkout$' \"$WORK/out\""
 check "S5 the stamp is a downgrade, never a SAFE stamp-only apply" "grep -q 'stamp-ahead (version 99.0.0 -> $VERSION would DOWNGRADE' \"$WORK/out\" && ! grep -q 'SAFE stamp-only' \"$WORK/out\""
 set +e; "$KIT_DIR/install.sh" "$PROJ" >"$WORK/real" 2>&1; rc=$?; set -e
 check "S5 a real install refuses (exit 1) and leaves the stamp alone" "[ \"$rc\" = 1 ] && grep -q 'refusing to install: the target was installed at 99.0.0' \"$WORK/real\" && [ \"\$(head -n1 \"$PROJ/.claude/workstream-kit.version\")\" = 99.0.0 ]"
@@ -106,6 +107,8 @@ printf 'version: %s\nsource: %s\nref: later\n' "$VERSION" "$NEWER" > "$PROJ/.cla
 set +e; "$CL/install.sh" --dry-run "$PROJ" >"$WORK/out" 2>&1; rc=$?; set -e
 check "S6 a source one commit past the checkout's HEAD, at the same VERSION: checkout behind" \
   "[ \"$rc\" = 1 ] && grep -q \"checkout behind: the target's installed source $NEWER is 1 commit(s) past this kit checkout's HEAD\" \"$WORK/out\""
+check "S6 the currency line agrees with the behind line: not an ancestor of this checkout's HEAD, never not in its history" \
+  "grep -q \"^  currency: installed source $NEWER is not an ancestor of this checkout's HEAD\" \"$WORK/out\" && ! grep -q \"not in this kit\" \"$WORK/out\""
 git -C "$CL" checkout -q -- install.sh
 git -C "$CL" checkout -q "$(git -C "$CL" rev-parse --abbrev-ref '@{-1}' 2>/dev/null || echo main)"
 cp "$KIT_DIR/install.sh" "$CL/install.sh"
