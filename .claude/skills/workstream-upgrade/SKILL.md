@@ -77,7 +77,9 @@ The session-start hook and the skills are read at the next session start and the
 A project writes down how it works around a kit defect while it waits for the fix: a Learning saying to read a check's rows as false positives, an `ACTIVE.md` caveat calling them a kit defect. The upgrade that ships the fix leaves those notes in place, because existing `.state/` is never overwritten, and the next session is then told to dismiss a check that is now right. Search the project's state for the vocabulary such notes use:
 
 ```sh
-rg -n -i -C1 'kit defect|false positive|until the kit|workaround' .state/
+rg -n -i -C1 'kit defect|false positive|until the kit|workaround|fix routed|kit fix' .state/
 ```
+
+A note that names its fix rather than its defect -- `Fix routed as <task ID> in <the kit's workstream>`, `if the kit fixes it` -- is found by the last two terms; wider terms such as `routed as` alone return a project's routing of its own work, which buries the few notes about the kit. The search reads `.state/` and nothing else: a workaround a project keeps outside it, in Claude Code's project memory or a personal note, is not found, so ask the user whether the project keeps one there and read it if so.
 
 Read each hit's paragraph, since a wrapped line can carry the phrase on one line and the kit on the next, and show the user the hits that are about the kit, beside the version just installed. Most hits are about the project's own work and are passed over. Whether a note is now false is the project's call, so this move reports and edits nothing; a note the user confirms is stale is corrected as ordinary state work, in its own commit.
