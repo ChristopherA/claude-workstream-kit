@@ -694,6 +694,12 @@ def carried_span(note, segs, k):
 SEGMENT_OPENER_RE = re.compile(
     r"^[\s*(]*(?:(?:(?i:" + "|".join(CLAUSE_WORDS) + r")\s+)?(?:on\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b[\s:]*"
     r"|(?:" + "|".join(STATUS_WORDS) + r"|Done)\b[\s:]*)")
+# What a trimmed opener leaves at the head of its clause: the separator
+# after its date -- a comma, semicolon, colon, closing parenthesis, a
+# dash standing alone, or a full stop before a space, a `*` or the end,
+# so a path's `.claude/` stays -- none of which opens a clause.
+SEGMENT_LEFTOVER_RE = re.compile(
+    r"^(?:\s|[,;:)]|\.(?=[\s*]|$)|[\u2013\u2014]|-+(?=\s))+")
 # An identifier a note can rest on when no commit leads it.
 IDENT_RE = re.compile(
     r"\b(?:issue|issues|PR|pull request)\s+#?[0-9]+\b|https?://\S+|\b[\w.-]+/[\w.-]+#[0-9]+\b|\b[\w.-]+#[0-9]+\b")
@@ -728,10 +734,22 @@ def at_the_form(note):
 
 def segment_text(note, s, e):
     """A clause kept verbatim, its leading status word and date dropped
-    since the condensed note opens with them."""
+    since the condensed note opens with them, together with what the
+    opener leaves behind: the separator after its date and the close of
+    the emphasis it opened. `DONE 2026-08-28, commit ...` was kept as
+    `DONE 2026-08-28; , commit ...`, and `**DONE 2026-10-02**, read ...`
+    as `; **, read ...`. A clause that opens on its own text -- `(`, a
+    backtick, a path's `.`, its own emphasis -- is kept as written."""
     seg = note[s:e].strip()
-    trimmed = SEGMENT_OPENER_RE.sub("", seg, count=1).strip()
-    return trimmed or seg
+    m = SEGMENT_OPENER_RE.match(seg)
+    if not m:
+        return seg
+    lead = seg[:m.end()]
+    stars = lead.count("*")
+    rest = SEGMENT_LEFTOVER_RE.sub("", seg[m.end():], count=1)
+    if stars and rest.startswith("*" * stars):
+        rest = SEGMENT_LEFTOVER_RE.sub("", rest[stars:], count=1)
+    return rest.strip() or seg
 
 
 def batch_resolver(cwd):

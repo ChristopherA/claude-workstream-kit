@@ -329,6 +329,41 @@ check "reasoning names the Decisions the note cites (D1, D2, D5), never a space-
   "printf '%s' \"\$OUT\" | grep -q '^#QE-1 .*reasoning in D1, D2, D5;'"
 check "an ID in a space-separated run is not reported as a Decision missing here" \
   "! printf '%s' \"\$OUT\" | grep -q 'no such Decision here'"
+# A clause kept for an unresolved hash has its status word and date
+# trimmed, since the condensed note opens with them, and the separator
+# after the date was left behind: `DONE 2026-03-01; , commit ...`, and
+# with the opener in bold, `; **, commit ...` or `; .** Commit ...`. A
+# clause opening on its own text -- a parenthesis, a path, its own bold
+# -- keeps it (the controls). Only $SHA resolves here, so 1a2b3c4 is
+# kept in its clause.
+SP="$T/separators.md"
+{
+  printf -- '---\nname: sp\ntype: maintain\nstatus: active\n---\n## Purpose\nA fixture.\n\n## Backlog\n### Evaluate (QE)\n'
+  printf -- '- [x] #QE-1: Probe the comma. %s\n  DONE 2026-03-01, commit 1a2b3c4. The probe ran, %s %s.\n' "$LONG" "$LONG" "$LONG"
+  printf -- '- [x] #QE-2: Probe the bold comma. %s\n  **DONE 2026-03-02**, commit 1a2b3c4: the probe ran, %s %s.\n' "$LONG" "$LONG" "$LONG"
+  printf -- '- [x] #QE-3: Probe the bold stop. %s\n  **DONE 2026-03-03.** Commit 1a2b3c4. The probe ran, %s %s.\n' "$LONG" "$LONG" "$LONG"
+  printf -- '- [x] #QE-4: Probe the dash. %s\n  DONE 2026-03-04 \342\200\224 commit 1a2b3c4. The probe ran, %s %s.\n' "$LONG" "$LONG" "$LONG"
+  printf -- '- [x] #QE-5: Probe the parenthesis. %s\n  DONE 2026-03-05 (1a2b3c4): the probe ran, %s %s.\n' "$LONG" "$LONG" "$LONG"
+  printf -- '- [x] #QE-6: Probe the path. %s\n  DONE 2026-03-06 .claude/x.sh at 1a2b3c4. The probe ran, %s %s.\n' "$LONG" "$LONG" "$LONG"
+  printf -- '- [x] #QE-7: Probe the own bold. %s\n  DONE 2026-03-07 **commit 1a2b3c4**. The probe ran, %s %s.\n' "$LONG" "$LONG" "$LONG"
+} > "$SP"
+OUT=$(python3 "$SCRIPT" records "$SP" --date 2026-05-05)
+check "a kept clause drops the comma after the trimmed date: DONE 2026-03-01; commit 1a2b3c4" \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-1 .*: DONE 2026-03-01; commit 1a2b3c4\.'"
+check "and the bold its trimmed opener closed: DONE 2026-03-02; commit, never ; **," \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-2 .*: DONE 2026-03-02; commit 1a2b3c4\.'"
+check "a full stop before the bold close goes too: DONE 2026-03-03; Commit" \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-3 .*: DONE 2026-03-03; Commit 1a2b3c4\.'"
+check "a dash standing after the date goes: DONE 2026-03-04; commit" \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-4 .*: DONE 2026-03-04; commit 1a2b3c4\.'"
+check "no condensed line opens a kept clause on a separator" \
+  "! printf '%s' \"\$OUT\" | grep -qE '; (\*\*)?([,:)]|\.[ *])'"
+check "a clause opening on a parenthesis keeps it (control)" \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-5 .*: DONE 2026-03-05; (1a2b3c4)\.'"
+check "a clause opening on a path keeps its leading full stop (control)" \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-6 .*: DONE 2026-03-06; \.claude/x\.sh at 1a2b3c4\.'"
+check "a clause opening on its own bold keeps it (control)" \
+  "printf '%s' \"\$OUT\" | grep -qF '#QE-7' && printf '%s' \"\$OUT\" | grep -qF 'DONE 2026-03-07; **commit 1a2b3c4**.'"
 
 echo "== reflow: one paragraph of wrapped prose"
 # An exact-string edit of wrapped prose fails because the author cannot
