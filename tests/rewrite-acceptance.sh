@@ -283,6 +283,34 @@ DS="$T/done-dash.md"
 OUT=$(python3 "$SCRIPT" records "$DS" --date 2026-05-05)
 check "an undated note opener right after the one-line task line still starts the note (control)" \
   "printf '%s' \"\$OUT\" | grep -q '^#QE-1 .*: DONE 2026-03-07'"
+# A code span quotes text -- what a run printed, a file name -- and a
+# status word or date inside one is not the record's: a DONE note
+# quoting two builds' output, `DONE ...` then `MOVED ...`, condensed to
+# the last quote's MOVED and date, and a note with no status word was
+# dated by a quoted file name over its own date. The text around a span
+# still reads as written: a gloss after a backticked ID still describes
+# that ID, and a backticked commit is still the note's (the controls).
+CS="$T/code-spans.md"
+{
+  printf -- '---\nname: cs\ntype: maintain\nstatus: active\n---\n## Purpose\nA fixture.\n\n## Backlog\n### Evaluate (QE)\n'
+  printf -- '- [x] #QE-1: Probe the quoted output. %s\n' "$LONG"
+  printf -- '  DONE 2026-03-01 at commit 0ab12cd. The probe ran, %s; the old build condenses the note to `DONE 2026-02-02`, the new one to `MOVED 2026-02-01`.\n' "$LONG"
+  printf -- '- [x] #QE-2: Probe the quoted file name. %s\n' "$LONG"
+  printf -- '  POSTED 2026-03-02 at commit 0ab12cd, drafted as `notes/2026-03-01-post.md`. The probe ran, %s.\n' "$LONG"
+  printf -- '- [x] #QE-3: Probe the backticked gloss. %s\n' "$LONG"
+  printf -- '  DONE 2026-03-01 at commit 0ab12cd. The probe ran, %s; its other half is `#QE-9` (moved to `explore/next` as `#QN-6`).\n' "$LONG"
+  printf -- '- [x] #QE-4: Probe the backticked commit. %s\n' "$LONG"
+  printf -- '  DONE 2026-03-01, commit `%s`. The probe ran, %s %s.\n' "$SHA" "$LONG" "$LONG"
+} > "$CS"
+OUT=$(python3 "$SCRIPT" records "$CS" --date 2026-05-05)
+check "a status word quoted in a code span is not the record's status: DONE 2026-03-01, never the quoted MOVED or its date" \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-1 .*: DONE 2026-03-01;' && ! printf '%s' \"\$OUT\" | grep -q '^#QE-1 .*MOVED'"
+check "a date in a quoted file name never dates the record: DONE 2026-03-02, the note's own date" \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-2 .*: DONE 2026-03-02;'"
+check "a gloss after a backticked ID still describes that ID: DONE 2026-03-01, never MOVED (control)" \
+  "printf '%s' \"\$OUT\" | grep -q '^#QE-3 .*: DONE 2026-03-01;' && ! printf '%s' \"\$OUT\" | grep -q '^#QE-3 .*MOVED'"
+check "a backticked commit is still listed as the note's commit (control)" \
+  "printf '%s' \"\$OUT\" | grep -q \"^#QE-4 .*commits \$SHA\""
 # `reasoning in` credited every D<n> the note named, so a suite
 # fixture's order, `(D4 D3 D1 D2)`, put a real D3 among a note's
 # reasoning and reported the rest as Decisions missing here. A run of

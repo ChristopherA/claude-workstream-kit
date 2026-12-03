@@ -399,6 +399,33 @@ def shouted_status(body, start, end):
     return bool(RUN_DATE_RE.match(body, stop) or re.match(r"[.:]?[*][*]", body[stop:]))
 
 
+# A code span in a note quotes text -- output a run printed, a path, a
+# command -- and states nothing: a status word or a date inside one is
+# never the record's. A DONE note quoting what two builds printed,
+# `MOVED 2026-12-01` and `DONE 2026-12-01`, was dated from the quote,
+# and with the quotes in the other order condensed to MOVED. A commit
+# hash in a span is still read, since notes backtick their own commits
+# (`commit \`c4be377\``), as is a Decision span holding the ID alone.
+NOTE_SPAN_RE = re.compile(r"`[^`]*`")
+
+
+def code_spans(text):
+    """[(start, end)] of the code spans in text, backticks included."""
+    return [m.span() for m in NOTE_SPAN_RE.finditer(text)]
+
+
+def in_span(spans, at):
+    """Whether offset at falls inside one of spans."""
+    return any(s <= at < e for s, e in spans)
+
+
+def unquoted_dates(text, start=0, end=None):
+    """The DATE_RE matches in text[start:end] outside every code span."""
+    spans = code_spans(text)
+    end = len(text) if end is None else end
+    return [m for m in DATE_RE.finditer(text, start, end) if not in_span(spans, m.start())]
+
+
 def status_marks(body):
     """(start, end, WORD, upper) for every status word in body USED as a
     status: one that opens a clause, upper case or followed by a status
@@ -407,17 +434,19 @@ def status_marks(body):
     prose, which an upper-case match anywhere once read -- `carry their
     destination as SUPERSEDED and MOVED do` condensed a DONE note to
     `MOVED`, `GitHub shows PR #21 MERGED` one to `MERGED` -- nor a word
-    opening an ID's gloss."""
+    opening an ID's gloss, nor one inside a code span (NOTE_SPAN_RE),
+    skipped by its offset so the text around it reads as written."""
     seen = {}
+    spans = code_spans(body)
     for m in CLAUSE_STATUS_RE.finditer(body):
         word = m.group(1)
         upper = word in STATUS_WORDS
-        if GLOSS_BEFORE_RE.search(body[:m.start(1)]):
+        if in_span(spans, m.start(1)) or GLOSS_BEFORE_RE.search(body[:m.start(1)]):
             continue
         if upper or follows_status(body, m.end(1)):
             seen[m.start(1)] = (m.start(1), m.end(1), word.upper(), upper)
     for m in STATUS_RE.finditer(body):
-        if m.start(1) in seen or GLOSS_BEFORE_RE.search(body[:m.start(1)]):
+        if m.start(1) in seen or in_span(spans, m.start(1)) or GLOSS_BEFORE_RE.search(body[:m.start(1)]):
             continue
         if follows_status(body, m.end(1)) or shouted_status(body, m.start(1), m.end(1)):
             seen[m.start(1)] = (m.start(1), m.end(1), m.group(1), True)
@@ -490,16 +519,18 @@ def status_and_date(body, dates, fallback=None):
     (fallback) stands, then the block's last date, since nothing else
     ties a date to the status: a note whose only status word was prose
     was dated by `a 2026-07-13 snapshot` it mentioned over the
-    `(verified 2026-07-20)` its record carries."""
+    `(verified 2026-07-20)` its record carries. A date inside a code
+    span is never the status's (NOTE_SPAN_RE): a quoted file name's
+    `2026-08-04-post.md` had dated a note posted the next day."""
     marks = status_marks(body)
     for start, end, word, _upper in reversed(marks):
         s, e = sentence_span(body, start)
-        after = DATE_RE.search(body, end, e)
+        after = unquoted_dates(body, end, e)
         if after:
-            return word, after.group(1)
-        within = DATE_RE.search(body, s, e)
+            return word, after[0].group(1)
+        within = unquoted_dates(body, s, e)
         if within:
-            return word, within.group(1)
+            return word, within[0].group(1)
     upper = [m for m in marks if m[3]]
     if upper:
         return upper[-1][2], "n.d."
@@ -861,7 +892,7 @@ def condensed_note(note, ctx, mark, fallback_date=None):
     description beside it, whose asides and dates are not the record's
     evidence. A dated record's `(<date>)` before the colon is its
     fallback_date, used only when the note itself carries none."""
-    dates = DATE_RE.findall(note)
+    dates = [m.group(1) for m in unquoted_dates(note)]
     decs, absent, foreign = decisions_cited(note, ctx)
     shas, kept, unresolved, unmade = note_evidence(note, ctx)
     for k in kept:
