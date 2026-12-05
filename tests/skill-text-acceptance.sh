@@ -211,6 +211,13 @@ echo "== Upgrade: an unplaced installed source stops the upgrade"
 check "the upgrade skill stops on an unplaced source and names when --force is right" \
   'grep -q "An \*\*installed source unplaced\*\* line, or any file marked \*\*instance-unplaced\*\* -- STOP" "$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md" && grep -q "only when the checkout is current and holds that build.s rewritten replacement" "$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md"'
 
+echo "== Extract: the prose rewrites fail closed, entry by entry"
+EXTRACT="$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"
+check "extract says a failing entry is left whole and the run goes on" \
+  'grep -q "left whole as \`SKIPPED <ID>: fails a structural check\`, the reason saying what to change; one entry.s skip never stops the rest of the run" "$EXTRACT"'
+check "extract says decisions skips a sub-headed or corrected Decision and names what it drops" \
+  'grep -q "a Decision holding a sub-heading or a later paragraph that corrects the one it keeps" "$EXTRACT" && grep -q "the report names every paragraph a condensed Decision drops" "$EXTRACT"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"

@@ -174,8 +174,8 @@ check "a --release that is neither a tag nor a commit: exit 1, stderr names it, 
 
 echo "== Failure exits"
 rc=0; python3 "$SCRIPT" decisions "$W" --decisions D9 --release v0.1.0 >"$T/o.txt" 2>"$T/e.txt" || rc=$?
-check "a Decision that does not exist: exit 1, stderr names D9, file unchanged" \
-  "[ \"\$rc\" -eq 1 ] && grep -q 'D9' \"\$T/e.txt\" && cmp -s \"\$W\" \"\$T/after3.md\""
+check "a Decision that does not exist is that entry's skip, never the run's refusal: exit 0, the report names D9, file unchanged" \
+  "[ \"\$rc\" -eq 0 ] && grep -q '^SKIPPED D9: no Decision heading with this number' \"\$T/o.txt\" && cmp -s \"\$W\" \"\$T/after3.md\""
 rc=0; python3 "$SCRIPT" decisions "$W" --decisions D1 >/dev/null 2>&1 || rc=$?
 check "decisions without --release: exit 2" '[ "$rc" -eq 2 ]'
 rc=0; python3 "$SCRIPT" records "$T/absent.md" >/dev/null 2>&1 || rc=$?
@@ -216,7 +216,7 @@ done
 PR="$T/prose.md"
 {
   printf -- '---\nname: pr\ntype: maintain\nstatus: active\n---\n## Purpose\nA fixture.\n\n## Backlog\n### Evaluate (QE)\n'
-  printf -- '- [x] #QE-1: Probe the build. %s\n' "$LONG"
+  printf -- '- [x] #QE-1: Probe the build. %s.\n' "$LONG"
   printf -- '  2026-03-01 at commit 0ab12cd: the probe ran, %s. Stale objects meant every row would have read DROPPED, the wrong verdict.\n' "$LONG"
 } > "$PR"
 OUT=$(python3 "$SCRIPT" records "$PR" --date 2026-05-05)

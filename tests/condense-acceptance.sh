@@ -133,8 +133,8 @@ echo "== Failure exits"
 set +e
 python3 "$SCRIPT" "$W" --no-tasks --decisions D9 --release v0.1.0 >"$T/o.txt" 2>"$T/e.txt"; rc=$?
 set -e
-check "a Decision that does not exist: exit 1, stderr names D9, file unchanged" \
-  "[ \"\$rc\" -eq 1 ] && grep -q 'D9' \"\$T/e.txt\" && cmp -s \"\$W\" \"\$T/after2.md\""
+check "a Decision that does not exist is that entry's skip, never the run's refusal: exit 0, the report names D9, file unchanged" \
+  "[ \"\$rc\" -eq 0 ] && grep -q '^SKIPPED D9: no Decision heading with this number' \"\$T/o.txt\" && cmp -s \"\$W\" \"\$T/after2.md\""
 set +e
 python3 "$SCRIPT" "$W" --decisions D1 >/dev/null 2>&1; rc=$?
 set -e

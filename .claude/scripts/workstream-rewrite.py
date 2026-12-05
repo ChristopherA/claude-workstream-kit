@@ -1011,7 +1011,7 @@ def resolved_question(raw):
     return bool(marker_counts(blank_strikes(join_block(raw, 0)[0]), RESOLVED_MARK_RE))
 
 
-def note_citations(root, path, lines, ids, live=False):
+def note_citations(root, path, lines, ids, live=False, active_any=False):
     """{id: (where, sentence, kind)} for each of ids that some text
     cites FOR ITS NOTE: anywhere in this file but the record's own
     block, ticked criteria and closed Decisions included, since a ticked
@@ -1032,7 +1032,11 @@ def note_citations(root, path, lines, ids, live=False):
     Open Question resolved in place (`~~question~~ RESOLVED <date> via
     #X`), which names where it was settled rather than pointing at a
     note, and for ACTIVE.md, whose session narrative (`Done: #X (...)`)
-    is rewritten every session."""
+    is rewritten every session.
+
+    With active_any, any homed mention in ACTIVE.md counts too, kind
+    'active': a Decision has no note words to match, and ACTIVE.md's
+    Next citing the list a Decision's dropped paragraph held was missed."""
     if not ids:
         return {}
     alt = "|".join(re.escape(i) for i in sorted(ids, key=len, reverse=True))
@@ -1094,6 +1098,8 @@ def note_citations(root, path, lines, ids, live=False):
                 window = blanked[max(lo, s):min(hi, e)]
                 if start in live_starts:
                     kind = 'live'
+                elif is_active and active_any:
+                    kind = 'active'
                 elif NOTE_WORD_RE.search(window) or SEE_BEFORE_RE.search(blanked[s:m.start()]):
                     kind = 'note'
                 else:
@@ -1167,6 +1173,7 @@ def condense_records(lines, mark, ctx=None):
 
 
 RECORD_MIN = 400  # bytes of the whole BLOCK, never of its first line
+NOTE_BULLET_RE = re.compile(r"^(\s+)[-*] ")
 DATE_PAT = r"20[0-9]{2}-[0-9]{2}-[0-9]{2}\b"
 # Where a completion note begins: a status word or a date, after an
 # opening `*(`, `**` or `*` -- `DONE 2026-01-02 at abc1234: ...`,
@@ -1207,6 +1214,129 @@ def first_sentence(body):
     spans = re.sub(r"`[^`]*`", lambda mm: "`" + " " * (len(mm.group(0)) - 2) + "`", body)
     split = re.search(r"(?<=[.!?])\s+(?=[A-Z`(#])", spans)
     return body[:split.start()] if split else body
+
+
+# --- fail closed: structural invariants on every condensed entry -------------
+#
+# A condensation is checked against its input before it is written, and an
+# entry that breaks any invariant is skipped and reported rather than
+# written. The checks guard a CLASS rather than a case: every earlier fix
+# answered one prose shape a census had read, and a shape no census had read
+# corrupted a record silently -- a description cut mid-sentence where its
+# wrap put a date at the head of a line, its note re-opened on a later
+# clause's verb, and the run reported only its byte figure.
+#
+# INVARIANTS is 'enforce' in every run; a census sets 'record' to tally
+# what would fire without changing any output (INVARIANT_LOG).
+INVARIANTS = 'enforce'
+INVARIANT_LOG = []
+SENTENCE_END_RE = re.compile(r"[.?!][)\]*_`\"'~]*$")
+# A note opener no wrapped description runs on into: a shouted word
+# (`DONE`, `POSTED 2026-03-02`, `**DONE**:`, `PROGRESS <date>`) or a
+# closing word in title case (`Done --`, `Retired <date> by`).
+BOUNDARY_OPENER_RE = re.compile(
+    r"^[\s*(_]*(?:[A-Z]{3,}\b|(?:" + "|".join(w.title() for w in CLAUSE_WORDS) + r")\b)")
+# A last word that a sentence never ends on: the description was cut.
+DANGLING_RE = re.compile(
+    r"(?:^|\s)(?:[A-Z]{3,}|on|of|at|by|in|to|from|since|until|before|after|as|the|its|their|his|her|a|an|"
+    r"and|or|but|with|for|than|that|which|was|were|is|are)[*_`]*$")
+LEAD_STATUS_RE = re.compile(r"^[\s*(]*((?i:" + "|".join(CLAUSE_WORDS) + r"))\b(?=[\s:,*]*(?:on\s+)?20[0-9]{2}-)")
+WORD_END_RE = re.compile(r"[\w`*\"'/]$")
+FIXED_TAIL_RE = re.compile(r"\s*Condensed \S+ at extract; full (?:record|text) in git before that commit\.\s*$")
+FALLBACK_PHRASE = "evidence in the record at the commit preceding this condensation"
+
+
+def flat(text):
+    return ' '.join(text.split())
+
+
+def invariant_breach(desc_in, desc_out, note_in, note_out, extra=""):
+    """The first invariant a condensed record breaks, as a reason, or
+    None. desc_* are the description text before and after (the task
+    line's body and any description continuations), note_* the note
+    before (with its blank-separated tail) and the condensed note, and
+    extra the rest of what the record carries (its dated separator).
+
+    A description that does not end a sentence passes only where the
+    boundary is unambiguous: it closes a parenthetical, or the note
+    opens on a dated status word (`DONE 2026-01-02`). A note opening on
+    a bare date after it is the shape that cut real descriptions --
+    `... Opened` / `<date> from a question`, `(queued` /
+    `<date>, ...)` -- in 129 of 2,023 condensations measured
+    over the census corpus, and the same shape also writes a complete
+    task line above a `<date>: approved.` note, which the check
+    cannot tell apart; the reason says how to make it unambiguous."""
+    d_in, d_out = flat(desc_in), flat(desc_out)
+    if not d_in.startswith(d_out):
+        return "the kept description is not the original's opening"
+    lead = LEAD_STATUS_RE.match(note_in)
+    if (d_out and not SENTENCE_END_RE.search(d_out) and not d_out.endswith(')')
+            and (DANGLING_RE.search(d_out) or not WORD_END_RE.search(d_out)
+                 or not BOUNDARY_OPENER_RE.match(note_in))):
+        return ("the kept description does not end a sentence (...%s) and the note opens on no status "
+                "word, so the split may cut a sentence -- end the description with a full stop, or open "
+                "the note `DONE <date>`, and re-run" % d_out[-40:])
+    word = note_out.split(None, 1)[0] if note_out.strip() else ''
+    # An `Unblocked <date>` lead is an interim state, and the later
+    # status the condenser picks is the record's close; a word from the
+    # lead's own sentence (`Closed 2026-01-12, superseded by #X`) is that
+    # sentence's verb. Any other lead the condensed note does not open on
+    # was displaced by a later sentence's word -- `DONE 2026-08-31 ...
+    # MERGED 2026-08-31 in <hash>` read as MERGED -- which changes what
+    # the record says it is.
+    if (lead and lead.group(1).upper() != 'UNBLOCKED' and word.upper() != lead.group(1).upper()
+            and word.upper() not in re.findall(r"[A-Z]+", note_in[slice(*sentence_span(note_in, lead.start(1)))].upper())):
+        return ("the condensed note would open on %s, a later clause's word, not on the note's own lead %s "
+                "-- condense it by hand" % (word, lead.group(1)))
+    novel = novel_fragment(" ".join((note_in, desc_in, extra)), note_out)
+    if novel:
+        return "the condensed note holds words the record does not (%s)" % novel[:60]
+    return None
+
+
+def novel_fragment(source, note_out):
+    """A fragment of the condensed note that is not in the source, or
+    None: every fragment between the condenser's own fixed phrases --
+    its status-and-date head, `reasoning in`, `commits`, the marker and
+    the fallback -- must be text the record carried."""
+    src = flat(source)
+    low = src.lower()
+    text = FIXED_TAIL_RE.sub('', flat(note_out))
+    for frag in re.split(r";\s+|\.\s+(?=[A-Z(`#*])", text):
+        frag = frag.strip().rstrip('.;,').strip()
+        if not frag or frag == FALLBACK_PHRASE or frag == '...':
+            continue
+        if frag.startswith('reasoning in '):
+            have = {int(n) for n in re.findall(r"(?<![\w/-])D([0-9]+)", src)}
+            if any(int(n) not in have for n in re.findall(r"D([0-9]+)", frag)):
+                return frag
+            continue
+        if frag.startswith('commits '):
+            if any(h not in src for h in re.findall(r"[0-9a-f]{7,40}", frag)):
+                return frag
+            continue
+        m = re.match(r"(\w+) (20[0-9]{2}-[0-9]{2}-[0-9]{2}|n\.d\.?)(?:,? (.*))?$", frag)
+        if m and m.group(1).upper() in CLAUSE_WORDS + ('DONE',):
+            if not m.group(2).startswith('n.d') and m.group(2) not in src:
+                return frag
+            rest = (m.group(3) or '').strip().rstrip('.;,').strip()
+            if rest and rest.lower() not in low:
+                return frag
+            continue
+        if frag.lower() not in low:
+            return frag
+    return None
+
+
+def checked(tid, new, changed, absent, desc_in, desc_out, note_in, note_out, extra=""):
+    """condense_record's success return, through the invariants."""
+    why = invariant_breach(desc_in, desc_out, note_in, note_out, extra)
+    if why and INVARIANTS == 'record':
+        INVARIANT_LOG.append((tid, why, flat(desc_in)[-80:], flat(note_in)[:100], flat(note_out)[:100]))
+        why = None
+    if why:
+        return None, None, "fails a structural check, left whole: " + why
+    return new, changed, absent
 
 
 def condense_record(raw, mark, ctx, tail=""):
@@ -1264,8 +1394,9 @@ def condense_record(raw, mark, ctx, tail=""):
         first = "%s%s%s*(%s)*%s" % (prefix, tid, sep, note_text, rest)
         new = [first] + cont[k:]
         if rest.strip() not in first or cont[k:] != new[1:]:
-            raise Refusal("%s: the description would not survive the condensation" % tid)
-        return new, first, absent
+            return None, None, "the description would not survive the condensation"
+        desc = " ".join([rest] + cont[k:])
+        return checked(tid, new, first, absent, desc, desc, note + more, note_text, sep)
     if cont:
         k = next((k for k, c in enumerate(cont)
                   if c[:1].isspace() and note_starts(raw[k], c, k == 0)), None)
@@ -1292,7 +1423,8 @@ def condense_record(raw, mark, ctx, tail=""):
             return None, None, AT_THE_FORM
         note_text, absent = condensed_note(note + more, ctx, mark, sep_date)
         line = indent + wrap_open + note_text + wrap_close
-        return desc + [line], line, absent
+        dtext = " ".join([body] + desc[1:])
+        return checked(tid, desc + [line], line, absent, dtext, dtext, note + more, note_text, sep)
     if not (STATUS_RE.search(body) or DATE_RE.search(body)):
         # Read in the body alone: a dated record's parenthetical can be
         # its whole note (`(done <date>, site <hash>)`), and a date there
@@ -1304,8 +1436,8 @@ def condense_record(raw, mark, ctx, tail=""):
     # part of it, and a rebuilt `: ` dropped the date.
     line = "%s%s%s %s %s" % (prefix, tid, sep.rstrip(), head, note_text)
     if head not in line:
-        raise Refusal("%s: the description's first sentence would not survive the condensation" % tid)
-    return [line], line, absent
+        return None, None, "the description's first sentence would not survive the condensation"
+    return checked(tid, [line], line, absent, body, head, body[len(head):] + more, note_text, sep)
 
 
 def condense_range(lines, start, end, mark, ctx):
@@ -1343,6 +1475,35 @@ def condense_range(lines, start, end, mark, ctx):
             continue  # absorbed into the record before it
         out.extend(region[consumed:idx])
         consumed = idx + len(raw)
+        bullet = None
+        if (kind == 'item' and DONE_RE.match(raw[0]) and len(raw) == 1 and i < len(blocks)
+                and blocks[i][0] - 1 == consumed and blocks[i][1] == 'item'
+                and NOTE_BULLET_RE.match(blocks[i][3][0]) and not CHECKBOX_RE.match(blocks[i][3][0])):
+            nb = blocks[i]
+            after = blocks[i + 1] if i + 1 < len(blocks) else None
+            several = (after is not None and after[0] - 1 == consumed + len(nb[3]) and after[1] == 'item'
+                       and after[3][0][:1].isspace() and not CHECKBOX_RE.match(after[3][0]))
+            if not several:
+                # One indented bullet is the note: the rule's "indented
+                # block below the task line" read as allowing it, and 22
+                # of one consumer's 53 skipped records were in this form.
+                bullet = NOTE_BULLET_RE.match(nb[3][0])
+            else:
+                # Several: carried with the record, so its size counts
+                # them and the skip names it; measured on the task line
+                # alone, it was passed over as short and never reported.
+                bullet = False
+            while True:
+                raw = raw + nb[3]
+                text = text + ' ' + nb[2]
+                consumed += len(nb[3])
+                i += 1
+                if bullet is not False or i >= len(blocks):
+                    break
+                nb = blocks[i]
+                if not (nb[0] - 1 == consumed and nb[1] == 'item' and nb[3][0][:1].isspace()
+                        and not CHECKBOX_RE.match(nb[3][0])):
+                    break
         if kind != 'item' or not DONE_RE.match(raw[0]):
             if kind == 'item' and DONE_LINE_RE.match(raw[0]):
                 # Done to the record script, unreadable here: a report
@@ -1392,16 +1553,28 @@ def condense_range(lines, start, end, mark, ctx):
             new, changed, why = None, None, ("%s %s: %s -- re-point that citation, or condense by hand keeping "
                                              "what it cites" % ("cited by live content at" if how == 'live'
                                                                 else "cited as its note by", where, sentence))
-        elif len(raw) == 1 and nxt[:1].isspace() and LIST_ITEM_RE.match(nxt) and not CHECKBOX_RE.match(nxt):
+        elif bullet is False or (len(raw) == 1 and nxt[:1].isspace() and LIST_ITEM_RE.match(nxt)
+                                 and not CHECKBOX_RE.match(nxt)):
             # A note written as an indented bullet folds as its own item,
             # which would leave the task line looking like a one-line
             # record and condense its description.
-            new, changed, why = None, None, "a completion note written as an indented list item"
+            new, changed, why = None, None, ("a completion note written as several indented list items, "
+                                             "which condense to no one note -- condense it by hand")
         elif any(b[1] == 'item' for b in tail_blocks):
             new, changed, why = None, None, "a note with indented list items after a blank line"
         else:
             try:
-                new, changed, why = condense_record(raw, mark, ctx, " ".join(b[2] for b in tail_blocks))
+                if bullet:
+                    # Read as the note-below shape with the bullet marker
+                    # taken off, then written back as one bullet.
+                    ind = bullet.group(1)
+                    plain = [raw[0], ind + "  " + raw[1][len(bullet.group(0)):]] + raw[2:]
+                    new, changed, why = condense_record(plain, mark, ctx, " ".join(b[2] for b in tail_blocks))
+                    if new is not None:
+                        changed = ind + "- " + new[-1].lstrip()
+                        new = new[:-1] + [changed]
+                else:
+                    new, changed, why = condense_record(raw, mark, ctx, " ".join(b[2] for b in tail_blocks))
             except SplitList as e:
                 new, changed, why = None, None, str(e)
         consumed = stop
@@ -1518,6 +1691,52 @@ def resolve_release(path, value, repo=None):
     raise Refusal("--release %s is neither a tag nor a commit %s resolves" % (value, where))
 
 
+# A later paragraph that corrects or qualifies the Decision: the kept
+# first paragraph alone would read as current where this one says it is
+# not: a dropped `OVERTAKEN <date>` paragraph left the kept one naming a
+# commit range it had said was no longer the public one.
+CORRECTION_RE = re.compile(
+    r"^[*_(~\s]*(?:THIS\s+)?(?:OVERTAKEN|SUPERSEDED|SUPERSEDES|AMENDED|AMENDS|REVISED|CORRECTED|CORRECTION|"
+    r"RESULT|REVERSED|WITHDRAWN|RETRACTED|OVERRIDDEN|REOPENED|RESOLVED|EXTENDED)\b")
+SUB_HEADING_RE = re.compile(r"^#{1,6}\s")
+
+
+def paragraphs(ls):
+    """The non-blank runs of ls, in order."""
+    out, cur = [], []
+    for l in ls:
+        if l.strip():
+            cur.append(l)
+        elif cur:
+            out.append(cur)
+            cur = []
+    if cur:
+        out.append(cur)
+    return out
+
+
+def decision_skip(bl):
+    """Why a Decision block must be left whole, or None: it holds a
+    sub-heading, which the condensed form would drop and the structure
+    check then refused the WHOLE run over (`structure changed`); a later
+    paragraph opens on a correction marker; or its first paragraph does
+    not end a sentence."""
+    subs = [l.strip() for l in bl[1:] if SUB_HEADING_RE.match(l)]
+    if subs:
+        return "holds sub-headings (%s); condense it by hand" % subs[0][:50]
+    paras = paragraphs(bl[1:])
+    for dp in paras[1:]:
+        t = flat(' '.join(dp))
+        if CORRECTION_RE.match(t):
+            return ("a later paragraph corrects or qualifies the one the condensation keeps (%s); condense "
+                    "it by hand or --keep it" % t[:60])
+    if len(paras) > 1:
+        first = flat(' '.join(paras[0]))
+        if not (SENTENCE_END_RE.search(first) or first.endswith((':', ')', '~~'))):
+            return "its first paragraph does not end a sentence (...%s)" % first[-40:]
+    return None
+
+
 def condense_decisions(lines, wanted, release, mark, kind='tag', held=None, keep=()):
     """Condense each wanted Decision. One that LIVE content cites -- an
     open task, gate line, the critical path, an open criterion or an
@@ -1531,13 +1750,16 @@ def condense_decisions(lines, wanted, release, mark, kind='tag', held=None, keep
     held = held or {}
     present = {n for n, _ in blocks}
     missing = sorted(wanted - present)
-    if missing:
-        raise Refusal("no Decision heading for %s" % ", ".join("D%d" % n for n in missing))
     condensed = 0
     saved = 0
     skipped = 0
     kept = 0
     entries = []
+    # One absent number is that entry's problem, not the run's: a range
+    # named one Decision that was not there and nothing else condensed.
+    for n in missing:
+        entries.append("SKIPPED D%d: no Decision heading with this number" % n)
+        skipped += 1
     new_blocks = []
     for n, bl in blocks:
         bl = strip_blank(bl)
@@ -1549,6 +1771,9 @@ def condense_decisions(lines, wanted, release, mark, kind='tag', held=None, keep
             where, sentence, _how = held[did]
             entries.append("SKIPPED %s: cited by live content at %s: %s -- re-point that citation, or "
                            "--keep it" % (did, where, sentence))
+            skipped += 1
+        elif n in wanted and not any(GUARD_RE.search(l) for l in bl) and decision_skip(bl):
+            entries.append("SKIPPED %s: %s" % (did, decision_skip(bl)))
             skipped += 1
         elif n in wanted and not any(GUARD_RE.search(l) for l in bl):
             head = bl[0]
@@ -1578,7 +1803,13 @@ def condense_decisions(lines, wanted, release, mark, kind='tag', held=None, keep
             after_b = sum(len(l) + 1 for l in cond)
             saved += before_b - after_b
             condensed += 1
-            entries.append(entry_line("D%d" % n, before_b, after_b, head))
+            line = entry_line("D%d" % n, before_b, after_b, head)
+            # Every paragraph the condensation drops is named, as
+            # `learnings` names a dropped follow-on: a run that dropped
+            # a correction printed only the byte figure.
+            for dp in paragraphs(rest[len(para):]):
+                line += " [drops paragraph: %s]" % flat(' '.join(dp))[:60]
+            entries.append(line)
             bl = cond
         elif n in wanted:
             entries.append("SKIPPED %s: already condensed (its marker); left whole" % did)
@@ -1648,8 +1879,9 @@ def run_condense(path, do_tasks, decisions, release, date, dry, keep=(), release
             wanted = parse_decisions(decisions)
             dkeep = {k for k in keep if re.fullmatch(r"D[0-9]+", k)}
             dctx = condense_context(path, lines)
-            cited = note_citations(dctx.root, dctx.path, lines, {"D%d" % n for n in wanted} - dkeep, live=True)
-            held = {k: v for k, v in cited.items() if v[2] == 'live'}
+            cited = note_citations(dctx.root, dctx.path, lines, {"D%d" % n for n in wanted} - dkeep, live=True,
+                                   active_any=True)
+            held = {k: v for k, v in cited.items() if v[2] in ('live', 'active')}
             for k in sorted(dkeep - {"D%d" % n for n in wanted}):
                 entries.append("KEPT %s: not among --decisions, nothing to keep" % k)
             lines, r, ents = condense_decisions(lines, wanted, release, mark, kind, held, dkeep)
@@ -1695,7 +1927,16 @@ LEARNING_PREFIX_RE = re.compile(r'^- (L[0-9]+ \([^)]*\):)\s*(.*)$', re.S)
 # A leading sentence that says where the entry came from rather than
 # what it found: `Carried from tag ws/<name>.` Taken as the statement,
 # it condensed an entry to its provenance and dropped the insight.
-TARGET_RE = re.compile(r'integration target', re.I)
+# An integration target where an author writes one: the rule's form,
+# `integration target: <where>` (plural and emphasised alike), a
+# sentence opening on the phrase, or the phrase with its pointer straight
+# after it (`integration target #QX-4`, `` integration target `docs/x` ``).
+# A passing mention -- `(an integration target named and never acted
+# on)`, `its integration target is writable` -- is no target: kept as
+# one, it refused the entry over a sentence the author could not find.
+TARGET_RE = re.compile(
+    r"integration\s+targets?\b\**\s*:|^[-*_ (]*integration\s+targets?\b"
+    r"|integration\s+targets?\s+(?:is\s+|was\s+)?(?:#[A-Z]|`|(?:" + WS_TYPES + r")/)", re.I)
 PROVENANCE_RE = re.compile(
     r'^(?:Carried|Moved|Lifted|Copied|Received|Imported|Ported|Brought)\b.*\b(?:from|at|in)\b', re.I)
 
@@ -1868,8 +2109,10 @@ def condense_learning_why(text):
             return None, ("a kept sentence points back (%r) at one the condensation drops: %s"
                           % (word, x[:80]))
         if not KEPT_OPENER_RE.match(x):
+            why = ("it names the integration target (%s)" % TARGET_RE.search(x).group(0).strip()
+                   if TARGET_RE.search(x) and i not in markers else "it carries a disposition marker")
             return None, ("a kept sentence after a dropped one opens on neither a disposition marker"
-                          " nor an integration target: %s" % x[:80])
+                          " nor an integration target (kept because %s): %s" % (why, x[:80]))
     condensed = ' '.join(sentences[i] for i in sorted(keep))
     if condensed == body or len(condensed) >= len(body):
         return None, None
@@ -1986,7 +2229,11 @@ def condense_learnings(lines, keep=(), held=None):
             if new is not None:
                 lost = learning_loss(text, new)
                 if lost:
-                    raise Refusal("L%s: the condensation would lose %s" % (LEARNING_RE.match(raw[0]).group(1), lost))
+                    entries.append("SKIPPED %s: fails a structural check, left whole: the condensation would "
+                                   "lose %s" % (lid, lost))
+                    skipped += 1
+                    out.extend(raw)
+                    continue
                 wrapped = wrap(new, 70, indent='  ')
                 before_b = sum(len(l) + 1 for l in raw)
                 after_b = sum(len(l) + 1 for l in wrapped)
