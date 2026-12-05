@@ -252,7 +252,16 @@ from workstream_state import (  # noqa: E402
 )
 
 PROG = 'workstream-rewrite.py'
-GUARD_RE = re.compile(r"Condensed \S+ at extract")  # any earlier run, whatever its date
+# An earlier run's marker, whatever its date -- a DATE, and outside a code
+# span: a record whose description quoted the marker form with a
+# placeholder (`Condensed <date> at extract`) was read as condensed and
+# passed over with no report line.
+GUARD_RE = re.compile(r"Condensed 20[0-9]{2}-[0-9]{2}-[0-9]{2} at extract")
+
+
+def already_condensed(text):
+    """Whether text carries an earlier run's marker outside code spans."""
+    return bool(GUARD_RE.search(re.sub(r"`[^`]*`", "", text)))
 
 
 class Refusal(Exception):
@@ -1152,11 +1161,13 @@ def condense_records(lines, mark, ctx=None):
     skipped = 0
     kept = 0
     orphaned = 0
+    already = 0
     archive = section_bounds(lines, "Archive")
     ranges = [("backlog", bounds)] + ([("archive", archive)] if archive else [])
     # Rebuild from the end so earlier offsets stay valid.
     for name, (start, end) in sorted(ranges, key=lambda r: -r[1][0]):
-        out, c, s, ents, k, o, kp = condense_range(lines, start, end, mark, ctx)
+        out, c, s, ents, k, o, kp, al = condense_range(lines, start, end, mark, ctx)
+        already += al
         condensed += c
         saved += s
         skipped += k
@@ -1169,6 +1180,7 @@ def condense_records(lines, mark, ctx=None):
     report.append("skipped=%d" % skipped)
     report.append("kept=%d" % kept)
     report.append("orphaned_note_lines=%d" % orphaned)
+    report.append("already_condensed=%d" % already)
     return lines, " ".join(report), entries
 
 
@@ -1465,6 +1477,7 @@ def condense_range(lines, start, end, mark, ctx):
     orphaned = 0
     entries = []
     consumed = 0
+    already = 0
     blocks = fold_blocks(region)
     i = 0
     while i < len(blocks):
@@ -1528,7 +1541,8 @@ def condense_range(lines, start, end, mark, ctx):
             j += 1
         whole = region[idx:stop]
         tid = DONE_RE.match(raw[0]).group(2)
-        if GUARD_RE.search(text):
+        if already_condensed(text):
+            already += 1
             orphaned += sum(1 for l in region[consumed:stop] if l.strip())
             out.extend(whole)
             consumed = stop
@@ -1603,7 +1617,7 @@ def condense_range(lines, start, end, mark, ctx):
             entry += " [%s]" % w
         entries.append(entry)
     out.extend(region[consumed:])
-    return out, condensed, saved, entries, skipped, orphaned, kept
+    return out, condensed, saved, entries, skipped, orphaned, kept, already
 
 
 def parse_decisions(spec):
@@ -1767,15 +1781,15 @@ def condense_decisions(lines, wanted, release, mark, kind='tag', held=None, keep
         if n in wanted and did in keep:
             entries.append("KEPT %s: --keep" % did)
             kept += 1
-        elif n in wanted and did in held and not any(GUARD_RE.search(l) for l in bl):
+        elif n in wanted and did in held and not already_condensed(" ".join(bl)):
             where, sentence, _how = held[did]
             entries.append("SKIPPED %s: cited by live content at %s: %s -- re-point that citation, or "
                            "--keep it" % (did, where, sentence))
             skipped += 1
-        elif n in wanted and not any(GUARD_RE.search(l) for l in bl) and decision_skip(bl):
+        elif n in wanted and not already_condensed(" ".join(bl)) and decision_skip(bl):
             entries.append("SKIPPED %s: %s" % (did, decision_skip(bl)))
             skipped += 1
-        elif n in wanted and not any(GUARD_RE.search(l) for l in bl):
+        elif n in wanted and not already_condensed(" ".join(bl)):
             head = bl[0]
             rest = bl[1:]
             while rest and rest[0].strip() == "":

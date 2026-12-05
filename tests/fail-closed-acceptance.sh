@@ -48,6 +48,8 @@ W="$T/.state/workstreams/maintain/fixture/workstream.md"
   printf -- '- [x] #QF-5: Build the gasket, %s.\n' "$PAD"
   printf -- '  - DONE 2026-09-03 at 0ab12cd: built, %s.\n' "$PAD"
   printf -- '  - DONE 2026-09-05: checked again after a second report, %s.\n' "$PAD"
+  printf -- '- [x] #QF-6: Document the marker form, `Condensed <date> at extract`, %s.\n' "$PAD"
+  printf -- '  DONE 2026-09-06 at 0ab12cd: documented, %s.\n' "$PAD"
   printf -- '\n## Decisions\n'
   printf -- '### D4 (2026-09-04): The release ships the sprocket\nThe release ships the sprocket and the flange, commits 0ab12cd to 1cd23ef.\n\nThe second paragraph says why, %s.\n\n' "$PAD"
   printf -- '### D3 (2026-09-03): The release names its range\nThe release names the commit range 0ab12cd to 1cd23ef as public.\n\nOVERTAKEN 2026-02-11: only the first commit of that range is public.\n\n'
@@ -79,6 +81,10 @@ check "a note written as one indented list item condenses, and stays one bullet"
   "printf '%s\n' \"\$OUT\" | grep -q '^#QF-4 [0-9]*->[0-9]*: - DONE 2026-09-02'"
 check "a note written as several indented list items is SKIPPED by name" \
   "printf '%s\n' \"\$OUT\" | grep -q '^SKIPPED #QF-5: a completion note written as several indented list items'"
+check "a record whose description quotes the marker form is condensed, never read as already condensed" \
+  "printf '%s\n' \"\$OUT\" | grep -q '^#QF-6 [0-9]*->[0-9]*: DONE 2026-09-06'"
+check "the report counts the records it passes over as already condensed (none yet)" \
+  "printf '%s\n' \"\$OUT\" | head -1 | grep -q ' already_condensed=0'"
 python3 "$SCRIPT" records "$W" --write --date 2026-12-04 >/dev/null
 check "the written bullet note reads as one line under the task line, the wrapped continuation folded in" \
   "grep -A1 -- '- \\[x\\] #QF-4:' \"$W\" | tail -1 | grep -q '^  - DONE 2026-09-02; .*Condensed 2026-12-04 at extract' && ! grep -q 'the wrapped continuation of the bullet' \"$W\""
@@ -86,6 +92,7 @@ check "the skipped records are byte-identical" \
   "grep -qF '. Opened' \"$W\" && grep -qF 'MERGED 2026-09-04 in 0ab12cd after a review' \"$W\" && grep -qF 'DONE 2026-09-05: checked again' \"$W\""
 rc=0; python3 "$SCRIPT" records "$W" --date 2026-12-04 > "$T/again.txt" || rc=$?
 check "a second run changes nothing" "[ \"\$rc\" -eq 0 ] && grep -q '^NO CHANGE' \"$T/again.txt\""
+check "the second run counts the records it passes over, so none is passed over in silence" "head -1 \"$T/again.txt\" | grep -q ' already_condensed=3'"
 
 echo "== decisions: per-entry skips, never a whole-run refusal"
 rc=0; OUT=$(python3 "$SCRIPT" decisions "$W" --decisions D1-D4,D9 --release v0.1.0 --date 2026-12-04 2>"$T/e.txt") || rc=$?
