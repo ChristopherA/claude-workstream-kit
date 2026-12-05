@@ -115,6 +115,45 @@ cp "$KIT_DIR/install.sh" "$CL/install.sh"
 set +e; "$CL/install.sh" --dry-run "$PROJ" >"$WORK/out" 2>&1; set -e
 check "S6 control: the same stamp read from the checkout at that commit is not behind" "! grep -q 'checkout behind' \"$WORK/out\""
 
+echo "== S7: the target's source unplaced here, at the same VERSION (an unreleased build)"
+# A target installed from a build this checkout holds on no branch -- kept
+# only by a tag, or never fetched -- at the checkout's own VERSION: the
+# checkout cannot tell a newer build from one a history rewrite left behind,
+# so it read the build's files as local edits and advised a --force that,
+# for a newer build, downgrades them.
+U="$WORK/s7"
+fx() { git -c commit.gpgsign=false -c tag.gpgsign=false -c user.name=fixture -c user.email=fixture@example.invalid "$@"; }
+git clone -q "$KIT_DIR" "$U/kit"
+cp "$KIT_DIR/install.sh" "$U/kit/install.sh"
+fx -C "$U/kit" commit -qam 'the installer under test' >/dev/null 2>&1 || true
+UBASE=$(git -C "$U/kit" rev-parse HEAD)
+printf '# a later build\n' >> "$U/kit/.claude/scripts/workstream-rewrite.py"
+fx -C "$U/kit" commit -qam 'a later unreleased build'
+UNEW=$(git -C "$U/kit" rev-parse --short HEAD)
+mkdir -p "$U/proj"
+"$U/kit/install.sh" "$U/proj" >/dev/null 2>&1
+fx -C "$U/kit" tag -a -m keep keep "$UNEW"
+git -C "$U/kit" reset -q --hard "$UBASE"
+git -C "$U/kit" update-ref refs/remotes/origin/main "$UBASE"
+set +e; "$U/kit/install.sh" --dry-run "$U/proj" >"$WORK/out" 2>&1; rc=$?; set -e
+check "S7 a source kept only by a tag: the dry run says it is unplaced, never checkout behind" \
+  "[ \"$rc\" = 1 ] && grep -q \"^  ! installed source unplaced: the target's installed source $UNEW, stamped $VERSION like this checkout, is on no branch here\" \"$WORK/out\" && ! grep -q 'checkout behind' \"$WORK/out\""
+check "S7 that build's own copy is named as such, never locally modified" \
+  "grep -q \"workstream-rewrite.py  (instance-unplaced: the copy the target's installed source $UNEW shipped\" \"$WORK/out\" && ! grep -q 'locally modified' \"$WORK/out\""
+set +e; "$U/kit/install.sh" "$U/proj" >"$WORK/real" 2>&1; rc=$?; set -e
+check "S7 a real install refuses on the unplaced source, writes nothing, and never calls the copy redundant" \
+  "[ \"$rc\" = 1 ] && grep -q \"refusing to install: the target's installed source $UNEW\" \"$WORK/real\" && ! grep -q 'redundant copy' \"$WORK/real\" && grep -q '^# a later build' \"$U/proj/.claude/scripts/workstream-rewrite.py\""
+git clone -q --no-local --single-branch "$U/kit" "$U/kit2"
+git -C "$U/kit2" tag -d keep >/dev/null 2>&1 || true
+set +e; "$U/kit2/install.sh" --dry-run "$U/proj" >"$WORK/out" 2>&1; rc=$?; set -e
+check "S7 a source never fetched: unplaced, and the drift may be that build's copy, not locally modified" \
+  "[ \"$rc\" = 1 ] && grep -q 'is not in this kit checkout -- a newer build' \"$WORK/out\" && grep -q 'workstream-rewrite.py  (not a version this checkout knows -- the installed source is not in this checkout' \"$WORK/out\" && ! grep -q 'locally modified' \"$WORK/out\""
+git -C "$U/kit" reset -q --hard keep
+printf '# a local edit\n' >> "$U/proj/.claude/scripts/workstream-rewrite.py"
+set +e; "$U/kit/install.sh" --dry-run "$U/proj" >"$WORK/out" 2>&1; set -e
+check "S7 control: with the source placed, a real local edit is still locally modified" \
+  "! grep -q 'unplaced' \"$WORK/out\" && grep -q 'workstream-rewrite.py  (instance-ahead: locally modified' \"$WORK/out\""
+
 echo
 if [ "$RESULT" -eq 0 ]; then
   echo "STAMP-DRIFT ACCEPTANCE: ALL CHECKS PASS"

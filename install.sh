@@ -210,7 +210,23 @@ classify_direction() {
       return
     fi
   done
+  # Not in HEAD's history, but the very copy the target's own stamped source
+  # shipped: a build this checkout holds on no branch (a newer one, or one a
+  # history rewrite left behind), never a local edit. Without this, every file
+  # such a build changed was reported locally modified and the advice was a
+  # --force that downgrades it.
+  cd_src=$(stamped_source)
+  if [ -n "$cd_src" ] &&
+     [ "$(git -C "$KIT_DIR" rev-parse -q --verify "${cd_src}:${cd_rel}" 2>/dev/null)" = "$cd_sha" ]; then
+    echo "instance-unplaced: the copy the target's installed source $cd_src shipped, a build outside this checkout's HEAD history -- not a local edit"
+    return
+  fi
   echo "instance-ahead: locally modified, route it to the kit before re-install"
+}
+
+# The source commit the target's stamp names, or nothing.
+stamped_source() {
+  sed -n 's/^source: //p' "$TARGET/.claude/workstream-kit.source" 2>/dev/null | head -n1 | tr -d ' ' || true
 }
 
 # Versions compared as numbers, field by field: lt, eq, gt, or unknown for a
@@ -254,6 +270,28 @@ target_newer() {
     return 0
   fi
   return 1
+}
+
+# Succeeds, printing why, when target_newer cannot decide: the target's stamp
+# carries this checkout's VERSION, and its source is neither an ancestor of
+# HEAD nor on any branch here -- absent (never fetched), or kept only by a tag.
+# Such a source is either a newer unreleased build or one a history rewrite
+# left behind, and the checkout cannot tell which, so it must not call that
+# build's files local edits nor advise the --force that would downgrade them.
+source_unplaced() {
+  [ "$KIT_IS_GIT" -eq 1 ] || return 1
+  su_src=$(stamped_source)
+  [ -n "$su_src" ] || return 1
+  su_ver=$(head -n1 "$TARGET/.claude/workstream-kit.version" 2>/dev/null | tr -d ' ' || true)
+  [ "$(version_cmp "$su_ver" "$VERSION")" = eq ] || return 1
+  if ! git -C "$KIT_DIR" cat-file -e "${su_src}^{commit}" 2>/dev/null; then
+    echo "the target's installed source $su_src, stamped $su_ver like this checkout, is not in this kit checkout"
+    return 0
+  fi
+  git -C "$KIT_DIR" merge-base --is-ancestor "$su_src" HEAD 2>/dev/null && return 1
+  [ -z "$(git -C "$KIT_DIR" for-each-ref --contains "$su_src" --format='%(refname)' refs/heads refs/remotes 2>/dev/null)" ] || return 1
+  echo "the target's installed source $su_src, stamped $su_ver like this checkout, is on no branch here"
+  return 0
 }
 
 # Payload paths the TARGET's git cannot track. The kit's stated value is
@@ -335,6 +373,11 @@ if [ "$DRY_RUN" -eq 1 ]; then
     BEHIND=1
     echo "  ! checkout behind: $BEHIND_WHY -- pull this kit checkout and re-run; drift below is this checkout's age, not the target's edits"
   fi
+  UNPLACED=0
+  if [ "$BEHIND" -eq 0 ] && UNPLACED_WHY=$(source_unplaced); then
+    UNPLACED=1
+    echo "  ! installed source unplaced: $UNPLACED_WHY -- a newer build this checkout has not fetched, or one a history rewrite left behind; drift below that matches no version here may be that build's copy, not the target's edits"
+  fi
 
   drift=0
 
@@ -357,6 +400,9 @@ if [ "$DRY_RUN" -eq 1 ]; then
       cls=$(classify_direction "$rel" "$tf")
       case "$BEHIND:$cls" in
         1:instance-ahead*) cls="not a version this checkout knows -- the checkout is behind, so the target likely holds the newer release's copy; pull before reading it as a local edit" ;;
+      esac
+      case "$UNPLACED:$cls" in
+        1:instance-ahead*) cls="not a version this checkout knows -- the installed source is not in this checkout, so this may be that build's copy; fetch the kit before reading it as a local edit" ;;
       esac
       echo "  ~ $rel  ($cls)"
       pdrift=$((pdrift + 1))
@@ -494,6 +540,9 @@ if [ "$DRY_RUN" -eq 1 ]; then
   elif [ "$BEHIND" -eq 1 ]; then
     echo "Checkout behind: $BEHIND_WHY. Pull this kit checkout (git -C $KIT_DIR pull) and re-run; an install from it now would downgrade the target. This dry run made no changes."
     exit 1
+  elif [ "$UNPLACED" -eq 1 ] && [ "$drift" -ne 0 ]; then
+    echo "Source unplaced: $UNPLACED_WHY. Fetch this kit checkout and re-run; if the checkout is current and that build was rewritten away, its replacement is here and a real install with --force takes it. This dry run made no changes."
+    exit 1
   elif [ "$drift" -eq 0 ] && [ "$sdrift" -eq 0 ]; then
     echo "In sync: payload, merges, and version stamp match the kit; a real install would make no required change (it may refresh .source provenance -- see any currency note above). This dry run made no changes."
     exit 0
@@ -514,6 +563,36 @@ if [ "$FORCE" -eq 0 ] && BEHIND_WHY=$(target_newer); then
   echo "This kit checkout is behind the target, so installing from it would downgrade it." >&2
   echo "Pull the checkout (git -C $KIT_DIR pull) and re-run, or re-run with --force to downgrade deliberately." >&2
   exit 1
+fi
+
+# --- refuse to overwrite a build this checkout cannot place -----------------
+# Same VERSION, source on no branch here: the local-edit refusal below read
+# that build's files as edits and advised a --force that discards "a redundant
+# copy" -- which, when the build is newer, is a downgrade.
+if [ "$FORCE" -eq 0 ] && UNPLACED_WHY=$(source_unplaced); then
+  up_file=$(mktemp)
+  payload_files | while IFS= read -r f; do
+    rel=${f#"$KIT_DIR"/}
+    tf="$TARGET/$rel"
+    [ -f "$tf" ] || continue
+    cmp -s "$f" "$tf" && continue
+    case "$(classify_direction "$rel" "$tf")" in
+      instance-unplaced*) echo "  $rel  (that build's copy)" >> "$up_file" ;;
+      instance-ahead*) echo "  $rel  (matches no version this checkout knows)" >> "$up_file" ;;
+    esac
+  done
+  if [ -s "$up_file" ]; then
+    echo "ERROR: refusing to install: $UNPLACED_WHY." >&2
+    echo "That build is either newer than this checkout -- installing would downgrade these files --" >&2
+    echo "or one a history rewrite left behind. These files differ from this checkout:" >&2
+    cat "$up_file" >&2
+    echo "Fetch or pull this kit checkout and re-run. If the checkout is current and that build was" >&2
+    echo "rewritten away, its replacement is here: re-run with --force to install it. A file marked" >&2
+    echo "'matches no version' with the source present here is a local edit; route it to the kit first." >&2
+    rm -f "$up_file"
+    exit 1
+  fi
+  rm -f "$up_file"
 fi
 
 # --- refuse to overwrite locally modified payload files ---------------------

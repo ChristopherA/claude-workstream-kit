@@ -120,6 +120,7 @@ For each kit-managed file it prints one line:
 - **in sync** — your copy matches the kit.
 - **instance-behind** — your copy is an older kit version; a real run updates it. Safe to apply.
 - **instance-ahead** — your copy was edited locally and matches no kit version. Port it back into the kit before you apply.
+- **instance-unplaced** — your copy is exactly what your project's recorded source commit shipped, but that commit is not in the history of the kit you hold: an unreleased build newer than your checkout, or one a history rewrite left behind. It is not a local edit. When the recorded source carries your checkout's version and sits on no branch of it, the dry run says the source is unplaced and a real run refuses: fetch or pull the kit and re-run, or, if your checkout is current and holds that build's rewritten replacement, pass `--force` to install it.
 
 The `instance-ahead` case is why the dry run exists. An improvement made directly to an installed copy is invisible until something compares it against the kit. A real run refuses to overwrite such a file: it lists what it found and exits non-zero, so the loss cannot happen by simply not looking. Route the edit into the kit, or pass `--force` to discard it deliberately.
 
