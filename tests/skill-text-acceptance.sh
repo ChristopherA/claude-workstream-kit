@@ -201,6 +201,12 @@ echo "== The rule: state written before a gate's message claims no telling"
 check "the Gates clause says what state committed before the message records" \
   'grep -q "State committed before that message describes the telling in a form true whether or not it lands" "$KIT_DIR/.claude/rules/workstreams-rule.md" && grep -q "records \`presented\`, \`told\` or \`asked\` only once an answer is in hand" "$KIT_DIR/.claude/rules/workstreams-rule.md"'
 
+echo "== The rule and review: a re-pointed gate re-opens its criterion"
+check "the Gates clause says re-pointing a gate takes its marker down or re-dates it" \
+  'grep -q "Re-pointing a gate at newer work re-opens its criterion, so the commit that re-points it takes the marker down or re-dates it" "$KIT_DIR/.claude/rules/workstreams-rule.md"'
+check "review checks a re-pointed gate's marker in the re-pointing commit" \
+  'grep -q "When a restructure re-points a gate, check its marker in the same commit" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
