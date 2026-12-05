@@ -207,6 +207,10 @@ check "the Gates clause says re-pointing a gate takes its marker down or re-date
 check "review checks a re-pointed gate's marker in the re-pointing commit" \
   'grep -q "When a restructure re-points a gate, check its marker in the same commit" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md"'
 
+echo "== Upgrade: an unplaced installed source stops the upgrade"
+check "the upgrade skill stops on an unplaced source and names when --force is right" \
+  'grep -q "An \*\*installed source unplaced\*\* line, or any file marked \*\*instance-unplaced\*\* -- STOP" "$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md" && grep -q "only when the checkout is current and holds that build.s rewritten replacement" "$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"

@@ -46,6 +46,7 @@ Run `sh <kit>/install.sh --dry-run <project root>` and show the whole report (RE
 
 - **In sync** -- nothing to upgrade. Report that and stop.
 - Any file marked **instance-ahead** -- STOP. It was edited locally and matches no kit version, so a real run would overwrite a local improvement; the installer refuses, and `--force` would not. List each and ask how to handle it (report it to the kit and port it, or discard the local edit) before applying anything.
+- An **installed source unplaced** line, or any file marked **instance-unplaced** -- STOP. The project was installed from a build at this checkout's version that this checkout holds on no branch: a newer build it has not fetched, or one a history rewrite left behind. Fetch or pull the kit checkout and preview again; pass `--force` only when the checkout is current and holds that build's rewritten replacement, since for a newer build it is a downgrade.
 - Only **instance-behind**, **would create**, **stamp-behind** and no-op merges -- a safe upgrade. Continue.
 
 ## Move 5 — Stash uncommitted work, then apply
