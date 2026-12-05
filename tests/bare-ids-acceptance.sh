@@ -129,6 +129,8 @@ check "a backticked home with no gloss after it is still bare" '[ "$(printf "#QX
 check "a project home between id and gloss passes, plain, backticked and with its workstream" '[ "$(printf "#QX-3 in other-proj (the split), D12 in \`other_proj\` (the call) and #QX-4 in other-proj'"'"'s feature/tier (the move)\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "0" ]'
 check "a project home with no gloss after it is still bare" '[ "$(printf "#QX-3 in other-proj waits\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "1" ]'
 check "an ordinary word after in is no home, so the id stays bare" '[ "$(printf "#QX-3 in progress (the split) and D12 in the (call)\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "2" ]'
+check "an archive tag named as one (at tag ws/...) between id and gloss passes, plain and backticked" '[ "$(printf "D4 at tag \`ws/old-ws\` (the call) and #QX-3 at tag ws/old-ws (the split)\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "0" ]'
+check "at tag with no gloss after it, or with no tag, is still bare" '[ "$(printf "D4 at tag \`ws/old-ws\` waits and #QX-3 at tag (the split)\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "2" ]'
 
 echo "== A question resolved in place is not live content"
 mkdir -p "$T/oq/.state/workstreams/feature/alpha"

@@ -266,10 +266,12 @@ GLOSSABLE_ID_RE = re.compile(
     r'|\bD[0-9]+\b|\bL[0-9]+\b|\bOQ-[0-9]+\b'
 )
 # What may sit between an ID and its gloss: a closing code span, a
-# possessive, a home (`in type/name`, `in ws/tag`, `at ws/tag`, or a
-# project: `in other-proj`, `in other-proj's type/name`), the home
-# plain or backticked, and a back-reference to a home named earlier
-# (`D12 there (the call)`, `#QX-3 here (the split)`). It is matched against the text BEFORE code spans
+# possessive, a home (`in type/name`, `in ws/tag`, `at ws/tag`, `at tag
+# ws/tag` -- the rule's own "name its archive tag" read literally, which
+# `refs` already reads as homed -- or a project: `in other-proj`, `in
+# other-proj's type/name`), the home plain or backticked, and a
+# back-reference to a home named earlier (`D12 there (the call)`, `#QX-3
+# here (the split)`). It is matched against the text BEFORE code spans
 # are blanked, since a backticked home is a code span and would read as
 # spaces.
 # A project home is told from an ordinary word by a separator in its
@@ -278,7 +280,7 @@ GLOSSABLE_ID_RE = re.compile(
 # the gloss-first form, `#QX-3 (the split) in proj`, which passes.
 PROJECT_HOME = r"[a-z0-9]+(?:[-_.][a-z0-9]+)+"
 GLOSS_BRIDGE_RE = re.compile(
-    r"`?(?:'s)?(?: (?:in|at) `?(?:" + WS_TYPES + r"/[a-z0-9.-]+|ws/[a-z0-9.-]+|"
+    r"`?(?:'s)?(?: at tag `?ws/[a-z0-9.-]+`?| (?:in|at) `?(?:" + WS_TYPES + r"/[a-z0-9.-]+|ws/[a-z0-9.-]+|"
     + PROJECT_HOME + r"`?(?:'s `?" + WS_TYPES + r"/[a-z0-9.-]+)?)`?(?:'s)?)?(?: (?:there|here))?\s*"
 )
 # An ID already inside parentheses cannot take a parenthetical gloss, so
