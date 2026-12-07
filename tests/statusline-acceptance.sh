@@ -109,6 +109,51 @@ check "the record carries the token count and the zone" \
 check "--context is unchanged by the zone (the capture skill quotes it)" \
   "[ \"\$(WORKSTREAM_KIT_CONTEXT_DIR=\"\$ZCTX\" \$SL --context \"\$PROJ\" z1)\" = 'context: 0% of usable consumed, 70% of window remaining' ]"
 
+echo "== --glance prints what the render showed, from the same record"
+# The session id the glance falls back to is the harness's; a suite run
+# inside a session must not read that session's record.
+unset CLAUDE_CODE_SESSION_ID
+GCTX="$PROJ/gctx"; mkdir -p "$GCTX"
+gl() { WORKSTREAM_KIT_CONTEXT_DIR="$GCTX" $SL --glance "$PROJ" "$@" </dev/null; }
+REND=$(zin ',"total_input_tokens":100000' g1 | WORKSTREAM_KIT_CONTEXT_DIR="$GCTX" $SL)
+GL=$(gl g1)
+check "line 1 is the render's line 1" "[ \"\$(printf '%s\n' \"\$GL\" | head -1)\" = \"\$(printf '%s\n' \"\$REND\" | head -1)\" ] && printf '%s' \"\$GL\" | head -1 | grep -q 'feature/demo'"
+check "the window figure is the render's 50%, green as a word" \
+  "printf '%s' \"\$REND\" | tail -1 | grep -q '0;32m50%' && printf '%s\n' \"\$GL\" | grep -qx 'context:  50% of the window left before auto-compact (green: room to work)'"
+check "the zone figure is the render's 66%, with the zone and the token count" \
+  "printf '%s' \"\$REND\" | tail -1 | grep -q '66% of zone' && printf '%s\n' \"\$GL\" | grep -qx 'zone:     66% of a 150k smart zone, 100k tokens (green: inside the zone)'"
+check "the model, the installed kit version and the reading's age print" \
+  "printf '%s\n' \"\$GL\" | grep -qx 'model:    Opus' && printf '%s\n' \"\$GL\" | grep -qx \"kit:      \$(head -1 \"\$KIT_DIR/VERSION\")\" && printf '%s\n' \"\$GL\" | grep -q '^reading:  the status line.s, [0-9]*s ago\$'"
+zin ',"total_input_tokens":100000' g2 | WORKSTREAM_KIT_SMART_ZONE_K=50 WORKSTREAM_KIT_CONTEXT_DIR="$GCTX" $SL >/dev/null
+check "the zone the render used is the glance's, not the glance's environment (200% of 50k, red)" \
+  "gl g2 | grep -qx 'zone:     200% of a 50k smart zone, 100k tokens (red: twice the zone or more)'"
+zin ',"total_input_tokens":100000' g3 | WORKSTREAM_KIT_SMART_ZONE_K=0 WORKSTREAM_KIT_CONTEXT_DIR="$GCTX" $SL >/dev/null
+check "a zone of 0 at the render reads as off" "gl g3 | grep -qx 'zone:     off (WORKSTREAM_KIT_SMART_ZONE_K=0)'"
+# A second render later in the session: start 70% remaining, now 50%, so 40% of
+# the usable range is consumed -- yellow on the render, "wrap up" on the glance.
+zin ',"total_input_tokens":100000' g4 | WORKSTREAM_KIT_CONTEXT_DIR="$GCTX" $SL >/dev/null
+REND=$(printf '{"model":{"display_name":"Opus"},"workspace":{"project_dir":"%s"},"context_window":{"used_percentage":50,"remaining_percentage":50,"context_window_size":1000000,"total_input_tokens":100000},"session_id":"g4"}' "$PROJ" | WORKSTREAM_KIT_CONTEXT_DIR="$GCTX" $SL | tail -1)
+check "a yellow render reads yellow on the glance, at the same figure (30%)" \
+  "printf '%s' \"\$REND\" | grep -q '0;33m30%' && gl g4 | grep -qx 'context:  30% of the window left before auto-compact (yellow: wrap up)'"
+jq -n --arg p "$PROJ" '{session_id:"g5",project_dir:$p,remaining_pct:62,compact_remaining_pct:20,usable_consumed_pct:10,tokens:0,model:"Opus",updated:"2000-01-01T00:00:00Z"}' > "$GCTX/claude-g5-context.json"
+check "a record from an older status line (no used_pct, no zone) still reads, from what it holds" \
+  "gl g5 | grep -qx 'context:  42% of the window left before auto-compact (green: room to work)' && ! gl g5 | grep -q '^zone:' && gl g5 | grep -q '^reading:  the status line.s, [0-9]* days ago\$'"
+rc=0; GL=$(gl g-none) || rc=$?
+check "no record: says why, and line 1 and the kit version still print, exit 0" \
+  "[ \"\$rc\" -eq 0 ] && printf '%s\n' \"\$GL\" | grep -q '^context:  no reading yet: ' && printf '%s\n' \"\$GL\" | grep -q '^kit:      [0-9]' && printf '%s\n' \"\$GL\" | head -1 | grep -q 'feature/demo' && ! printf '%s\n' \"\$GL\" | grep -q '^reading:'"
+check "no id: says so, not 'no reading yet'" "gl '' | grep -qx \"context:  no reading: this session's id is not available\""
+check "no id given: the exported CLAUDE_CODE_SESSION_ID stands in" \
+  "CLAUDE_CODE_SESSION_ID=g1 WORKSTREAM_KIT_CONTEXT_DIR=\"\$GCTX\" \$SL --glance \"\$PROJ\" | grep -q '^zone:     66% '"
+check "an id carrying a path is no id" "gl '../gctx/claude-g1' | grep -qx \"context:  no reading: this session's id is not available\""
+NOJQ="$PROJ/nojq"; mkdir -p "$NOJQ"
+for t in sh basename head grep sed tr cut git; do ln -s "$(command -v $t)" "$NOJQ/$t"; done
+check "no jq: says so, and line 1 still prints" \
+  "PATH=\"\$NOJQ\" gl g1 | grep -qx 'context:  no reading: jq is not installed, and the status line needs it' && PATH=\"\$NOJQ\" gl g1 | head -1 | grep -q 'feature/demo'"
+rc=0; $SL --glance >/dev/null 2>&1 || rc=$?
+check "--glance without a directory: exit 2" '[ "$rc" -eq 2 ]'
+check "the skill runs --glance with this directory and the session id the harness fills in" \
+  "grep -qF 'sh .claude/scripts/status-line.sh --glance \"\$PWD\" \"\${CLAUDE_SESSION_ID}\"' \"\$KIT_DIR/.claude/skills/workstream-glance/SKILL.md\""
+
 rm -rf "$PROJ"
 echo
 if [ "$RESULT" -eq 0 ]; then

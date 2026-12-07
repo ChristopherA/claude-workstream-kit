@@ -48,6 +48,7 @@ Because the state is plain files in git, it is portable across machines, account
 | Boundary capture | `.claude/skills/workstream-capture/` |
 | State seed | `.state-seed/` in the kit, installed as `.state/` (ACTIVE.md, PROJECT.md, workstreams/, handoffs/) |
 | Status line | `.claude/scripts/status-line.sh`, registered set-if-absent by `install.sh` |
+| Glance | `.claude/skills/workstream-glance/` -- `/workstream-glance` prints the status line's readings into the conversation, for a view that shows no status line |
 
 What the kit deliberately does NOT carry — use the native capability instead:
 
@@ -166,6 +167,8 @@ Kit commit messages carry no workstream task IDs. The repository is public, the 
 The kit ships a self-contained status line that shows `project » branch » workstream` and the percent of context remaining before auto-compaction, reading the active workstream from `.state/ACTIVE.md`. Beside that percentage it shows tokens in context against a fixed smart zone, `NN% of zone`, green through 100%, yellow past it and red from 200%, since on a large window auto-compaction is far past the size models reason well at; `WORKSTREAM_KIT_SMART_ZONE_K` sets the zone in thousands of tokens (default 150; 0 hides the figure). It also writes a per-session context JSON to `/tmp` that sessions read for context-budget decisions. It needs only `jq`. The other dependency in the payload is `python3`, which the measuring skills -- status, review, extract, close, capture, work -- run through the two scripts above; the session-start hook prints the drain's symptoms when it is on the path and its plain roster otherwise, so a project without python loses the measures and keeps the conventions.
 
 Install registers it in `settings.json` automatically — but only when no `statusLine` is already set, so a status line you already run is never overridden. Remove it by deleting the `statusLine` block from `.claude/settings.json` — but note a later re-install will register it again once the slot is empty, so to stay opted out across updates, point `statusLine` at your own command instead of leaving the slot absent.
+
+claude.ai/code, the Claude app and a phone under Remote Control show no status line, so `/workstream-glance` prints its readings into the conversation: line 1, the model, the percent left before auto-compaction and the smart-zone figure with each colour as a word, the installed kit version, and how old the reading is. It runs `status-line.sh --glance`, the status line's own script, through the same functions the status line renders with, and reads the figures from the record the status line wrote for this session -- so a change to how the status line reads a figure changes the glance with it, and a session no status line has drawn (a cloud session) gets line 1 and the kit version with one line saying why there is no reading.
 
 ## Lifecycle
 
