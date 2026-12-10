@@ -179,6 +179,24 @@ cat > "$T/t3.jsonl" <<'FIX'
 FIX
 printf '{"transcript_path":"%s"}' "$T/t3.jsonl" > "$T/in-t3.json"
 check "a final message split across two text records is judged whole (the first record's bare id blocks)" 'python3 "$GUARD" < "$T/in-t3.json" | jq -r .reason | grep -q "#ZZ-3"'
+cat > "$T/t4.jsonl" <<'FIX'
+{"type":"user","message":{"role":"user","content":"go"}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Opening of the final message, #ZZ-4 bare."}]}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"thinking","thinking":"a pause between two text records"}]}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Close of the final message, #ZZ-5 bare."}]}}
+{"type":"api-request-blob","message":{"content":[{"type":"thinking"},{"type":"text","text":"request copy"},{"type":"tool_use","name":"Bash"}]}}
+{"type":"api-request"}
+{"type":"data-flow-records"}
+{"type":"attachment","attachment":{"type":"hook_success","hookEvent":"PostToolUse"}}
+{"type":"system","subtype":"turn_duration"}
+FIX
+printf '{"transcript_path":"%s"}' "$T/t4.jsonl" > "$T/in-t4.json"
+check "a transcript ending in bookkeeping records after the message (as Claude Code writes it at Stop) is still judged" 'python3 "$GUARD" < "$T/in-t4.json" | jq -r .reason | grep -q "#ZZ-5"'
+check "a thinking record between two text records of the final message does not end it (#ZZ-4 is judged too)" 'python3 "$GUARD" < "$T/in-t4.json" | jq -r .reason | grep -q "#ZZ-4"'
+jq -n --arg p "$T/t2.jsonl" '{transcript_path:$p, last_assistant_message:"Closing message as passed: #ZZ-6 bare."}' > "$T/in-lam.json"
+check "last_assistant_message is judged when Claude Code passes it" 'python3 "$GUARD" < "$T/in-lam.json" | jq -r .reason | grep -q "#ZZ-6"'
+jq -n --arg p "$T/t3.jsonl" '{transcript_path:$p, last_assistant_message:"Clean as passed: #ZZ-7 (the seventh) landed."}' > "$T/in-lam-clean.json"
+check "last_assistant_message wins over the transcript: a clean message passes though the transcript ends bare" '[ -z "$(python3 "$GUARD" < "$T/in-lam-clean.json")" ]'
 check "a missing transcript: no output, exit 0" '[ -z "$(python3 "$GUARD" < "$T/in-missing.json")" ] && printf "{}" | python3 "$GUARD" >/dev/null'
 
 echo "== The session-start hook's Gloss section"
