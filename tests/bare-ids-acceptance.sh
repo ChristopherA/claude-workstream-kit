@@ -132,6 +132,20 @@ check "an ordinary word after in is no home, so the id stays bare" '[ "$(printf 
 check "an archive tag named as one (at tag ws/...) between id and gloss passes, plain and backticked" '[ "$(printf "D4 at tag \`ws/old-ws\` (the call) and #QX-3 at tag ws/old-ws (the split)\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "0" ]'
 check "at tag with no gloss after it, or with no tag, is still bare" '[ "$(printf "D4 at tag \`ws/old-ws\` waits and #QX-3 at tag (the split)\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "2" ]'
 
+echo "== Two more forms a reader follows, and runs of bare numbers"
+ids() { printf "%s\n" "$1" | python3 "$SCRIPT" bare-ids --stdin | jq -r "[.files[].bare[].id] | join(\",\")"; }
+check "the description first, the id alone in parentheses after it, passes" '[ -z "$(ids "the nested-gloss fix (#QX-6) is queued and the VPS question (OQ-5) waits")" ]'
+check "a range after a description passes (D18 to D19)" '[ -z "$(ids "the campaign Decisions (D18 to D19) stand")" ]'
+check "one word before the parenthesis describes nothing (see (#QX-6) stays bare)" '[ "$(ids "see (#QX-6) here")" = "#QX-6" ]'
+check "a list of ids after a group label names no member" '[ "$(ids "three open tasks (#QX-1, #QX-2, #QX-3) wait")" = "#QX-1,#QX-2,#QX-3" ]'
+check "a hyphenated word beside an id is not a home: (user-approved, D1 here) stays bare" '[ "$(ids "its review (user-approved, D1 here). Then more")" = "D1" ]'
+check "a colon or dash label at the start of a line or bold label passes" '[ -z "$(ids "- #QX-7: a fix task should close on its result")" ] && [ -z "$(ids "**#QX-8 -- an earlier claim kept**")" ] && [ -z "$(ids "**Decision D5:** the host is reached through the browser")" ]'
+check "a colon inside an opening parenthesis passes (D41: the frame)" '[ -z "$(ids "the widget (D41: the frame and its label) ships")" ]'
+check "a colon or dash mid-sentence is punctuation, so the id stays bare" '[ "$(ids "gated on #G-QG -- there is no point yet")" = "#G-QG" ] && [ "$(ids "decide the path from D3 and D4: take the game")" = "D3,D4" ]'
+check "a range written with a dash is no gloss (D10 and D16 bare)" '[ "$(ids "decisions D10–D16 with adoption decided")" = "D10,D16" ]'
+check "a run of bare numbers after a task id reports each, in text order" '[ "$(ids "#QX-8, 9, 15 and 21–27 are evaluations, then D3")" = "#QX-8,#QX-9,#QX-15,#QX-21,#QX-27,D3" ]'
+check "a count or a date after an id is not a run" '[ "$(ids "#QX-3, 4 more tasks")" = "#QX-3" ] && [ "$(ids "on #QX-3, 2026-12-01 it ran")" = "#QX-3" ]'
+
 echo "== A question resolved in place is not live content"
 mkdir -p "$T/oq/.state/workstreams/feature/alpha"
 printf -- '## Open Questions\n- OQ-1: ~~which form?~~ RESOLVED 2026-01-01 via #ZZ-9: the plain one, see #ZZ-7.\n- OQ-2: still open, see #ZZ-8.\n- OQ-3: open, though it quotes ~~RESOLVED~~ in a strike, see #ZZ-6.\n' > "$T/oq/.state/workstreams/feature/alpha/workstream.md"

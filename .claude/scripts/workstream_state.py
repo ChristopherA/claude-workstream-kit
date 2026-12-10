@@ -291,6 +291,78 @@ COMMA_GLOSS_RE = re.compile(r',\s*([^()\n]*)\)')
 # carries at least one letter, so `(#QX-3)` -- an ID glossing an ID --
 # does not count.
 GLOSS_RE = re.compile(r'(?:\([^()\n]*[A-Za-z][^()\n]*\)|["“][^"”\n]*[A-Za-z][^"”\n]*["”])')
+# Two forms a reader follows as readily as the canonical one, accepted
+# though the rule asks for the canonical form: a colon, or a dash with a
+# space after it, after the id and followed by a phrase of two words or
+# more that does not open with another id (`#QX-3: the split`, a list
+# item's label; `D10\u2013D16 with` is a range, not a gloss), and the description FIRST with the id alone in
+# parentheses after it (`the phase split (#QX-3)`), where the clause
+# before the parenthesis carries two words or more -- `see (#QX-3)`
+# describes nothing and stays bare.
+COLON_GLOSS_RE = re.compile(r'\**(?::|\s*(?:--|\u2014|\u2013)\s)\s*\**\s*(?![#(]|[DL][0-9]|OQ-[0-9])\S*[A-Za-z]\S*\s+\S*[A-Za-z]')
+CLAUSE_START_RE = re.compile(r'.*(?:[.;:!?()\u2014\u2013]|--|,)', re.S)
+WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9'\u2019-]*")
+# What may sit beside ids inside a parenthesis that is still nothing but
+# ids: separators, joining words and homes.
+ID_ONLY_RE = re.compile(r"\b(?:in|at) `?(?:" + PROJECT_HOME + r")`?(?:'s)?|"
+                        r"(?<![\w./-])(?:" + WS_TYPES + r"/[a-z0-9.-]+|ws/[a-z0-9.-]+)|"
+                        r"\b(?:and|or|to|in|at|there|here)\b|'s")
+# Where a colon or dash gloss is a label rather than punctuation: the id
+# opens its line or list item (after a list marker, a heading mark, bold,
+# or a short capitalised label such as `Decision` or `New Learning,`), or
+# opens a parenthesis. Mid-sentence, `gated on #QX-3 -- there is no
+# point` and `from D3 and D4: take it` describe nothing about the id.
+LABEL_LEAD_RE = re.compile(r"^[\s>|]*(?:[-*+]|[0-9]+[.)])?\s*(?:#{1,6}\s+)?[*_]*\s*"
+                           r"(?:[A-Z][a-z]+(?:\s+[A-Z]?[a-z]+)?,?\s+)?[*_]*$|\($")
+# A run of bare numbers after a task id, `#QX-3, 4, 7 and 9`, `#QX-3,
+# 12\u201315`: each number is an id the reader cannot resolve, written
+# without its phase code. A number is part of the run only when a
+# separator or the end of the clause follows it, or when the run already
+# holds one, so `#QX-3, 4 more` and a date are left alone.
+NUMBER_RUN_RE = re.compile(r'(\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or|to)\s+|\s*\u2013\s*)([0-9]{1,4}[a-z]?)(?![\w-])')
+RUN_NEXT_RE = re.compile(r'\s*(?:,|and\b|or\b|to\b|\u2013|[.;:)\]]|$)')
+
+
+def description_first(clean, start, end):
+    """True when the id at start..end sits alone in a parenthesis, or as
+    one end of a range there, with at most a home beside it, after a
+    clause of two words or more: the description came first."""
+    open_at = clean.rfind('(', 0, start)
+    close_at = clean.find(')', end)
+    if open_at < 0 or close_at < 0:
+        return False
+    raw_inner = clean[open_at + 1:close_at]
+    n_ids = len(GLOSSABLE_ID_RE.findall(raw_inner))
+    # One id, or a range of two (`D188 to D197`): a list after a group
+    # label (`three tasks (#QX-1, #QX-2, #QX-3)`) names no member.
+    if n_ids > 2 or (n_ids == 2 and not re.search(r'\bto\b|\u2013', raw_inner)):
+        return False
+    inner = GLOSSABLE_ID_RE.sub(' ', raw_inner)
+    if re.search(r'[A-Za-z]', ID_ONLY_RE.sub(' ', inner)):
+        return False
+    before = clean[:open_at]
+    m = CLAUSE_START_RE.match(before)
+    clause = before[m.end():] if m else before
+    return len(WORD_RE.findall(GLOSSABLE_ID_RE.sub(' ', clause))) >= 2
+
+
+def number_run(clean, pos):
+    """The numbers of a bare-number run starting at pos, or []."""
+    nums = []
+    while True:
+        m = NUMBER_RUN_RE.match(clean, pos)
+        if not m:
+            break
+        follows = RUN_NEXT_RE.match(clean, m.end())
+        if not follows and not nums:
+            break
+        nums.append(m.group(2))
+        pos = m.end()
+        if not follows:
+            break
+    return nums
+
+
 CODE_SPAN_RE = re.compile(r'`[^`\n]*`')
 FENCE_RE = re.compile(r'^\s*(?:```|~~~)')
 
@@ -350,7 +422,11 @@ def bare_ids(paragraphs):
     project/tier (the neutrality sort)`), or a back-reference, `there` or
     `here`. An ID already inside parentheses is glossed by a comma phrase
     before the closing parenthesis that carries a word beyond IDs (`(D11
-    in project/x, the split)`). Exempt: the ID a paragraph's first line DEFINES (a checkbox
+    in project/x, the split)`). Two further forms pass (COLON_GLOSS_RE,
+    description_first): a colon or dash and a phrase after the ID, and
+    the description first with the ID alone in parentheses after it. A
+    run of bare numbers after a task ID (`#QX-3, 4 and 7`) is reported
+    as one mention per number, under the ID the prefix makes. Exempt: the ID a paragraph's first line DEFINES (a checkbox
     line opening with it, a `### D<n>` heading, a `- L<n>` or `- OQ-<n>`
     item), text inside a code span, and struck spans; fenced blocks are
     blanked by the caller (blank_fences), since fence state crosses
@@ -388,25 +464,44 @@ def bare_ids(paragraphs):
         clean = blank_code(text)
         clean = STRIKE_RE.sub(lambda mm: ' ' * (mm.end() - mm.start()), clean)
         seen = set()
+        para_start = len(out)
         for m in GLOSSABLE_ID_RE.finditer(clean):
             ident = m.group(0)
             if ident in seen:
                 continue
             seen.add(ident)
+            line_idx = max(k for k, st in enumerate(starts) if st <= m.start())
+            a = max(0, m.start() - 40)
+            b = min(len(text), m.end() + 60)
+            if ident.startswith('#') and not ident.startswith('#G-'):
+                prefix = ident.rsplit('-', 1)[0] + '-'
+                for num in number_run(clean, m.end()):
+                    run_id = prefix + num
+                    if run_id not in seen:
+                        seen.add(run_id)
+                        out.append({"line": start_no + line_idx, "id": run_id,
+                                    "context": text[a:b].strip(), "_at": (m.start(), 1)})
             if ident == defined:
                 continue
             bridge = GLOSS_BRIDGE_RE.match(text, m.end())
             after = bridge.end() if bridge else m.end()
             if GLOSS_RE.match(clean, after):
                 continue
+            if COLON_GLOSS_RE.match(clean, after) and LABEL_LEAD_RE.search(clean[starts[line_idx]:m.start()]):
+                continue
+            if inside_parens(clean, m.start()) and description_first(clean, m.start(), m.end()):
+                continue
             if inside_parens(clean, m.start()):
                 cm = COMMA_GLOSS_RE.match(clean, after)
                 if cm and re.search(r'[A-Za-z]', GLOSSABLE_ID_RE.sub(' ', cm.group(1))):
                     continue
-            line_idx = max(k for k, st in enumerate(starts) if st <= m.start())
-            a = max(0, m.start() - 40)
-            b = min(len(text), m.end() + 60)
-            out.append({"line": start_no + line_idx, "id": ident, "context": text[a:b].strip()})
+            out.append({"line": start_no + line_idx, "id": ident, "context": text[a:b].strip(),
+                        "_at": (m.start(), 0)})
+        # Text order within the paragraph: a run's numbers follow the id
+        # that carries their prefix.
+        out[para_start:] = sorted(out[para_start:], key=lambda h: h["_at"])
+        for h in out[para_start:]:
+            del h["_at"]
     return out
 
 
