@@ -199,21 +199,33 @@ jq -n --arg p "$T/t3.jsonl" '{transcript_path:$p, last_assistant_message:"Clean 
 check "last_assistant_message wins over the transcript: a clean message passes though the transcript ends bare" '[ -z "$(python3 "$GUARD" < "$T/in-lam-clean.json")" ]'
 check "a missing transcript: no output, exit 0" '[ -z "$(python3 "$GUARD" < "$T/in-missing.json")" ] && printf "{}" | python3 "$GUARD" >/dev/null'
 
+echo "== The question-dialog check (PreToolUse on AskUserQuestion)"
+Q='{"hook_event_name":"PreToolUse","session_id":"sess-a","tool_name":"AskUserQuestion","tool_input":{"questions":[{"header":"Next","question":"Build #QG-4 (the guard fix) now?","multiSelect":false,"options":[{"label":"Build now","description":"Then present #QG-4 at #G-QG."},{"label":"Wait","description":"Hold for the sitting."}]}]}}'
+OUT=$(printf '%s' "$Q" | TMPDIR="$T" python3 "$GUARD")
+check "a bare gate in an option description denies the question" 'printf "%s" "$OUT" | jq -e ".hookSpecificOutput.permissionDecision == \"deny\"" >/dev/null'
+check "the reason names the bare gate and not the id glossed in the question (#QG-4 inherits across its options)" 'printf "%s" "$OUT" | jq -r .hookSpecificOutput.permissionDecisionReason | grep -q "#G-QG" && ! printf "%s" "$OUT" | jq -r .hookSpecificOutput.permissionDecisionReason | grep -q "QG-4"'
+check "the same question asked again in the same session goes through" '[ -z "$(printf "%s" "$Q" | TMPDIR="$T" python3 "$GUARD")" ]'
+check "the same question in another session is refused again" 'printf "%s" "$Q" | sed "s/sess-a/sess-b/" | TMPDIR="$T" python3 "$GUARD" | jq -e ".hookSpecificOutput.permissionDecision == \"deny\"" >/dev/null'
+check "a glossed question goes through" '[ -z "$(printf "%s" "$Q" | sed "s/at #G-QG/at #G-QG (the kit gate)/; s/sess-a/sess-c/" | TMPDIR="$T" python3 "$GUARD")" ]'
+check "another tool is not judged" '[ -z "$(printf "%s" "$Q" | sed "s/AskUserQuestion/Bash/; s/sess-a/sess-d/" | TMPDIR="$T" python3 "$GUARD")" ]'
+
 echo "== The session-start hook's Gloss section"
 OUT=$(CLAUDE_PROJECT_DIR="$T/p" sh "$HOOK" 2>/dev/null)
 check "the hook prints a Gloss section naming ACTIVE.md's bare ids" 'printf "%s\n" "$OUT" | grep -q "^Gloss (workstream-record.py bare-ids" && printf "%s\n" "$OUT" | grep -q "^  \.state/ACTIVE\.md: 2 bare id mention(s)"'
 check "the workstream file has its own line" 'printf "%s\n" "$OUT" | grep -q "^  \.state/workstreams/feature/alpha/workstream.md: "'
 check "bare ids are not a drain symptom" '! printf "%s\n" "$OUT" | grep -q "fires -- .*bare"'
 
-echo "== install.sh registers the Stop hook, idempotently"
+echo "== install.sh registers the Stop and PreToolUse hooks, idempotently"
 if command -v jq >/dev/null 2>&1; then
   mkdir -p "$T/q"
   git -C "$T/q" init -q -b main; git -C "$T/q" config commit.gpgsign false; git -C "$T/q" config user.email f@example.invalid; git -C "$T/q" config user.name F; git -C "$T/q" commit -q --allow-empty -m init
   sh "$KIT_DIR/install.sh" "$T/q" >/dev/null 2>&1 || true
   check "a fresh install registers Stop -> bare-id-guard.py" 'jq -e ".hooks.Stop | any(.[] | .hooks[]?; .command | test(\"bare-id-guard.py\"))" "$T/q/.claude/settings.json" >/dev/null'
   check "and SessionStart is still registered" 'jq -e ".hooks.SessionStart | any(.[] | .hooks[]?; .command | test(\"session-start.sh\"))" "$T/q/.claude/settings.json" >/dev/null'
+  check "a fresh install registers PreToolUse, matcher AskUserQuestion -> bare-id-guard.py" 'jq -e ".hooks.PreToolUse | any(.[]; .matcher == \"AskUserQuestion\" and any(.hooks[]?; .command | test(\"bare-id-guard.py\")))" "$T/q/.claude/settings.json" >/dev/null'
   sh "$KIT_DIR/install.sh" "$T/q" >/dev/null 2>&1 || true
   check "a second install adds no second Stop entry" '[ "$(jq -r "[.hooks.Stop[] | .hooks[] | select(.command | test(\"bare-id-guard.py\"))] | length" "$T/q/.claude/settings.json")" = "1" ]'
+  check "a second install adds no second PreToolUse entry" '[ "$(jq -r "[.hooks.PreToolUse[] | select(.matcher == \"AskUserQuestion\") | .hooks[] | select(.command | test(\"bare-id-guard.py\"))] | length" "$T/q/.claude/settings.json")" = "1" ]'
   check "the hook file was installed and is executable" '[ -x "$T/q/.claude/hooks/bare-id-guard.py" ]'
 else
   echo "SKIP: jq absent, install registration not checked"

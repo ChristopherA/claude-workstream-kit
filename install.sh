@@ -139,6 +139,11 @@ payload_files() {
 # settings.local.json (LOCAL_MERGE_JQ below), where the session-start hook
 # still reads it through Claude Code's env.
 #
+# The gloss guard is registered twice, under Stop for the turn's final
+# message and under PreToolUse with the matcher AskUserQuestion for a
+# question dialog, which is shown before any Stop hook runs; one script
+# answers both events.
+#
 # Both hooks are registered THROUGH THEIR INTERPRETER, so the mode bit is not
 # load-bearing: registered by path, a checkout whose executables lost their
 # mode (a permission-dropping copy or sync) failed both hooks with exit 126,
@@ -165,6 +170,7 @@ HOOK_MERGE_JQ='
       else . end)
   | (if any((.hooks.SessionStart // [])[]?.hooks[]?; .command == $ss) then . else .hooks.SessionStart = ((.hooks.SessionStart // []) + [{"hooks":[{"type":"command","command":$ss}]}]) end)
   | (if any((.hooks.Stop // [])[]?.hooks[]?; .command == $bi) then . else .hooks.Stop = ((.hooks.Stop // []) + [{"hooks":[{"type":"command","command":$bi}]}]) end)
+  | (if any((.hooks.PreToolUse // [])[]?; .matcher == "AskUserQuestion" and any(.hooks[]?; .command == $bi)) then . else .hooks.PreToolUse = ((.hooks.PreToolUse // []) + [{"matcher":"AskUserQuestion","hooks":[{"type":"command","command":$bi}]}]) end)
   | .hooks |= with_entries(
       if (.key == "PreCompact" or .key == "SessionEnd") and ((.value | type) == "array") then
         .value |= (map(.hooks |= map(select(.command != $cn))) | map(select((.hooks | length) > 0)))
@@ -744,6 +750,7 @@ else
   echo "  ACTION REQUIRED: edit .claude/settings.json by hand:"
   echo "    SessionStart -> command: $SS_CMD"
   echo "    Stop -> command: $BI_CMD"
+  echo "    PreToolUse, matcher AskUserQuestion -> command: $BI_CMD"
   echo "    remove any PreCompact or SessionEnd entry running: $RETIRED_HOOK_CMD"
   echo "    remove any env -> WORKSTREAM_KIT_DIR entry, and record it in .claude/settings.local.json instead:"
   echo "    env -> WORKSTREAM_KIT_DIR: $RECORD_KIT_DIR"
