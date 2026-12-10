@@ -280,6 +280,26 @@ check "its L8, in the same run, binds to maintain/absent too" '[ "$(pq homed_hom
 check "the bare form, maintain/absent L2, binds the same way" '[ "$(pq homed_home_missing L2 12)" = "maintain/absent" ]'
 check "the control: maintain/beta Learning L2, a home that exists, resolves there" '[ "$(pq homed_resolved L2 13)" = "maintain/beta" ]'
 
+echo "== A home in another project"
+mkdir -p "$T/xp/home-proj/.state/workstreams/feature/alpha" "$T/xp/other-proj/.state/workstreams/maintain/kit"
+cat > "$T/xp/home-proj/.state/ACTIVE.md" <<'FIX'
+---
+workstream: feature/alpha
+task: none
+---
+## Now
+
+Waits on #QK-4 in other-proj's maintain/kit (the kit fix) and #QK-5 in other-proj's maintain/kit (the absent one), then #QK-6 in gone-proj's maintain/kit (the far one); #QK-7 in maintain/kit (a home here) too.
+FIX
+printf -- '---\nname: alpha\n---\n## Backlog\n' > "$T/xp/home-proj/.state/workstreams/feature/alpha/workstream.md"
+printf -- '---\nname: kit\n---\n## Backlog\n- [ ] #QK-4: the kit fix\n' > "$T/xp/other-proj/.state/workstreams/maintain/kit/workstream.md"
+python3 "$SCRIPT" refs "$T/xp/home-proj" > "$T/xp.json"
+xq() { jq -r "[.classes.$1[] | select(.id == \"$2\") | \"\\(.home) \\(.project // \"-\")\"] | join(\",\")" "$T/xp.json"; }
+check "a home in another project with a checkout beside this one resolves there" '[ "$(xq homed_resolved \#QK-4)" = "maintain/kit other-proj" ]'
+check "and an id it does not define there is home-lacking there" '[ "$(xq homed_home_lacks \#QK-5)" = "maintain/kit other-proj" ]'
+check "a home in a project with no checkout here is homed_other_project, not missing" '[ "$(xq homed_other_project \#QK-6)" = "maintain/kit gone-proj" ] && [ -z "$(xq homed_home_missing \#QK-6)" ]'
+check "the same home with no project named is read in this project (missing here)" '[ "$(xq homed_home_missing \#QK-7)" = "maintain/kit -" ]'
+
 echo "== Exit codes"
 rc=0; python3 "$SCRIPT" refs >/dev/null 2>&1 || rc=$?
 check "refs with no root: exit 2" '[ "$rc" -eq 2 ]'

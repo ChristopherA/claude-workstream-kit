@@ -54,13 +54,16 @@ same call that must match and did, such as the cited block's own ID.
 every task, gate, D, L and OQ reference in LIVE content -- open backlog
 blocks, the critical path, unresolved Open Questions, open and standing
 criteria, ACTIVE.md -- classified as defined here, homed and resolved,
-homed with the home missing, homed with the home lacking it, or
-unhomed; and every HOMED reference in Learnings, Decisions and resolved
+homed with the home missing, homed with the home lacking it, homed in
+another project, or unhomed; and every HOMED reference in Learnings, Decisions and resolved
 Open Questions, whose bare IDs are frozen provenance but whose homes
 are claims (those rows carry `section`). A home written BESIDE the ID
 -- `in type/name`, `at ws/<tag>`, or inside its gloss -- or directly
 before it -- `type/name L2`, `type/name Learning L2` and the run after
-it (`... and its L8`) -- is tried first;
+it (`... and its L8`) -- is tried first; a home in another project,
+`in other-proj's type/name`, is read in that project's checkout beside
+this one, and where there is none it is `homed_other_project`, named
+and unverifiable here (`project` names it);
 otherwise an ID the file defines is defined here, and ACTIVE.md's own
 file is the workstream its `workstream:` line names; otherwise each
 home in the sentence is tried, nearest first. An ID with no home of its
@@ -196,7 +199,7 @@ from workstream_state import (  # noqa: E402
     git, join_block, line_at, negated, read_lines, require_root, section_of, sentence_span,
     split_sentences, state_files, strip_frontmatter, workstream_id, SIZE_BYTES,
     CROSS_REF_WS_RE as _WS_RE, TASK_ID_RE,
-    bare_ids, blank_fences, purpose_paragraphs_for_gloss, TASK_ID_FORM, GATE_ID_FORM,
+    bare_ids, blank_fences, purpose_paragraphs_for_gloss, TASK_ID_FORM, GATE_ID_FORM, PROJECT_HOME,
     without_comments, open_question, misplaced_markers, HTML_COMMENT_RE,
     CHECKBOX_HASH_RE, BREACH_RE, standing_state, ENTRY_FORMS,
     UNESTABLISHED_RE, standing_unestablished,
@@ -999,10 +1002,13 @@ def homes_near(text, start, end):
     # possessive, not a home: a bare second mention of an ID whose
     # sentence named only such a possessive was reported home-lacking
     # at the possessive while the block's first mention had resolved.
-    homes = [(m.start(), m.group(0), 'workstream') for m in CROSS_REF_WS_RE.finditer(text, s, e)
-             if not _possessive(text, m.end())]
-    homes += [(m.start(), m.group(0), 'tag') for m in CROSS_REF_TAG_RE.finditer(text, s, e)
-              if not _possessive(text, m.end())]
+    def project_of(at):
+        lead = OTHER_PROJECT_LEAD_RE.search(text, max(s, at - 80), at)
+        return lead.group(1) if lead else None
+    homes = [(m.start(), m.group(0), home_kind(m.group(0), project_of(m.start())))
+             for m in CROSS_REF_WS_RE.finditer(text, s, e) if not _possessive(text, m.end())]
+    homes += [(m.start(), m.group(0), home_kind(m.group(0), project_of(m.start())))
+              for m in CROSS_REF_TAG_RE.finditer(text, s, e) if not _possessive(text, m.end())]
     after = sorted((h for h in homes if h[0] >= end), key=lambda h: h[0])
     before = sorted((h for h in homes if h[0] < start), key=lambda h: -h[0])
     out = []
@@ -1095,7 +1101,7 @@ HOME_FORM = (r'(?:' + WS_TYPES + r'/[a-z0-9-]+(?:\.[a-z0-9-]+)*'
 # -- is what the author said about that ID; a home elsewhere in the
 # sentence is a guess about it.
 ADJACENT_HOME_RE = HomeRE(
-    r"`?(?:'s)?(?: (?:in|at) `?(?P<h>" + HOME_FORM + r")(?![\w.-])(?!`?'s)"
+    r"`?(?:'s)?(?: (?:in|at) `?(?:(?P<p>" + PROJECT_HOME + r")`?'s `?)?(?P<h>" + HOME_FORM + r")(?![\w.-])(?!`?'s)"
     r"| \([^()]*?\b(?:in|at) `?(?P<g>" + HOME_FORM + r")(?![\w.-])`?\))",
     groups=('h', 'g'))
 # A provenance note -- `(was beta #FL-3.)`, ``(was `#QX-2`)`` -- says
@@ -1121,12 +1127,24 @@ def _blank_quoting_spans(text):
     return re.sub(r'`[^`\n]*`', sub, text)
 
 
+def home_kind(name, project=None):
+    """A home's kind: `tag` or `workstream`, with `@<project>` when the
+    home is written in another project (`in other-proj's type/name`)."""
+    kind = 'tag' if name.startswith('ws/') else 'workstream'
+    return kind + '@' + project if project else kind
+
+
+# A home in ANOTHER project is written with the project's name and a
+# possessive before it: `#QX-3 in other-proj's feature/x (the split)`.
+OTHER_PROJECT_LEAD_RE = re.compile(r'(' + PROJECT_HOME + r")`?'s `?$")
+
+
 def adjacent_home(text, end):
     m = ADJACENT_HOME_RE.match(text, end)
     if not m:
         return None
     name = m.group('h') or m.group('g')
-    return (name, 'tag' if name.startswith('ws/') else 'workstream')
+    return (name, home_kind(name, m.group('p') if m.group('h') else None))
 
 
 # A home written directly BEFORE the ID binds it as one written beside
@@ -1188,8 +1206,9 @@ def active_workstream(root, lines):
 
 def refs(root):
     classes = {"defined_here": [], "homed_resolved": [], "homed_home_missing": [],
-               "homed_home_lacks": [], "unhomed": []}
+               "homed_home_lacks": [], "homed_other_project": [], "unhomed": []}
     tags = TagReader(root)
+    other_tags = {}
     file_lines = {}
 
     def lines_of(path):
@@ -1219,15 +1238,25 @@ def refs(root):
         sources.append((active, os.path.relpath(active, root), own, blocks, False))
 
     def resolve(home, kind, ref):
-        """(class, resolved_in) for ref at one home."""
-        if kind == 'workstream':
-            hlines = lines_of(os.path.join(root, '.state', 'workstreams', home, 'workstream.md'))
+        """(class, resolved_in) for ref at one home. A home in another
+        project is read in that project's checkout beside this one when
+        one exists there, and is otherwise `homed_other_project`: named
+        correctly, unverifiable from here, and no defect."""
+        base, _at, project = kind.partition('@')
+        where, reader = root, tags
+        if project:
+            where = os.path.join(os.path.dirname(root), project)
+            if not os.path.isdir(os.path.join(where, '.state')):
+                return "homed_other_project", None
+            reader = other_tags.setdefault(project, TagReader(where))
+        if base == 'workstream':
+            hlines = lines_of(os.path.join(where, '.state', 'workstreams', home, 'workstream.md'))
             if hlines is None:
                 return "homed_home_missing", None
             return ("homed_resolved", None) if defines(hlines, ref) else ("homed_home_lacks", None)
-        if not tags.exists(home):
+        if not reader.exists(home):
             return "homed_home_missing", None
-        found = tags.defining_file(home, ref)
+        found = reader.defining_file(home, ref)
         return ("homed_resolved", found) if found else ("homed_home_lacks", None)
 
     for path, rel, own_lines, blocks, homed_only in sources:
@@ -1286,11 +1315,11 @@ def refs(root):
                 for home, kind in candidates:
                     cls, found = resolve(home, kind, ref)
                     if cls == "homed_resolved":
-                        verdict = (cls, home, found)
+                        verdict = (cls, home, found, kind)
                         break
                     if verdict is None:
-                        verdict = (cls, home, None)
-                cls, home, found = verdict
+                        verdict = (cls, home, None, kind)
+                cls, home, found, kind = verdict
                 # No home resolved it, and none was written beside it:
                 # if every home the sentence offered sits beside another
                 # ID, this ID took a home written for its neighbour and is
@@ -1302,6 +1331,9 @@ def refs(root):
                     classes["unhomed"].append(entry)
                     continue
                 entry["home"] = home
+                project = kind.partition('@')[2]
+                if project:
+                    entry["project"] = project
                 if found:
                     entry["resolved_in"] = found
                 if len(candidates) > 1:
