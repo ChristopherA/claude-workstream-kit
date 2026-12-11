@@ -159,6 +159,20 @@ check "zero hits, with files_scanned above zero (the sweep ran)" \
   '[ "$(q ".hits | length")" = "0" ] && [ "$(q ".files_scanned")" -gt 0 ]'
 check "multiple needles are reported back in order" '[ "$(q ".needles | join(\" \")")" = "no-such-phrase-anywhere #ZZ-99" ]'
 
+echo "== A .md symlink whose target is gone: skipped and listed, the sweep still counts"
+ln -s "$T/no-such-target/gone.md" "$T/docs/gone.md"
+check "fixture: docs/gone.md is a symlink and its target does not exist" \
+  '[ -L "$T/docs/gone.md" ] && [ ! -e "$T/docs/gone.md" ]'
+rc=0; python3 "$SCRIPT" cites "$T" '#BT-1' --repo > "$T/out.json" 2> "$T/err.txt" || rc=$?
+check "cites --repo exits 0 past the dangling link" '[ "$rc" -eq 0 ]'
+check "the control still hits: #BT-1 counts 5 with --repo, as without the link" '[ "$(q ".counts[\"#BT-1\"]")" = "5" ]'
+check "skipped lists docs/gone.md as not a regular file" \
+  '[ "$(q ".skipped | length")" = "1" ] && [ "$(q ".skipped[0].file")" = "docs/gone.md" ] && [ "$(q ".skipped[0].reason")" = "not a regular file" ]'
+check "stderr names the skipped path" 'grep -q "cites skipped docs/gone.md" "$T/err.txt"'
+run '#BT-1'
+check "without --repo the walk never reaches docs/, so skipped is empty" '[ "$(q ".skipped | length")" = "0" ]'
+command rm -f "$T/docs/gone.md" "$T/err.txt"
+
 echo "== Usage and exit codes"
 rc=0; python3 "$SCRIPT" cites "$T" >/dev/null 2>&1 || rc=$?
 check "cites with no needle: exit 2" '[ "$rc" -eq 2 ]'

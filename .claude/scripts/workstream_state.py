@@ -936,18 +936,27 @@ def read_lines(path):
         return f.read().splitlines()
 
 
-def state_files(root, repo=False):
+def state_files(root, repo=False, skipped=None):
     """Every .md file under .state/ (or, with repo, under the whole tree
     minus .git), walked by python, which follows no ignore file and skips
     no dot-directory -- the default of rg did, and returned a falsely
-    clean sweep against a kit payload under .claude/."""
+    clean sweep against a kit payload under .claude/. A name that does
+    not resolve to a regular file -- a symlink whose target is gone, a
+    link to a directory -- is left out and, when skipped is a list,
+    appended to it: one dangling link in a tracked tree crashed the
+    whole --repo sweep on open(), leaving neither a count nor a control
+    hit."""
     base = root if repo else os.path.join(root, '.state')
     out = []
     for dirpath, dirnames, filenames in os.walk(base):
         dirnames[:] = sorted(d for d in dirnames if d != '.git')
         for name in sorted(filenames):
             if name.endswith('.md'):
-                out.append(os.path.join(dirpath, name))
+                path = os.path.join(dirpath, name)
+                if os.path.isfile(path):
+                    out.append(path)
+                elif skipped is not None:
+                    skipped.append(path)
     return out
 
 

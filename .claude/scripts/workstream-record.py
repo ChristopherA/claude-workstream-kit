@@ -49,6 +49,10 @@ sweep that missed a capitalised instance read as clean; --exact matches
 case as written. The output names the mode (`case`) and each needle's
 hit count (`counts`): a zero is a finding only beside a needle in the
 same call that must match and did, such as the cited block's own ID.
+A .md name that is not a readable regular file -- a symlink whose
+target is gone -- is left out of the sweep and listed in `skipped`
+(and on stderr), so a dead link reads as excluded rather than as
+absent, and `files_scanned` counts only the files actually read.
 
 `refs` is the cited-ID resolution the review skill specifies in prose:
 every task, gate, D, L and OQ reference in LIVE content -- open backlog
@@ -894,11 +898,20 @@ def hold_before(text, offset):
 def cites(root, needles, repo=False, section=None, exact=False):
     regexes = [(n, needle_regex(n, exact)) for n in needles]
     hits = []
-    files = state_files(root, repo=repo)
+    unresolved = []
+    files = state_files(root, repo=repo, skipped=unresolved)
+    skipped = [{"file": os.path.relpath(p, root), "reason": "not a regular file"}
+               for p in unresolved]
+    scanned = 0
     for path in files:
-        lines = read_lines(path)
-        sections = section_of(lines)
         rel = os.path.relpath(path, root)
+        try:
+            lines = read_lines(path)
+        except OSError as e:
+            skipped.append({"file": rel, "reason": e.strerror or str(e)})
+            continue
+        scanned += 1
+        sections = section_of(lines)
         for start, kind, _text, raw in fold_blocks(lines):
             sec = sections[start - 1]
             if section is not None and (sec is None or sec[3:].strip() != section):
@@ -923,9 +936,11 @@ def cites(root, needles, repo=False, section=None, exact=False):
     counts = {n: 0 for n in needles}
     for h in hits:
         counts[h["needle"]] += 1
-    return {"needles": needles, "files_scanned": len(files), "repo": repo,
+    for s in skipped:
+        sys.stderr.write("%s: cites skipped %s: %s\n" % (PROG, s["file"], s["reason"]))
+    return {"needles": needles, "files_scanned": scanned, "repo": repo,
             "section": section, "case": "exact" if exact else "folded",
-            "counts": counts, "hits": hits}
+            "counts": counts, "hits": hits, "skipped": skipped}
 
 
 def cmd_cites(args):
