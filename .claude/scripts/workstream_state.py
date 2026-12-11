@@ -269,7 +269,8 @@ GLOSSABLE_ID_RE = re.compile(
 # possessive, a home (`in type/name`, `in ws/tag`, `at ws/tag`, `at tag
 # ws/tag` -- the rule's own "name its archive tag" read literally, which
 # `refs` already reads as homed -- or a project: `in other-proj`, `in
-# other-proj's type/name`), the home plain or backticked, and a
+# other-proj's type/name`, or a closed workstream there by its archive
+# tag: `in other-proj's ws/tag`), the home plain or backticked, and a
 # back-reference to a home named earlier (`D12 there (the call)`, `#QX-3
 # here (the split)`). It is matched against the text BEFORE code spans
 # are blanked, since a backticked home is a code span and would read as
@@ -281,7 +282,7 @@ GLOSSABLE_ID_RE = re.compile(
 PROJECT_HOME = r"[a-z0-9]+(?:[-_.][a-z0-9]+)+"
 GLOSS_BRIDGE_RE = re.compile(
     r"`?(?:'s)?(?: at tag `?ws/[a-z0-9.-]+`?| (?:in|at) `?(?:" + WS_TYPES + r"/[a-z0-9.-]+|ws/[a-z0-9.-]+|"
-    + PROJECT_HOME + r"`?(?:'s `?" + WS_TYPES + r"/[a-z0-9.-]+)?)`?(?:'s)?)?(?: (?:there|here))?\s*"
+    + PROJECT_HOME + r"`?(?:'s `?(?:" + WS_TYPES + r"/[a-z0-9.-]+|ws/[a-z0-9.-]+))?)`?(?:'s)?)?(?: (?:there|here))?\s*"
 )
 # An ID already inside parentheses cannot take a parenthetical gloss, so
 # a comma phrase before the closing parenthesis glosses it: `(D11 in

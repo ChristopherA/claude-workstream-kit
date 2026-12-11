@@ -165,10 +165,11 @@ Decision, Learning or Open Question ID mentioned in live prose owes a
 few words saying what it is, in the canonical form `#QX-37 (the phase
 split question)` or `#QX-37 "the phase split question"`, a home allowed
 between (`#QX-30 in project/tier (the neutrality sort)`, or a project,
-`in other-proj` or `in other-proj's feature/tier`), at the ID's
-first mention in each paragraph. Over a project root it reads
-ACTIVE.md's body and, for every workstream, the Purpose, the critical
-path, open task blocks, unresolved Open Questions and open or STANDING
+`in other-proj`, `in other-proj's feature/tier`, or `in other-proj's
+ws/tag` for a closed one), at the ID's first mention in each
+paragraph. Over a project root it reads ACTIVE.md's body and, for
+every workstream, the Purpose, the critical path, open task blocks,
+unresolved Open Questions and open or STANDING
 criteria -- the live content the rule's adoption pass names; completed
 notes and Decisions are frozen provenance and are not read. With
 --stdin it reads a draft (a status statement, a message) instead, so a
@@ -2147,6 +2148,7 @@ SELF_CHECKS = [
       "#QX-30 in project/tier (the neutrality sort) waits", "D96 (the release decision) and D96 again",
       "#QX-30 in `project/tier` (the neutrality sort) waits", "D12 at `ws/tier-2026-01-01` (the old call) holds",
       "#QX-30 in other-proj (the neutrality sort) waits", "#QX-30 in other-proj's feature/tier (the move) waits",
+      "D12 in other-proj's ws/tier-2026-01-01 (the old call) holds",
       "D12 there (the authorization-rule call) holds", "routed (D11 in project/tier, the authoring-rule split) today",
       "an OQ (resolve at #QX-3, the format task) stays",
       "- [ ] #QX-37: a backlog line naming #QX-3 (the heuristic)", "run `rg '#QX-3'` here",
