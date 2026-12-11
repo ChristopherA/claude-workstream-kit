@@ -125,6 +125,10 @@ U="$WORK/s7"
 fx() { git -c commit.gpgsign=false -c tag.gpgsign=false -c user.name=fixture -c user.email=fixture@example.invalid "$@"; }
 git clone -q "$KIT_DIR" "$U/kit"
 cp "$KIT_DIR/install.sh" "$U/kit/install.sh"
+# The checkout's VERSION too, as the suite reads it: at a release cut the
+# bump is uncommitted, and a clone of the committed tree stamped the old
+# VERSION, so the unplaced line named a version the suite did not expect.
+cp "$KIT_DIR/VERSION" "$U/kit/VERSION"
 fx -C "$U/kit" commit -qam 'the installer under test' >/dev/null 2>&1 || true
 UBASE=$(git -C "$U/kit" rev-parse HEAD)
 printf '# a later build\n' >> "$U/kit/.claude/scripts/workstream-rewrite.py"
