@@ -86,6 +86,15 @@ git -C "$T" config user.name Fixture
 git -C "$T" config commit.gpgsign false
 git -C "$T" config tag.gpgsign false
 git -C "$T" -c tag.forceSignAnnotated=false add -A && git -C "$T" commit -q -m fixture
+# A short hash made only of digits is never a commit to the condenser
+# (SHA_RE: "never a bare number"), so a fixture commit that drew one
+# made every check citing $SHA fail about one run in 27. Re-make the
+# commit until its short hash holds a letter.
+n=0
+while git -C "$T" rev-parse --short HEAD | grep -qE '^[0-9]+$'; do
+  n=$((n + 1))
+  git -C "$T" commit -q --amend -m "fixture $n"
+done
 git -C "$T" -c tag.forceSignAnnotated=false tag -a v0.1.0 -m release
 SHA=$(git -C "$T" rev-parse --short HEAD)
 fp() { grep -E '^#{1,6} ' "$1" | sort; grep -oE '^ *- \[[ x]\] #[A-Za-z]+-[0-9]+' "$1"; }
