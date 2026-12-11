@@ -14,6 +14,8 @@
 #   workstream-work, the intake re-list: the hook reports the inbox
 #     once, and a goal was drafted without three handoffs that landed
 #     after it ran.
+#   workstream-close, Move 5: a blanket repoint passed its count assert
+#     while rewriting a quoted tool output into a citation.
 set -eu
 
 KIT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -167,6 +169,8 @@ check "the inward sweep also counts D-, L- and OQ-numbers outside .state/" \
   'printf "%s" "$M3C" | grep -qF "search for this workstream'"'"'s \`D<n>\`, \`L<n>\` and \`OQ-<n>\` forms"'
 check "Move 5 names the legend for a densely citing document" \
   'printf "%s" "$M5C" | grep -q "takes a one-paragraph legend naming the tag"'
+check "Move 5 has each hit read before the replace, a quotation left verbatim" \
+  'printf "%s" "$M5C" | grep -q "read each hit.s line before replacing" && printf "%s" "$M5C" | grep -q "stays verbatim and is left out of the replace"'
 
 echo "== workstream-status: gate-touching disagreements first"
 STATUS="$KIT_DIR/.claude/skills/workstream-status/SKILL.md"
