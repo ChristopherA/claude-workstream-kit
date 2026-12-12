@@ -108,6 +108,12 @@ check "a hand condensation checks each kept clause stating another record's stat
 check "Record runs cites on the subject of each finding the run writes" \
   'grep -q "on the subject of each finding this run WRITES" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"'
 
+echo "== close: a met criterion whose instrument is gone is presented as recorded"
+check "Move 4 names the gone-instrument case and presents it apart, never as a stop" \
+  'grep -q "A criterion that WAS met but whose instrument is gone at closure" "$KIT_DIR/.claude/skills/workstream-close/SKILL.md" && grep -q "present it apart from the re-derived criteria" "$KIT_DIR/.claude/skills/workstream-close/SKILL.md"'
+check "the recorded-evidence form names the date, the instrument, a second signal and the routed task" \
+  'grep -qF "\`evidence as recorded on <date>, not re-derivable at closure because <instrument>, second signal <x>, instrument routed to <task>\`" "$KIT_DIR/.claude/skills/workstream-close/SKILL.md"'
+
 echo "== capture reads THIS session's context record"
 CAPTURE="$KIT_DIR/.claude/skills/workstream-capture/SKILL.md"
 check "the context call passes the session id the harness fills into the skill text" \
