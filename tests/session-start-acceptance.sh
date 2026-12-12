@@ -297,6 +297,27 @@ check "handoff line names .state/handoffs/" \
   "CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -q 'Handoffs pending in .state/handoffs/: 1'"
 rm -f "$T/.state/handoffs/from-elsewhere-20260101-000000.md"
 
+echo "== An uncommitted arrival is named"
+U="$T-inbox"
+mkdir -p "$U/.state/handoffs" "$U/.state/workstreams"
+git -C "$U" init -q -b main
+H="$U/.state/handoffs"
+printf -- '---\nfrom: elsewhere\n---\nfiled\n' > "$H/from-elsewhere-filed.md"
+git -C "$U" add -- "$H/from-elsewhere-filed.md"
+git -C "$U" -c commit.gpgsign=false -c user.name=t -c user.email=t@example.invalid commit -q -m filing -- "$H/from-elsewhere-filed.md"
+check "a committed handoff alone draws no UNCOMMITTED line" \
+  "! CLAUDE_PROJECT_DIR=\"\$U\" sh \"\$HOOK\" | grep -q 'UNCOMMITTED'"
+printf -- '---\nfrom: elsewhere\n---\nloose\n' > "$H/from-elsewhere-loose.md"
+check "an untracked handoff is named, the committed one is not" \
+  "CLAUDE_PROJECT_DIR=\"\$U\" sh \"\$HOOK\" | grep 'UNCOMMITTED: 1 arrived without a filing commit' | grep 'from-elsewhere-loose.md' | grep -vq 'from-elsewhere-filed.md'"
+check "the line says to commit each as a filing before triage" \
+  "CLAUDE_PROJECT_DIR=\"\$U\" sh \"\$HOOK\" | grep -q 'commit each as a filing before triage'"
+for n in 2 3 4; do printf -- 'x\n' > "$H/from-elsewhere-loose$n.md"; done
+check "more than three are counted, three named and the rest summed" \
+  "CLAUDE_PROJECT_DIR=\"\$U\" sh \"\$HOOK\" | grep -q 'UNCOMMITTED: 4 arrived without a filing commit (.* and 1 more)'"
+rm -f "$H"/from-elsewhere-loose*.md
+rm -rf "$U"
+
 echo "== A handoff is aged by its frontmatter date, mtime only without one"
 H="$T/.state/handoffs"
 FILED=$(date -r "$((NOW - 30 * 86400))" +%Y-%m-%d 2>/dev/null || date -d "@$((NOW - 30 * 86400))" +%Y-%m-%d)

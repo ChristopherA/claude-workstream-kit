@@ -397,11 +397,24 @@ handoff_date() {
   awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit }
        NR > 1 && /^date: *[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { sub(/^date: */, ""); print substr($0, 1, 10); exit }' "$1" 2>/dev/null || true
 }
+# A handoff that arrived uncommitted leaves no record once triage deletes
+# it, so the receive's first step files it; receivers skipped that step
+# for three of five replies, each surviving only as its receive commit's
+# prose. The hook names every untracked arrival, so the step is in front
+# of the session before triage begins.
 HCOUNT=0
 OLDEST_D=0
+UNFILED=""
+UNFILED_N=0
+IN_GIT=0
+git -C "$PROJECT_DIR" rev-parse --git-dir >/dev/null 2>&1 && IN_GIT=1
 for f in "$STATE/handoffs"/*.md; do
   [ -f "$f" ] || continue
   HCOUNT=$((HCOUNT + 1))
+  if [ "$IN_GIT" -eq 1 ] && ! git -C "$PROJECT_DIR" ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then
+    UNFILED_N=$((UNFILED_N + 1))
+    [ "$UNFILED_N" -le 3 ] && UNFILED="$UNFILED${UNFILED:+, }$(basename "$f")"
+  fi
   F_S=""
   F_DATE=$(handoff_date "$f")
   if [ -n "$F_DATE" ]; then
@@ -413,6 +426,11 @@ for f in "$STATE/handoffs"/*.md; do
 done
 if [ "$HCOUNT" -gt 0 ]; then
   echo "Handoffs pending in .state/handoffs/: $HCOUNT (oldest: ${OLDEST_D}d). Triage with /handoff before new task work if aging."
+  if [ "$UNFILED_N" -gt 0 ]; then
+    MORE=""
+    [ "$UNFILED_N" -gt 3 ] && MORE=" and $((UNFILED_N - 3)) more"
+    echo "  UNCOMMITTED: $UNFILED_N arrived without a filing commit ($UNFILED$MORE); commit each as a filing before triage, since a deletion of an untracked file leaves no record."
+  fi
 fi
 
 # A tracked executable that is not executable on disk: the mode bit lost
