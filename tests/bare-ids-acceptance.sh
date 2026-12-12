@@ -2,7 +2,8 @@
 # Offline acceptance test for the gloss check: `workstream-record.py
 # bare-ids` over a project and over stdin, the Stop hook
 # bare-id-guard.py over a transcript, the session-start hook's Gloss
-# section, and install.sh's Stop registration (idempotent). Cases:
+# section, install.sh's Stop, PreToolUse and UserPromptSubmit
+# registrations (idempotent), and the gloss reminder's one line. Cases:
 # the canonical parenthetical and quoted forms pass; a home between
 # the id and its gloss passes; a bare id, a possessive, and an id
 # glossing an id fail; a second mention in the same paragraph
@@ -18,6 +19,7 @@ KIT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 SCRIPT="$KIT_DIR/.claude/scripts/workstream-record.py"
 GUARD="$KIT_DIR/.claude/hooks/bare-id-guard.py"
 HOOK="$KIT_DIR/.claude/hooks/session-start.sh"
+REMIND="$KIT_DIR/.claude/hooks/gloss-reminder.sh"
 T=$(mktemp -d "${TMPDIR:-/tmp}/ws-bare-ids-test.XXXXXX")
 RESULT=0
 trap 'rm -rf "$T"' EXIT
@@ -231,7 +233,16 @@ check "the hook prints a Gloss section naming ACTIVE.md's bare ids" 'printf "%s\
 check "the workstream file has its own line" 'printf "%s\n" "$OUT" | grep -q "^  \.state/workstreams/feature/alpha/workstream.md: "'
 check "bare ids are not a drain symptom" '! printf "%s\n" "$OUT" | grep -q "fires -- .*bare"'
 
-echo "== install.sh registers the Stop and PreToolUse hooks, idempotently"
+echo "== The gloss reminder (UserPromptSubmit)"
+rc=0; OUT=$(CLAUDE_PROJECT_DIR="$T/p" sh "$REMIND" </dev/null 2>&1) || rc=$?
+check "the reminder prints exactly one line in a project with .state/" '[ "$rc" -eq 0 ] && [ "$(printf "%s\n" "$OUT" | wc -l | tr -d " ")" = "1" ] && printf "%s\n" "$OUT" | grep -q "^Gloss rule (workstream kit): "'
+check "the reminder's own example id passes the detector" '[ "$(printf "%s\n" "$OUT" | python3 "$SCRIPT" bare-ids --stdin 2>/dev/null | jq -r .total)" = "0" ]'
+check "and the detector reads that line (control: the example made bare is caught)" '[ "$(printf "%s\n" "$OUT" | sed "s/ (the phase split question)//" | python3 "$SCRIPT" bare-ids --stdin 2>/dev/null | jq -r .total)" = "1" ]'
+mkdir -p "$T/nostate"
+rc=0; OUT=$(CLAUDE_PROJECT_DIR="$T/nostate" sh "$REMIND" </dev/null 2>&1) || rc=$?
+check "the reminder prints nothing and exits 0 in a project with no .state/" '[ "$rc" -eq 0 ] && [ -z "$OUT" ]'
+
+echo "== install.sh registers the Stop, PreToolUse and UserPromptSubmit hooks, idempotently"
 if command -v jq >/dev/null 2>&1; then
   mkdir -p "$T/q"
   git -C "$T/q" init -q -b main; git -C "$T/q" config commit.gpgsign false; git -C "$T/q" config user.email f@example.invalid; git -C "$T/q" config user.name F; git -C "$T/q" commit -q --allow-empty -m init
@@ -239,10 +250,13 @@ if command -v jq >/dev/null 2>&1; then
   check "a fresh install registers Stop -> bare-id-guard.py" 'jq -e ".hooks.Stop | any(.[] | .hooks[]?; .command | test(\"bare-id-guard.py\"))" "$T/q/.claude/settings.json" >/dev/null'
   check "and SessionStart is still registered" 'jq -e ".hooks.SessionStart | any(.[] | .hooks[]?; .command | test(\"session-start.sh\"))" "$T/q/.claude/settings.json" >/dev/null'
   check "a fresh install registers PreToolUse, matcher AskUserQuestion -> bare-id-guard.py" 'jq -e ".hooks.PreToolUse | any(.[]; .matcher == \"AskUserQuestion\" and any(.hooks[]?; .command | test(\"bare-id-guard.py\")))" "$T/q/.claude/settings.json" >/dev/null'
+  check "a fresh install registers UserPromptSubmit -> gloss-reminder.sh" 'jq -e ".hooks.UserPromptSubmit | any(.[] | .hooks[]?; .command | test(\"gloss-reminder.sh\"))" "$T/q/.claude/settings.json" >/dev/null'
   sh "$KIT_DIR/install.sh" "$T/q" >/dev/null 2>&1 || true
+  check "a second install adds no second UserPromptSubmit entry" '[ "$(jq -r "[.hooks.UserPromptSubmit[] | .hooks[] | select(.command | test(\"gloss-reminder.sh\"))] | length" "$T/q/.claude/settings.json")" = "1" ]'
   check "a second install adds no second Stop entry" '[ "$(jq -r "[.hooks.Stop[] | .hooks[] | select(.command | test(\"bare-id-guard.py\"))] | length" "$T/q/.claude/settings.json")" = "1" ]'
   check "a second install adds no second PreToolUse entry" '[ "$(jq -r "[.hooks.PreToolUse[] | select(.matcher == \"AskUserQuestion\") | .hooks[] | select(.command | test(\"bare-id-guard.py\"))] | length" "$T/q/.claude/settings.json")" = "1" ]'
   check "the hook file was installed and is executable" '[ -x "$T/q/.claude/hooks/bare-id-guard.py" ]'
+  check "the reminder hook was installed" '[ -f "$T/q/.claude/hooks/gloss-reminder.sh" ]'
 else
   echo "SKIP: jq absent, install registration not checked"
 fi

@@ -142,7 +142,9 @@ payload_files() {
 # The gloss guard is registered twice, under Stop for the turn's final
 # message and under PreToolUse with the matcher AskUserQuestion for a
 # question dialog, which is shown before any Stop hook runs; one script
-# answers both events.
+# answers both events. The gloss reminder is registered under
+# UserPromptSubmit: it prints one line of the rule with every prompt, for
+# the messages earlier in a turn, which the Stop check never reads.
 #
 # Both hooks are registered THROUGH THEIR INTERPRETER, so the mode bit is not
 # load-bearing: registered by path, a checkout whose executables lost their
@@ -152,6 +154,7 @@ payload_files() {
 # place rather than left beside the new one, which would run the hook twice.
 SS_CMD='sh "$CLAUDE_PROJECT_DIR"/.claude/hooks/session-start.sh'
 BI_CMD='python3 "$CLAUDE_PROJECT_DIR"/.claude/hooks/bare-id-guard.py'
+GR_CMD='sh "$CLAUDE_PROJECT_DIR"/.claude/hooks/gloss-reminder.sh'
 OLD_SS_CMD='"$CLAUDE_PROJECT_DIR"/.claude/hooks/session-start.sh'
 OLD_BI_CMD='"$CLAUDE_PROJECT_DIR"/.claude/hooks/bare-id-guard.py'
 RETIRED_HOOK_CMD='"$CLAUDE_PROJECT_DIR"/.claude/hooks/capture-nudge.sh'
@@ -171,6 +174,7 @@ HOOK_MERGE_JQ='
   | (if any((.hooks.SessionStart // [])[]?.hooks[]?; .command == $ss) then . else .hooks.SessionStart = ((.hooks.SessionStart // []) + [{"hooks":[{"type":"command","command":$ss}]}]) end)
   | (if any((.hooks.Stop // [])[]?.hooks[]?; .command == $bi) then . else .hooks.Stop = ((.hooks.Stop // []) + [{"hooks":[{"type":"command","command":$bi}]}]) end)
   | (if any((.hooks.PreToolUse // [])[]?; .matcher == "AskUserQuestion" and any(.hooks[]?; .command == $bi)) then . else .hooks.PreToolUse = ((.hooks.PreToolUse // []) + [{"matcher":"AskUserQuestion","hooks":[{"type":"command","command":$bi}]}]) end)
+  | (if any((.hooks.UserPromptSubmit // [])[]?.hooks[]?; .command == $gr) then . else .hooks.UserPromptSubmit = ((.hooks.UserPromptSubmit // []) + [{"hooks":[{"type":"command","command":$gr}]}]) end)
   | .hooks |= with_entries(
       if (.key == "PreCompact" or .key == "SessionEnd") and ((.value | type) == "array") then
         .value |= (map(.hooks |= map(select(.command != $cn))) | map(select((.hooks | length) > 0)))
@@ -477,7 +481,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
   elif command -v jq >/dev/null 2>&1; then
     merged=$(mktemp)
     cur=$(mktemp)
-    jq --arg ss "$SS_CMD" --arg bi "$BI_CMD" --arg oss "$OLD_SS_CMD" --arg obi "$OLD_BI_CMD" --arg cn "$RETIRED_HOOK_CMD" "$HOOK_MERGE_JQ" "$tsj" | jq -S . > "$merged"
+    jq --arg ss "$SS_CMD" --arg bi "$BI_CMD" --arg gr "$GR_CMD" --arg oss "$OLD_SS_CMD" --arg obi "$OLD_BI_CMD" --arg cn "$RETIRED_HOOK_CMD" "$HOOK_MERGE_JQ" "$tsj" | jq -S . > "$merged"
     jq -S . "$tsj" > "$cur"
     if cmp -s "$merged" "$cur"; then
       echo "  = .claude/settings.json  settings merge is a no-op (session-start registered, no kit path in the tracked file, nothing retired)"
@@ -729,15 +733,15 @@ fi
 # --- settings.json: merge hook registrations; settings.local.json: the kit path
 if [ ! -f "$TARGET/.claude/settings.json" ] && ! command -v jq >/dev/null 2>&1; then
   cp "$KIT_DIR/.claude/settings.json" "$TARGET/.claude/settings.json"
-  echo "  wrote .claude/settings.json (session-start and bare-id-guard hooks registered)"
+  echo "  wrote .claude/settings.json (session-start, bare-id-guard and gloss-reminder hooks registered)"
   echo "  ACTION REQUIRED: jq absent -- add to .claude/settings.local.json by hand:"
   echo "    env -> WORKSTREAM_KIT_DIR: $RECORD_KIT_DIR"
 elif command -v jq >/dev/null 2>&1; then
   [ -f "$TARGET/.claude/settings.json" ] || cp "$KIT_DIR/.claude/settings.json" "$TARGET/.claude/settings.json"
-  jq --arg ss "$SS_CMD" --arg bi "$BI_CMD" --arg oss "$OLD_SS_CMD" --arg obi "$OLD_BI_CMD" --arg cn "$RETIRED_HOOK_CMD" "$HOOK_MERGE_JQ" \
+  jq --arg ss "$SS_CMD" --arg bi "$BI_CMD" --arg gr "$GR_CMD" --arg oss "$OLD_SS_CMD" --arg obi "$OLD_BI_CMD" --arg cn "$RETIRED_HOOK_CMD" "$HOOK_MERGE_JQ" \
     "$TARGET/.claude/settings.json" > "$TARGET/.claude/settings.json.tmp"
   mv "$TARGET/.claude/settings.json.tmp" "$TARGET/.claude/settings.json"
-  echo "  merged the session-start and bare-id-guard hooks into settings.json (retired registrations and any kit path removed)"
+  echo "  merged the session-start, bare-id-guard and gloss-reminder hooks into settings.json (retired registrations and any kit path removed)"
   tlj="$TARGET/.claude/settings.local.json"
   [ -f "$tlj" ] || printf '{}\n' > "$tlj"
   jq --arg kd "$RECORD_KIT_DIR" "$LOCAL_MERGE_JQ" "$tlj" > "$tlj.tmp"
@@ -751,6 +755,7 @@ else
   echo "    SessionStart -> command: $SS_CMD"
   echo "    Stop -> command: $BI_CMD"
   echo "    PreToolUse, matcher AskUserQuestion -> command: $BI_CMD"
+  echo "    UserPromptSubmit -> command: $GR_CMD"
   echo "    remove any PreCompact or SessionEnd entry running: $RETIRED_HOOK_CMD"
   echo "    remove any env -> WORKSTREAM_KIT_DIR entry, and record it in .claude/settings.local.json instead:"
   echo "    env -> WORKSTREAM_KIT_DIR: $RECORD_KIT_DIR"
