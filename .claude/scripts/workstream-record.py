@@ -178,8 +178,10 @@ task blocks, unresolved Open Questions and open or STANDING criteria
 -- the live content the rule's adoption pass names; completed notes
 and Decisions are frozen provenance and are not read. With --stdin it
 reads a draft (a status statement, a message) instead, so a skill can
-check its own text before delivery. Exempt everywhere: the line that
-defines the ID, code spans and fenced blocks, struck spans.
+check its own text before delivery; a leading block of flat
+frontmatter, `key: value` lines, is skipped there as in ACTIVE.md.
+Exempt everywhere: the line that defines the ID, code spans and fenced
+blocks, struck spans.
 Lists every bare mention with file, line and context; --text prints one
 summary line per file that has any, nothing when none has.
 
@@ -2017,9 +2019,23 @@ def bare_ids_project(root):
     return {"files": files, "total": sum(f["count"] for f in files)}
 
 
+FLAT_KEY_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_-]*:(\s|$)')
+
+
 def bare_ids_stdin(text):
+    """Bare ids in a draft read from stdin. A leading frontmatter block
+    is skipped as the project-root mode skips ACTIVE.md's, so the two
+    modes agree on one file -- but only a block of flat `key: value`
+    lines, so a draft message that merely opens with a `---` rule is
+    still read whole."""
     lines = blank_fences(text.splitlines())
-    paras = [(start, raw) for start, _k, _t, raw in fold_blocks(lines)]
+    end = None
+    if lines and lines[0].strip() == '---':
+        end = next((i for i in range(1, len(lines)) if lines[i].strip() == '---'), None)
+    if end is not None and all(not l.strip() or FLAT_KEY_RE.match(l) for l in lines[1:end]):
+        paras = [(start + end + 1, raw) for start, _k, _t, raw in fold_blocks(lines[end + 1:])]
+    else:
+        paras = [(start, raw) for start, _k, _t, raw in fold_blocks(lines)]
     hits = bare_ids(paras)
     return {"files": [{"path": "<stdin>", "bare": hits, "count": len(hits)}], "total": len(hits)}
 

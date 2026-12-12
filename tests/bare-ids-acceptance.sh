@@ -152,6 +152,13 @@ check "a count or a date after an id is not a run" '[ "$(ids "#QX-3, 4 more task
 check "a gloss holding one nested parenthetical passes, the outer id and the inner Decision alike" '[ -z "$(ids "#QX-15 there (three fixes, now also the faces D16 there (the decided calls, read together) lists) today")" ]'
 check "two levels of nesting are no gloss" '[ "$(ids "see #QX-15 (three fixes (and more (deep)) lists) today")" = "#QX-15" ]'
 check "an id beside a nested aside that is not its gloss stays bare" '[ "$(ids "#QX-15 is done (see (the note)) today")" = "#QX-15" ]'
+fm() { python3 "$SCRIPT" bare-ids --stdin <"$1" | jq -r "[.files[].bare[] | \"\\(.line):\\(.id)\"] | join(\",\")"; }
+printf -- '---\nworkstream: feature/a\ntask: "#QX-2 - formats"\n---\n## Now\nWorking #QX-9 today.\n' > "$T/fm1.md"
+printf -- '---\nworkstream: feature/a\ntask: "#QX-2 - formats"\n---\n' > "$T/fm2.md"
+printf -- '---\nA note on #QX-2 first.\n---\nThen #QX-9.\n' > "$T/fm3.md"
+check "--stdin skips flat frontmatter as the root mode does, keeping line numbers" '[ "$(fm "$T/fm1.md")" = "6:#QX-9" ]'
+check "--stdin skips frontmatter with nothing after it" '[ -z "$(fm "$T/fm2.md")" ] && [ -s "$T/fm2.md" ]'
+check "--stdin reads a draft opening with a --- rule whole" '[ "$(fm "$T/fm3.md")" = "2:#QX-2,4:#QX-9" ]'
 
 echo "== A question resolved in place is not live content"
 mkdir -p "$T/oq/.state/workstreams/feature/alpha"
