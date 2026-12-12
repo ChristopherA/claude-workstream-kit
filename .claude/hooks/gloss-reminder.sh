@@ -9,5 +9,5 @@
 # project with no .state/ and always exits 0, so it can never hold a prompt.
 PROJECT_DIR=${CLAUDE_PROJECT_DIR:-$(pwd)}
 [ -d "$PROJECT_DIR/.state" ] || exit 0
-printf '%s\n' 'Gloss rule (workstream kit): every task, gate, Decision, Learning or Open Question ID in any message you write, mid-turn ones included, carries a few words right after it, as in #QX-37 (the phase split question).'
+printf '%s\n' 'Gloss rule (workstream kit): every task, gate, Decision, Learning or Open Question ID in any message you write, mid-turn ones included, carries a few words right after it at its first mention in each paragraph, as in #QX-37 (the phase split question).'
 exit 0

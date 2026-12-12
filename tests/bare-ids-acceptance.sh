@@ -247,6 +247,7 @@ echo "== The gloss reminder (UserPromptSubmit)"
 rc=0; OUT=$(CLAUDE_PROJECT_DIR="$T/p" sh "$REMIND" </dev/null 2>&1) || rc=$?
 check "the reminder prints exactly one line in a project with .state/" '[ "$rc" -eq 0 ] && [ "$(printf "%s\n" "$OUT" | wc -l | tr -d " ")" = "1" ] && printf "%s\n" "$OUT" | grep -q "^Gloss rule (workstream kit): "'
 check "the reminder's own example id passes the detector" '[ "$(printf "%s\n" "$OUT" | python3 "$SCRIPT" bare-ids --stdin 2>/dev/null | jq -r .total)" = "0" ]'
+check "the reminder names the first mention in each paragraph, where re-mentions were missed" 'printf "%s\n" "$OUT" | grep -q "at its first mention in each paragraph"'
 check "and the detector reads that line (control: the example made bare is caught)" '[ "$(printf "%s\n" "$OUT" | sed "s/ (the phase split question)//" | python3 "$SCRIPT" bare-ids --stdin 2>/dev/null | jq -r .total)" = "1" ]'
 mkdir -p "$T/nostate"
 rc=0; OUT=$(CLAUDE_PROJECT_DIR="$T/nostate" sh "$REMIND" </dev/null 2>&1) || rc=$?
