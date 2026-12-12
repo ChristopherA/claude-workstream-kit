@@ -328,6 +328,24 @@ bytecode_unignored() {
   ! git -C "$TARGET" check-ignore -q --no-index .claude/scripts/__pycache__/x.cpython-3.pyc 2>/dev/null
 }
 
+# True when the target is a git repository whose ignores do NOT cover
+# .claude/worktrees/, where Claude Code puts a session's own git worktree.
+# Uncovered, the upgrade skill's `git stash push -u` takes a live worktree
+# whenever anything else is uncommitted, and its `git add -A -- .claude`
+# stages one as an embedded repository, a gitlink in the upgrade commit.
+WORKTREES_IGNORE_COMMENT='# Claude Code session worktrees are never stashed or committed (claude-workstream-kit install.sh).'
+worktrees_unignored() {
+  git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1 || return 1
+  ! git -C "$TARGET" check-ignore -q --no-index .claude/worktrees/session/file 2>/dev/null
+}
+
+# Append to .claude/.gitignore on a line of its own: a file whose last line
+# has no newline would otherwise have the new pattern glued onto its last.
+gitignore_open_line() {
+  [ -s "$TARGET/.claude/.gitignore" ] || return 0
+  [ -z "$(tail -c 1 "$TARGET/.claude/.gitignore")" ] || printf '\n' >> "$TARGET/.claude/.gitignore"
+}
+
 ignored_payload_paths() {
   if ! git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1; then
     return 0
@@ -449,6 +467,10 @@ if [ "$DRY_RUN" -eq 1 ]; then
   fi
   if local_settings_unignored; then
     echo "  + .claude/.gitignore  (would ignore settings.local.json, where the kit path is recorded: the target's ignores do not cover it)"
+    drift=1
+  fi
+  if worktrees_unignored; then
+    echo "  + .claude/.gitignore  (would ignore worktrees/, where Claude Code keeps session worktrees: the target's ignores do not cover it)"
     drift=1
   fi
 
@@ -785,14 +807,21 @@ fi
 # cover bytecode it lands in the upgrade commit. One line closes that for every
 # writer; a target that already ignores bytecode is left as it is.
 if bytecode_unignored; then
+  gitignore_open_line
   [ -f "$TARGET/.claude/.gitignore" ] || printf '%s\n' "$BYTECODE_IGNORE_COMMENT" > "$TARGET/.claude/.gitignore"
   printf '%s\n' '__pycache__/' >> "$TARGET/.claude/.gitignore"
   echo "  added __pycache__/ to .claude/.gitignore (commit it with the payload)"
 fi
 if local_settings_unignored; then
+  gitignore_open_line
   [ -f "$TARGET/.claude/.gitignore" ] || : > "$TARGET/.claude/.gitignore"
   printf '%s\n%s\n' "$LOCAL_IGNORE_COMMENT" 'settings.local.json' >> "$TARGET/.claude/.gitignore"
   echo "  added settings.local.json to .claude/.gitignore (commit it with the payload)"
+fi
+if worktrees_unignored; then
+  gitignore_open_line
+  printf '%s\n%s\n' "$WORKTREES_IGNORE_COMMENT" 'worktrees/' >> "$TARGET/.claude/.gitignore"
+  echo "  added worktrees/ to .claude/.gitignore (commit it with the payload)"
 fi
 
 # --- .state/ seed (never overwrite existing state) --------------------------

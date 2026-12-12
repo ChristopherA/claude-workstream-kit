@@ -52,7 +52,7 @@ echo "== A target whose own ignores already cover bytecode"
 C="$WORK/covered"
 mkdir -p "$C"
 git -C "$C" init -q
-printf '__pycache__/\n' > "$C/.gitignore"
+printf '__pycache__/\n.claude/worktrees/\n.claude/settings.local.json\n' > "$C/.gitignore"
 "$KIT_DIR/install.sh" "$C" >"$WORK/c.txt" 2>&1
 check "no .claude/.gitignore is written" "[ ! -e \"$C/.claude/.gitignore\" ]"
 
@@ -62,8 +62,8 @@ mkdir -p "$O/.claude"
 git -C "$O" init -q
 printf 'local-notes/\n' > "$O/.claude/.gitignore"
 "$KIT_DIR/install.sh" "$O" >"$WORK/o.txt" 2>&1
-check "the line is appended after the target's own, which stays first" \
-  "[ \"\$(head -n1 \"$O/.claude/.gitignore\")\" = 'local-notes/' ] && grep -qx '__pycache__/' \"$O/.claude/.gitignore\" && [ \"\$(wc -l < \"$O/.claude/.gitignore\" | tr -d ' ')\" = 2 ]"
+check "the line is appended after the target's own, which stays first and appears once" \
+  "[ \"\$(head -n1 \"$O/.claude/.gitignore\")\" = 'local-notes/' ] && grep -qx '__pycache__/' \"$O/.claude/.gitignore\" && [ \"\$(grep -cx 'local-notes/' \"$O/.claude/.gitignore\")\" = 1 ]"
 
 echo "== A target that is not a git repository"
 N="$WORK/nogit"
