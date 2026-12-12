@@ -149,6 +149,9 @@ check "a colon or dash mid-sentence is punctuation, so the id stays bare" '[ "$(
 check "a range written with a dash is no gloss (D10 and D16 bare)" '[ "$(ids "decisions D10–D16 with adoption decided")" = "D10,D16" ]'
 check "a run of bare numbers after a task id reports each, in text order" '[ "$(ids "#QX-8, 9, 15 and 21–27 are evaluations, then D3")" = "#QX-8,#QX-9,#QX-15,#QX-21,#QX-27,D3" ]'
 check "a count or a date after an id is not a run" '[ "$(ids "#QX-3, 4 more tasks")" = "#QX-3" ] && [ "$(ids "on #QX-3, 2026-12-01 it ran")" = "#QX-3" ]'
+check "a gloss holding one nested parenthetical passes, the outer id and the inner Decision alike" '[ -z "$(ids "#QX-15 there (three fixes, now also the faces D16 there (the decided calls, read together) lists) today")" ]'
+check "two levels of nesting are no gloss" '[ "$(ids "see #QX-15 (three fixes (and more (deep)) lists) today")" = "#QX-15" ]'
+check "an id beside a nested aside that is not its gloss stays bare" '[ "$(ids "#QX-15 is done (see (the note)) today")" = "#QX-15" ]'
 
 echo "== A question resolved in place is not live content"
 mkdir -p "$T/oq/.state/workstreams/feature/alpha"

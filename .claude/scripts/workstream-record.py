@@ -171,14 +171,15 @@ split question)` or `#QX-37 "the phase split question"`, a home allowed
 between (`#QX-30 in project/tier (the neutrality sort)`, or a project,
 `in other-proj`, `in other-proj's feature/tier`, or `in other-proj's
 ws/tag` for a closed one), at the ID's first mention in each
-paragraph. Over a project root it reads ACTIVE.md's body and, for
-every workstream, the Purpose, the critical path, open task blocks,
-unresolved Open Questions and open or STANDING
-criteria -- the live content the rule's adoption pass names; completed
-notes and Decisions are frozen provenance and are not read. With
---stdin it reads a draft (a status statement, a message) instead, so a
-skill can check its own text before delivery. Exempt everywhere: the
-line that defines the ID, code spans and fenced blocks, struck spans.
+paragraph; a gloss may hold one nested parenthetical, as when it
+names a glossed ID itself. Over a project root it reads ACTIVE.md's
+body and, for every workstream, the Purpose, the critical path, open
+task blocks, unresolved Open Questions and open or STANDING criteria
+-- the live content the rule's adoption pass names; completed notes
+and Decisions are frozen provenance and are not read. With --stdin it
+reads a draft (a status statement, a message) instead, so a skill can
+check its own text before delivery. Exempt everywhere: the line that
+defines the ID, code spans and fenced blocks, struck spans.
 Lists every bare mention with file, line and context; --text prints one
 summary line per file that has any, nothing when none has.
 
@@ -2165,11 +2166,13 @@ SELF_CHECKS = [
       "#QX-30 in other-proj (the neutrality sort) waits", "#QX-30 in other-proj's feature/tier (the move) waits",
       "D12 in other-proj's ws/tier-2026-01-01 (the old call) holds",
       "D12 there (the authorization-rule call) holds", "routed (D11 in project/tier, the authoring-rule split) today",
+      "#QX-15 (the fixes the faces D16 (the decided calls) list) wait",
       "an OQ (resolve at #QX-3, the format task) stays",
       "- [ ] #QX-37: a backlog line naming #QX-3 (the heuristic)", "run `rg '#QX-3'` here",
       "#XX-N and #G-XX are metavariables"],
      ["#QX-37 is open", "#G-QG stands", "D96 and D96 again", "the (#QX-3) form glosses nothing",
       "#QX-37's split question", "- [ ] #QX-37: a backlog line naming #QX-3 bare",
+      "#QX-15 (fixes (and more (deep)) listed) wait",
       "#QX-30 in `project/tier` waits", "D12 in `notes/tier` (a path, not a home)",
       "#QX-30 in progress (the split) waits", "#QX-30 in other-proj waits",
       "D12 there is the call", "(D11, #QX-3) both", "(resolve at #QX-3) stays", "D11, the split, outside parentheses"]),

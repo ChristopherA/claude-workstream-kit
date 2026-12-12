@@ -290,8 +290,11 @@ GLOSS_BRIDGE_RE = re.compile(
 COMMA_GLOSS_RE = re.compile(r',\s*([^()\n]*)\)')
 # The gloss itself: a parenthetical or a double-quoted phrase that
 # carries at least one letter, so `(#QX-3)` -- an ID glossing an ID --
-# does not count.
-GLOSS_RE = re.compile(r'(?:\([^()\n]*[A-Za-z][^()\n]*\)|["“][^"”\n]*[A-Za-z][^"”\n]*["”])')
+# does not count. The parenthetical may hold ONE nested parenthetical,
+# as when the gloss itself names a glossed ID (`#QX-15 (the fixes the
+# faces D16 (the decided calls) list)`); deeper nesting stays bare.
+PAREN_BODY = r'(?:[^()\n]|\([^()\n]*\))'
+GLOSS_RE = re.compile(r'(?:\(' + PAREN_BODY + r'*[A-Za-z]' + PAREN_BODY + r'*\)|["“][^"”\n]*[A-Za-z][^"”\n]*["”])')
 # Two forms a reader follows as readily as the canonical one, accepted
 # though the rule asks for the canonical form: a colon, or a dash with a
 # space after it, after the id and followed by a phrase of two words or
