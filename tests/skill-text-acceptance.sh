@@ -100,6 +100,14 @@ echo "== review: resume triggers are read against the named task"
 check "Move 2 reads each resume trigger and Unblocks-when line against the named task's current state" \
   'grep -q "^- Resume triggers have no event either" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md" && grep -q "against the named task.s CURRENT state, its continuation notes included" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md"'
 
+echo "== extract: condenser requests, kept clauses, and cites on what it writes"
+check "a requested condenser run is reported upstream as a gap is" \
+  'grep -q "When the user does ask for a run, report the request upstream as well" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"'
+check "a hand condensation checks each kept clause stating another record's state" \
+  'grep -q "Check each KEPT clause that states another record.s state" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"'
+check "Record runs cites on the subject of each finding the run writes" \
+  'grep -q "on the subject of each finding this run WRITES" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"'
+
 echo "== capture reads THIS session's context record"
 CAPTURE="$KIT_DIR/.claude/skills/workstream-capture/SKILL.md"
 check "the context call passes the session id the harness fills into the skill text" \
