@@ -76,6 +76,12 @@ check "after the end state, a looping hook gets /goal clear once and a stop" \
 check "a user remark that answers a gate means presenting it" \
   'printf "%s" "$GATE" | grep -q "A user remark that answers a gate.s question"'
 
+echo "== handoff: the Create pre-flight for a receiver with no remote"
+check "a receiver with no origin skips the tip check, its checkout the only copy" \
+  'grep -q "A receiver with no \`origin\`" "$HANDOFF" && grep -q "skips this check: its checkout is the only copy" "$HANDOFF"'
+check "visibility is read only with a name in hand, an empty one reporting the current repository" \
+  'grep -qF "gh repo view <owner>/<name> --json visibility" "$HANDOFF" && grep -q "with an empty name \`gh\` reports the CURRENT repository" "$HANDOFF"'
+
 echo "== capture reads THIS session's context record"
 CAPTURE="$KIT_DIR/.claude/skills/workstream-capture/SKILL.md"
 check "the context call passes the session id the harness fills into the skill text" \
