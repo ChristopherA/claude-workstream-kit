@@ -56,6 +56,26 @@ check "it lists the inbox again and the other channels the critical path names" 
   'printf "%s" "$RELIST" | grep -qF "list \`.state/handoffs/\` again" && printf "%s" "$RELIST" | grep -q "critical path names"'
 check "the gate bullet re-lists the intake before it stops" 'printf "%s" "$GATE" | grep -q "re-list the intake, then STOP"'
 
+echo "== workstream-work: goal traps and stops whose close needs the user"
+check "a task naming a remedy closes on its measured outcome" \
+  'grep -q "A task that names a remedy closes on the OUTCOME the remedy is for, measured" "$WORK"'
+check "the drafting test reads allowances and runs each check in the evaluator's words" \
+  'grep -q "read each clause against every allowance the task.s source grants" "$WORK" && grep -q "run each mechanical check once in the exact words the evaluator will read" "$WORK"'
+check "the trap list names a limit without its allowance" 'grep -q "^- A limit carried without its allowance:" "$WORK"'
+check "the trap list names several tools over several inputs, paired as the fix" \
+  'grep -q "^- Several tools over several inputs in one check:" "$WORK" && grep -q "pair each tool with its own input" "$WORK"'
+check "the trap list names another task inside a clause, its completion outside the pass state" \
+  'grep -q "^- Another task named inside a clause:" "$WORK" && grep -q "its completion is outside the pass state" "$WORK"'
+check "waiting only on the user is blocked, and an answer is never a pass state" \
+  'grep -q "\"Blocked\" includes waiting only on the user, and a user.s answer is never part of a pass state" "$WORK"'
+check "a template for a task whose close needs the user keeps the checkbox outside" \
+  'grep -q "^- Task whose close needs the user:" "$WORK" && grep -q "the task.s checkbox is not part of this condition" "$WORK"'
+check "the escape clause names the status line's smart zone" 'grep -qF "\`WORKSTREAM_KIT_SMART_ZONE_K\`" "$WORK"'
+check "after the end state, a looping hook gets /goal clear once and a stop" \
+  'grep -q "tell the user \`/goal clear\` once, in one line, and stop" "$WORK"'
+check "a user remark that answers a gate means presenting it" \
+  'printf "%s" "$GATE" | grep -q "A user remark that answers a gate.s question"'
+
 echo "== capture reads THIS session's context record"
 CAPTURE="$KIT_DIR/.claude/skills/workstream-capture/SKILL.md"
 check "the context call passes the session id the harness fills into the skill text" \
