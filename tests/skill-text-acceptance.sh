@@ -114,6 +114,14 @@ check "Move 4 names the gone-instrument case and presents it apart, never as a s
 check "the recorded-evidence form names the date, the instrument, a second signal and the routed task" \
   'grep -qF "\`evidence as recorded on <date>, not re-derivable at closure because <instrument>, second signal <x>, instrument routed to <task>\`" "$KIT_DIR/.claude/skills/workstream-close/SKILL.md"'
 
+echo "== status and gate: re-read the log and inbox just before delivering"
+check "the status skill re-reads git log -1 and the inbox immediately before delivering" \
+  'grep -q "Then, immediately before delivering, re-read \`git log -1\` and the \`.state/handoffs/\` inbox once more" "$KIT_DIR/.claude/skills/workstream-status/SKILL.md"'
+check "the status skill reads another project's decision record before recommending an action there" \
+  'grep -q "recommends an action in ANOTHER project, read that project.s decision record" "$KIT_DIR/.claude/skills/workstream-status/SKILL.md"'
+check "the gate bullet re-reads the log and inbox before delivering, and another project's record" \
+  'printf "%s" "$GATE" | grep -q "Immediately before delivering the gate.s message, re-read \`git log -1\` and the inbox once more" && printf "%s" "$GATE" | grep -q "read that project.s decision record on the subject"'
+
 echo "== capture reads THIS session's context record"
 CAPTURE="$KIT_DIR/.claude/skills/workstream-capture/SKILL.md"
 check "the context call passes the session id the harness fills into the skill text" \
