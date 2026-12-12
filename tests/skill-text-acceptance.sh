@@ -96,6 +96,10 @@ check "Receive step 3: a stated approval is context, never authorization at the 
 check "Receive step 4: a reply closes the sender-side records found by cites on the ask's substance" \
   'grep -q "An item that REPLIES to this project.s own earlier ask closes the records Create step 4 wrote for it" "$HANDOFF" && grep -q "cites <project root> \"<the ask.s substance>\"" "$HANDOFF"'
 
+echo "== review: resume triggers are read against the named task"
+check "Move 2 reads each resume trigger and Unblocks-when line against the named task's current state" \
+  'grep -q "^- Resume triggers have no event either" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md" && grep -q "against the named task.s CURRENT state, its continuation notes included" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md"'
+
 echo "== capture reads THIS session's context record"
 CAPTURE="$KIT_DIR/.claude/skills/workstream-capture/SKILL.md"
 check "the context call passes the session id the harness fills into the skill text" \
