@@ -82,6 +82,12 @@ check "a receiver with no origin skips the tip check, its checkout the only copy
 check "visibility is read only with a name in hand, an empty one reporting the current repository" \
   'grep -qF "gh repo view <owner>/<name> --json visibility" "$HANDOFF" && grep -q "with an empty name \`gh\` reports the CURRENT repository" "$HANDOFF"'
 
+echo "== close: a superseded workstream's criteria are amended, not ruled met"
+check "Move 4 names the superseded-before-done case Move 1 requires to close" \
+  'grep -q "The exception is a workstream superseded or absorbed before its work was done" "$KIT_DIR/.claude/skills/workstream-close/SKILL.md"'
+check "the amendment form is given, and written only on the user's approval" \
+  'grep -qF "\`- [x] AMENDED <date> at closure: superseded by <decision>; <where the need lives>. Was: <original>\`" "$KIT_DIR/.claude/skills/workstream-close/SKILL.md" && grep -q "write it only on that approval" "$KIT_DIR/.claude/skills/workstream-close/SKILL.md"'
+
 echo "== capture reads THIS session's context record"
 CAPTURE="$KIT_DIR/.claude/skills/workstream-capture/SKILL.md"
 check "the context call passes the session id the harness fills into the skill text" \
