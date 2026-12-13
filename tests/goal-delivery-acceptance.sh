@@ -66,6 +66,16 @@ check "the user-close template carries the floor" 'printf "%s" "$USER_T" | grep 
 check "the gate phrasing sentence carries the floor" 'grep -F "A gate is phrased the same way" "$SKILL" | grep -qF "also satisfies this"'
 check "the reference gives the reason" 'grep -F "That template without a floor looped" "$FAIL" | grep -qF "/goal clear"'
 
+echo "== Question dialogs name items in the dialog itself"
+# A gloss written in the chat above a dialog does not reach the question
+# check, which refused the dialog anyway.
+QF=$(grep -F "inside the \`question\` field as well" "$SKILL" || true)
+check "the question-field sentence is found" '[ -n "$QF" ]'
+check "it says to name items in plain words or gloss them in the dialog" 'printf "%s" "$QF" | grep -qF "naming each item there in plain words or glossing it in the dialog itself"'
+check "it says a chat gloss does not carry into the dialog" 'printf "%s" "$QF" | grep -qF "does not carry into the dialog"'
+check "the gate paragraph says the same of gate dialogs" 'grep -F "Every question dialog at a gate names each item in plain words" "$SKILL" | grep -qF "DEPENDENT decision"'
+check "the reference gives the reason" 'grep -F "inside the \`question\` field as well" "$FAIL" | grep -qF "glossed in that summary"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "GOAL-DELIVERY ACCEPTANCE: ALL CHECKS PASS"; else echo "GOAL-DELIVERY ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
