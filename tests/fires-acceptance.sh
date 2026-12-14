@@ -241,7 +241,7 @@ status: active
 - L6 (2026-01-01): Its host is named earlier. Target: #QD-2 (the open one). QUEUED 2026-01-02.
 
 ## Open Questions
-- OQ-1: Settled by a ticked task? (resolve at #QD-1, the ticked one)
+- OQ-1: Settled by a ticked task? (resolve at #QD-1, the ticked one; #QD-1 again)
 - OQ-2: Decided by nobody?
 - OQ-3: Still live? (resolve at #QD-2, the open one)
 - OQ-4: ~~Already answered?~~ RESOLVED 2026-01-03 via #QD-1: yes.
@@ -269,7 +269,7 @@ check "a deferral naming no task fires" 'hline feature/d | grep -q "L3 (names no
 check "a deferral naming no task, its entry citing only a closed task, says so" \
   'hline feature/d | grep -q "L4 (its deferral names no task, and every task the entry names is closed: #QP-2)"'
 check "controls: a live host, in the marker sentence or earlier in the entry, stays quiet" '! hline feature/d | grep -q "L5 (\|L6 ("'
-check "an unresolved Open Question whose resolving task is ticked fires, and one naming no task" \
+check "an unresolved Open Question whose resolving task is ticked fires, listing a task named twice once, and one naming no task" \
   'hline feature/d | grep -q "Open Questions no live task resolves OQ-1 (every task it names is closed: #QD-1), OQ-2 (names no resolving task)$\|Open Questions no live task resolves OQ-1 (every task it names is closed: #QD-1), OQ-2 (names no resolving task);"'
 check "controls: a question a live task resolves, and a resolved one, stay quiet" '! hline feature/d | grep -q "OQ-3\|OQ-4"'
 check "a closing workstream lists every deferred Learning to route" \

@@ -2182,6 +2182,8 @@ def dead_hosts(index, wid, text):
     n, found = host_findings(index, wid, text)
     if n == 0:
         return False, []
+    # An ID named twice is one host: list it once.
+    found = list(dict.fromkeys(found))
     if any(why in ('live', 'unknown') for _i, _h, why in found):
         return True, []
     return True, found
