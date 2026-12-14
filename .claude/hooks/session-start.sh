@@ -217,6 +217,25 @@ file_bytes() { wc -c < "$1" | tr -d ' '; }
 age_days() { echo $(( (NOW_S - $(substantive_epoch "$1")) / 86400 )); }
 frontmatter_value() { grep "^$2:" "$1" 2>/dev/null | head -1 | cut -d' ' -f2 || true; }
 
+# A size the user has decided to leave -- `size_ack: <YYYY-MM-DD>` in the
+# frontmatter -- is not a drain owed: SIZE stays quiet for 30 days from
+# the date, or until the file grows a quarter past its size at the last
+# commit on or before it (its current size when there is none). Nine of
+# one project's twenty workstreams carried the flag, each decided.
+# `workstream-record.py fires` reads it the same way.
+SIZE_ACK_DAYS=30
+size_acked() { # <file> <bytes>: exit 0 while an acknowledgement holds
+  _d=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit }
+            /^size_ack: *[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { sub(/^size_ack: */, ""); print substr($0, 1, 10); exit }' "$1" 2>/dev/null || true)
+  [ -n "$_d" ] || return 1
+  _age=$(( (NOW_S - $(date_epoch "$_d")) / 86400 ))
+  [ "$_age" -ge 0 ] && [ "$_age" -le "$SIZE_ACK_DAYS" ] || return 1
+  _c=$(git -C "$PROJECT_DIR" log -1 --format=%H --before="$_d 23:59:59" -- "$1" 2>/dev/null || true)
+  _rel=${1#"$PROJECT_DIR"/}
+  _at=$([ -n "$_c" ] && git -C "$PROJECT_DIR" cat-file -s "$_c:$_rel" 2>/dev/null || echo "$2")
+  [ "$2" -le $(( _at + _at / 4 )) ]
+}
+
 # The output is gathered, measured, and printed whole at exit, with an
 # OUTPUT line FIRST when it is past INLINE_BYTES: a line at the end is the
 # part a preview drops. Printed from an EXIT trap, so an early exit or a
@@ -305,7 +324,7 @@ if [ -n "${WS:-}" ] && [ "$WS" != "none" ]; then
     # Size: a completion note is one line however long it runs, so line count
     # understates reading cost. Warn on bytes, well before a single read fails.
     WS_BYTES=$(file_bytes "$WS_FILE")
-    if [ "$WS_BYTES" -gt "$SIZE_BYTES" ]; then
+    if [ "$WS_BYTES" -gt "$SIZE_BYTES" ] && ! size_acked "$WS_FILE" "$WS_BYTES"; then
       # A CLOSING workstream -- not `maintain`, its Completion (CL) phase open,
       # and nothing else open or every non-STANDING criterion met -- carries its size
       # to the closure tag: a drain first thins the record the tag keeps.
@@ -316,7 +335,7 @@ if [ -n "${WS:-}" ] && [ "$WS" != "none" ]; then
       if [ "$WS_TYPE" != maintain ] && [ "$CL_OPEN" -gt 0 ] && { [ "$OPEN" -eq "$CL_OPEN" ] || { [ "$CRIT" -eq 0 ] && [ "$CRIT_DONE" -gt 0 ]; }; }; then
         echo "SIZE: workstream.md is $((WS_BYTES / 1024))KB -- past comfortable single-read size, and the workstream is closing. Carry the size to its closure tag with /workstream-close; do not drain first, since the tag keeps the full record."
       else
-        echo "SIZE: workstream.md is $((WS_BYTES / 1024))KB -- past comfortable single-read size. Drain it with /workstream-extract, or split the workstream (/workstream-review) if what grew is live scope."
+        echo "SIZE: workstream.md is $((WS_BYTES / 1024))KB -- past comfortable single-read size. Drain it with /workstream-extract (its Move 3b rotation once it outgrows draining, closing or not), split the workstream (/workstream-review) if what grew is live scope, or leave it with \`size_ack: <date>\` in the frontmatter if the user decides to."
       fi
     fi
 
@@ -404,7 +423,11 @@ if [ "$WS_COUNT" -gt 0 ]; then
     R_MARK="  "
     if [ "$WS_ID" = "${WS:-}" ]; then R_MARK="->"; fi
     R_FLAGS=""
-    if [ "$(file_bytes "$f")" -gt "$SIZE_BYTES" ]; then R_FLAGS="$R_FLAGS SIZE"; FLAGGED=1; fi
+    R_BYTES=$(file_bytes "$f")
+    if [ "$R_BYTES" -gt "$SIZE_BYTES" ]; then
+      if size_acked "$f" "$R_BYTES"; then R_FLAGS="$R_FLAGS SIZE-ACK"; else R_FLAGS="$R_FLAGS SIZE"; fi
+      FLAGGED=1
+    fi
     if [ "$R_STATUS" = "paused" ]; then
       # A paused row is not stale for being old -- the legend's remedy would
       # tell it to pause. Its question is whether the pause names what
@@ -426,7 +449,7 @@ if [ "$WS_COUNT" -gt 0 ]; then
       "$R_MARK" "$WS_ID" "$R_TYPE" "$R_STATUS" "$R_OPEN" "$R_GATES" "$R_KB" "$R_AGE" "$R_FLAGS"
   done
   if [ "$FLAGGED" -eq 1 ]; then
-    echo "SIZE = past single-read size, drain with /workstream-extract. STALE = no checkbox ticked or Decision changed in ${STALE_DAYS}d+, update/pause/close. NO-RESUME = paused ${PAUSED_DAYS}d+ whose frontmatter and Purpose name no resume trigger; name one there or close. GHOST = in the archive ledger or marked done yet still present; finish the closure. GATE-READY = an open gate records its exit criterion met (dated marker); present it."
+    echo "SIZE = past single-read size, drain with /workstream-extract. SIZE-ACK = a size the user decided to leave (size_ack), quiet for ${SIZE_ACK_DAYS}d or until it grows a quarter. STALE = no checkbox ticked or Decision changed in ${STALE_DAYS}d+, update/pause/close. NO-RESUME = paused ${PAUSED_DAYS}d+ whose frontmatter and Purpose name no resume trigger; name one there or close. GHOST = in the archive ledger or marked done yet still present; finish the closure. GATE-READY = an open gate records its exit criterion met (dated marker); present it."
   fi
 fi
 

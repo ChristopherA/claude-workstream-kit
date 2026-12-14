@@ -289,6 +289,29 @@ check "controls: a past date, a struck date, a date with no before or by, and a 
   '! dline | grep -q "#DA-3\|#DA-4\|#DA-5\|#DA-6"'
 check "a workstream with no dated open task carries no such symptom" '! python3 "$SCRIPT" fires "$T" | grep "^feature/quiet:" | grep -q "dated ahead"'
 
+echo "== A size the user decided to leave (size_ack)"
+# Nine of one project's twenty workstreams carried SIZE, each decided;
+# `size_ack: <date>` quiets it for 30 days or a quarter's growth past the
+# size at the last commit on or before the date. The hook reads the same.
+A="$T/ack"; mkdir -p "$A/.state/workstreams/feature/big" && cd "$A" && git init -q -b main && git config user.email f@example.invalid && git config user.name F && git config commit.gpgsign false
+HOOK="$KIT_DIR/.claude/hooks/session-start.sh"
+OLDACK=$(date -v-40d +%Y-%m-%d 2>/dev/null || date -d '40 days ago' +%Y-%m-%d)
+bigfile() { # <size_ack value or empty> <padding lines>
+  { printf -- '---\nname: big\ntype: feature\nstatus: active\n'; [ -n "$1" ] && printf 'size_ack: %s\n' "$1"; printf -- '---\n## Purpose\nBig.\n\n## Backlog\n### Live (LV)\n- [ ] #LV-1: open\n\n## Notes\n'
+    i=0; while [ "$i" -lt "$2" ]; do echo "padding line $i, long enough to make the file outgrow the size threshold quickly."; i=$((i + 1)); done; } > "$A/.state/workstreams/feature/big/workstream.md"; }
+printf -- '---\nworkstream: feature/big\ntask: none\n---\n## Now\nx\n' > "$A/.state/ACTIVE.md"
+bigfile "$TODAY" 900 && git add -A && git commit -q -m big
+check "fixture: the file is past the size threshold" '[ "$(wc -c < "$A/.state/workstreams/feature/big/workstream.md")" -gt 65536 ]'
+check "a size acknowledged today does not fire size" '! python3 "$SCRIPT" fires "$A" | grep -q "size [0-9]*KB past"'
+check "and the hook shows SIZE-ACK, not SIZE, and no SIZE line" \
+  'CLAUDE_PROJECT_DIR="$A" sh "$HOOK" > "$T/ack.txt"; grep -q "feature/big .* SIZE-ACK" "$T/ack.txt" && ! grep -q "^SIZE: workstream.md" "$T/ack.txt"'
+bigfile "$TODAY" 1200
+check "grown more than a quarter past its size at the acknowledgement, it fires again" 'python3 "$SCRIPT" fires "$A" | grep -q "size [0-9]*KB past"'
+check "and the hook says SIZE again" 'CLAUDE_PROJECT_DIR="$A" sh "$HOOK" | grep -q "^SIZE: workstream.md"'
+bigfile "$OLDACK" 900
+check "an acknowledgement older than 30 days no longer holds" 'python3 "$SCRIPT" fires "$A" | grep -q "size [0-9]*KB past"'
+cd "$T"
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "FIRES ACCEPTANCE: ALL CHECKS PASS"; else echo "FIRES ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"

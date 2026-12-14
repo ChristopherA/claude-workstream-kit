@@ -170,7 +170,9 @@ sentence severed inside a wrapped block (a continuation opening
 lowercase, after any opening emphasis or square bracket, under a line
 ending a sentence, after any closing markup such as `.**` or `.)` --
 an insertion landed mid-sentence, and every count still passes), size past the hook's
-threshold, a notes.md beside the file, a file in the directory the kit
+threshold (quiet while `size_ack: <date>` in the frontmatter holds: 30
+days, or until the file grows a quarter past its size at that date),
+a notes.md beside the file, a file in the directory the kit
 does not know, a STANDING criterion never re-checked, last
 re-checked longer ago than the interval (30 days unless
 --interval-days says otherwise), or breached at its last re-check. A
@@ -2172,6 +2174,44 @@ def question_flags(index, lines):
     return out
 
 
+SIZE_ACK_DAYS = 30
+SIZE_ACK_RE = re.compile(r'^size_ack: *([0-9]{4}-[0-9]{2}-[0-9]{2})')
+
+
+def size_acked(root, path, rel, size, today):
+    """True while `size_ack: <date>` in the frontmatter holds: within 30
+    days of the date, and the file no more than a quarter larger than at
+    the last commit on or before it (its current size when there is
+    none). The session-start hook reads it the same way."""
+    import datetime
+    lines = read_lines(path)
+    if not lines or lines[0] != '---':
+        return False
+    date = None
+    for l in lines[1:]:
+        if l == '---':
+            break
+        m = SIZE_ACK_RE.match(l)
+        if m:
+            date = m.group(1)
+            break
+    if not date:
+        return False
+    try:
+        age = (today - datetime.date.fromisoformat(date)).days
+    except ValueError:
+        return False
+    if not 0 <= age <= SIZE_ACK_DAYS:
+        return False
+    at = size
+    rc, c = git(['log', '-1', '--format=%H', '--before=%s 23:59:59' % date, '--', rel], root)
+    if rc == 0 and c.strip():
+        rc, n = git(['cat-file', '-s', '%s:%s' % (c.strip(), rel)], root)
+        if rc == 0 and n.strip().isdigit():
+            at = int(n.strip())
+    return size <= at + at // 4
+
+
 DATED_OPEN_RE = re.compile(r'^ *- \[ \] (#[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]+)(?![\w-])')
 DATE_AFTER_RE = re.compile(r'\b(?:before|by)\b[^.;\n]{0,40}?\b([0-9]{4}-[0-9]{2}-[0-9]{2})\b', re.I)
 
@@ -2268,7 +2308,9 @@ def fires(root, only=None, interval_days=30):
             symptoms.append({"symptom": "unparsable task ID",
                              "detail": ", ".join("line %d (%s)" % (e["line"], e["token"])
                                                  for e in rec["unparsable_ids"])})
-        if rec["size_bytes"] > SIZE_BYTES:
+        if rec["size_bytes"] > SIZE_BYTES and size_acked(root, path, rel, rec["size_bytes"], today):
+            pass  # a size the user decided to leave, while the acknowledgement holds
+        elif rec["size_bytes"] > SIZE_BYTES:
             detail = "%dKB past %dKB" % (rec["size_bytes"] // 1024, SIZE_BYTES // 1024)
             if rec["closing"]:
                 # Closing: the tag keeps the full record, so the size is
