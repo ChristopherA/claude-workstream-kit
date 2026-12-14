@@ -296,6 +296,11 @@ check "the supersession sentence names an archived Decision by its tag" \
 check "the supersession sweep reaches the docs and rules the project governs, and a rule a decision overturns" \
   'grep -q "greps the state tree, and the docs and rules the project governs, for that artifact or the rule it overturns in the same commit" "$RULE"'
 
+check "the Task IDs convention puts a new phase code into the project's task-ID sweep in the same commit" \
+  'grep -q "heading under Backlog -- a new code joins any task-ID sweep the project runs in that commit -- and every task" "$RULE"'
+check "the review's restructure and the create skill point at that clause" \
+  'grep -q "adds its code to any task-ID sweep the project runs, in the same commit, as the rule.s Task IDs convention says" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md" && grep -q "what it publishes (the rule.s Task IDs convention):" "$KIT_DIR/.claude/skills/workstream-create/SKILL.md"'
+
 echo "== Status: a gate-side precondition is out of the hold pattern's scope"
 STATUS="$KIT_DIR/.claude/skills/workstream-status/SKILL.md"
 check "the records-are-data sentence names the gate-side precondition as out of scope" \
