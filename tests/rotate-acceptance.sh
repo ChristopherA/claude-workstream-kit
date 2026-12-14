@@ -485,6 +485,68 @@ check "an ID citation is not dismissed by --not-cited: exit 1, naming #PP-3's li
   '[ "$rc" -eq 1 ] && grep -q "project/p/workstream.md:13 .*cites leaving task .#KB-1." "$T/sib-e.txt" && grep -q "^DISMISSED .*workstream.md:12 " "$T/sib-o.txt"'
 cd "$T"
 
+echo "== A note under a task rides with it; a wrap is listed and the dry run still prices the rotation"
+# The dry run meant to price a rotation printed only a count and
+# refused, with no line numbers and no would-be result; and a dated
+# note bullet under an OPEN task was read as a paragraph of its own and
+# dropped at exit 0 while its task stayed.
+mkdir -p "$T/notes" && cd "$T/notes"
+git init -q -b main && git config user.email fixture@example.invalid && git config user.name Fixture
+git config commit.gpgsign false && git config tag.gpgsign false && git config tag.forceSignAnnotated false
+mkdir -p .state/workstreams/maintain/n
+NW=.state/workstreams/maintain/n/workstream.md
+cat > "$NW" <<'FIX'
+---
+name: n
+type: maintain
+status: active
+---
+## Purpose
+A fixture whose tasks carry notes.
+
+## Backlog
+### Build (NB)
+- [x] #NB-1: a done task
+  - DONE 2026-02-01: its note bullet leaves with it.
+- [ ] #NB-2: an open task with note bullets
+  - Added 2026-02-02: a dated bullet that must stay.
+  - DONE 2026-02-03, the first half: a partial note that must stay.
+- [ ] #NB-3: an open task with an indented note
+  BUILT 2026-02-04 at 0000000: a note paragraph,
+  wrapped onto a second line that must stay.
+
+## Deletion Criteria
+- [ ] STANDING: Criterion 1 HOLDS 2026-02-05.
+FIX
+git add -A && git commit -q -m fixture && git tag -a ws/n-2026-03-03 -m rotation
+rc=0; python3 "$SCRIPT" rotate "$NW" --tag ws/n-2026-03-03 --date 2026-03-03 --write >"$T/nt-o.txt" 2>"$T/nt-e.txt" || rc=$?
+check "notes under open tasks are not wraps: exit 0, WRITTEN" '[ "$rc" -eq 0 ] && grep -q "^WRITTEN" "$T/nt-o.txt"'
+check "both note bullets and the note paragraph stay under their tasks" \
+  '[ "$(grep -A2 "^- \[ \] #NB-2" "$NW" | grep -c "must stay")" -eq 2 ] && [ "$(grep -A2 "^- \[ \] #NB-3" "$NW" | grep -c "BUILT\|must stay")" -eq 2 ]'
+check "the done task leaves with its note bullet, counted as one task and no paragraph" \
+  '! grep -q "leaves with it" "$NW" && grep -q "task=1" "$T/nt-o.txt" && ! grep -q "paragraph=" "$T/nt-o.txt"'
+git checkout -q -- "$NW"
+printf -- '- [ ] #NB-4: a task wrapped\nagainst the convention\n- [ ] #NB-5: a task whose indented line\n  wraps without a note opener\n' > "$T/wrap.txt"
+python3 - "$NW" "$T/wrap.txt" <<'PY'
+import sys
+p, a = sys.argv[1], sys.argv[2]
+t = open(p).read()
+t = t.replace('\n\n## Deletion Criteria', '\n' + open(a).read().rstrip('\n') + '\n\n## Deletion Criteria', 1)
+open(p, 'w').write(t)
+PY
+WRAP1=$(grep -n '^against the convention' "$NW" | cut -d: -f1)
+WRAP2=$(grep -n '^  wraps without a note opener' "$NW" | cut -d: -f1)
+rc=0; python3 "$SCRIPT" rotate "$NW" --tag ws/n-2026-03-03 --date 2026-03-03 >"$T/nt-o.txt" 2>"$T/nt-e.txt" || rc=$?
+check "a dry run over two wraps: exit 1, each wrap listed by its line number, the notes not listed" \
+  '[ "$rc" -eq 1 ] && grep -q "^  line $WRAP1: against the convention" "$T/nt-e.txt" && grep -q "^  line $WRAP2: wraps without" "$T/nt-e.txt" && grep -q "^workstream-rewrite.py: 2 continuation" "$T/nt-e.txt" && ! grep -q "must stay" "$T/nt-e.txt"'
+check "the refused dry run still prints the would-be result: bytes before and after, the drop counts" \
+  'grep -q "^rotate: dropped task=1 .* bytes [0-9]*->[0-9]*" "$T/nt-o.txt"'
+rc=0; python3 "$SCRIPT" rotate "$NW" --tag ws/n-2026-03-03 --date 2026-03-03 --write >"$T/nt-o.txt" 2>"$T/nt-e.txt" || rc=$?
+check "--write over the wraps refuses: exit 1, the file unchanged" \
+  '[ "$rc" -eq 1 ] && grep -q "refusing to write" "$T/nt-e.txt" && grep -q "^- \[x\] #NB-1" "$NW" && ! grep -q "^WRITTEN" "$T/nt-o.txt"'
+git checkout -q -- "$NW"
+cd "$T"
+
 echo "== Usage"
 rc=0; python3 "$SCRIPT" rotate "$W" >/dev/null 2>&1 || rc=$?
 check "rotate without --tag: exit 2" '[ "$rc" -eq 2 ]'

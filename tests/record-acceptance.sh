@@ -566,6 +566,13 @@ mkdir -p "$T/varied/.state/workstreams/project/v"
 printf -- '## Backlog\n- [ ] #V-1: a task\n    with an indented continuation\n' > "$T/varied/.state/workstreams/project/v/workstream.md"
 check "an indented continuation is counted too (varied fixture reports 1)" \
   '[ "$(python3 "$SCRIPT" "$T/varied" | jq -r ".workstreams[0].wrapped_lines.open_items")" = "1" ]'
+# A note under an open task is not a wrap: an indented paragraph opening
+# with a dated status word, its own continuation, and indented note
+# bullets. The wrap beside them must still count: 1, where reading every
+# indented line as a wrap gave 3.
+printf -- '## Backlog\n- [ ] #V-1: a task\n    with an indented continuation\n- [ ] #V-2: a built-half task\n  BUILT 2026-01-01 at 0000000: the first half,\n  wrapped onto a second line.\n- [ ] #V-3: a task with note bullets\n  - Added 2026-01-02: a note bullet.\n  - NOTE the second bullet.\n' > "$T/varied/.state/workstreams/project/v/workstream.md"
+check "notes under open tasks are not wraps: a dated note paragraph and two note bullets leave the count at 1" \
+  '[ "$(python3 "$SCRIPT" "$T/varied" | jq -r ".workstreams[0].wrapped_lines.open_items")" = "1" ]'
 
 echo "== Coverage: files per field, so a zero reads as calibration rather than data"
 check "coverage.files is 3" '[ "$(jq -r ".coverage.files" "$T/out.json")" = "3" ]'

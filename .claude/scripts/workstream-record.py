@@ -209,7 +209,7 @@ from workstream_state import (  # noqa: E402
     CROSS_REF_WS_RE as _WS_RE, TASK_ID_RE,
     bare_ids, blank_fences, purpose_paragraphs_for_gloss, TASK_ID_FORM, GATE_ID_FORM, PROJECT_HOME,
     without_comments, open_question, misplaced_markers, HTML_COMMENT_RE,
-    CHECKBOX_HASH_RE, BREACH_RE, standing_state, ENTRY_FORMS,
+    CHECKBOX_HASH_RE, BREACH_RE, standing_state, ENTRY_FORMS, open_item_wraps,
     UNESTABLISHED_RE, standing_unestablished,
     WS_TYPES, HomeRE,
 )
@@ -412,11 +412,11 @@ def phase_records(lines):
 def continuation_counts(lines):
     """The conformance detector: continuation lines belonging to checkbox
     lines, open and done counted apart. The rule keeps backlog lines and
-    deletion criteria on one line, so a continuation under an OPEN item
-    is a wrap the line-anchored counts cannot see; under a done item it is
-    usually a completion-note block. Column-0 and indented continuations
-    both count -- the reflow wraps flush left."""
-    open_cont = 0
+    deletion criteria on one line, so a continuation that WRAPS an open
+    item is one the line-anchored counts cannot see -- flush left always,
+    indented unless it is a note (`open_item_wraps`, the reading rotate
+    refuses on); under a done item it is usually a completion-note
+    block, and every continuation counts."""
     done_cont = 0
     state = None
     for line in lines:
@@ -426,11 +426,9 @@ def continuation_counts(lines):
             else:
                 state = None
             continue
-        if state == 'open':
-            open_cont += 1
-        elif state == 'done':
+        if state == 'done':
             done_cont += 1
-    return open_cont, done_cont
+    return len(open_item_wraps(lines, DELETION_OPEN_RE)), done_cont
 
 
 def composition(lines):

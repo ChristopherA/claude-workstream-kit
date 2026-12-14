@@ -621,6 +621,82 @@ def fold_blocks(lines):
     return blocks
 
 
+# How an indented NOTE under an open item opens: a date, an all-caps
+# label (`BUILT 2026-12-12 at ...`, `NOTE`, `PROGRESS`), a capitalised
+# word and a date (`Added 2026-12-05: ...`), or the deferred task's
+# `Blocked by` / `Unblocks when` line. A date closing a parenthesis
+# (`2026-08-12): D5 ...`) is a wrapped description, not a note.
+OPEN_NOTE_START_RE = re.compile(
+    r'^(?:\*\(|\*\*|\*)?(?:' + DATE + r'(?![0-9)])'
+    r'|[A-Z]{4,}\b(?!-)'
+    r'|[A-Z][a-z]+(?:-[a-z]+)?:?\s+(?:on\s+)?' + DATE
+    + r'|Blocked by\b|Unblocks when\b)')
+
+
+def open_item_wraps(lines, open_re=DELETION_OPEN_RE):
+    """[(line_no, line)], 1-indexed: the continuation lines that WRAP an
+    open checkbox line (one `open_re` matches) -- the violations of the
+    one-line convention, which every line-anchored count reads past. A
+    flush-left continuation is always a wrap. Not a wrap: an indented
+    list item under the line, with that item's own continuations, and an
+    indented note -- a paragraph whose line opens as OPEN_NOTE_START_RE
+    reads, with every indented line after that opener -- since a note
+    sits below a task the way a completion note does. An opener counts
+    after a line that ends a sentence, and directly under the item's
+    line when it carries a date or is the `Blocked by` line, since a
+    wrap can put a capital at the head of a line mid-sentence (`offered
+    on` then `Monday 2026-09-14, where ...`; `is a` then `NAMED
+    MECHANIC, not dress`). Counted 2026-12-14 over 160 workstream
+    files: 267 indented bullets and 109 dated note openers under open
+    tasks, where the earlier detector called every indented line a
+    wrap."""
+    out = []
+    state = None
+    in_note = False
+    prev = ''
+    first = False
+    for i, line in enumerate(lines):
+        if line.strip() == '' or ANY_HEADING_RE.match(line) or LIST_ITEM_RE.match(line):
+            state = 'open' if open_re.match(line) else None
+            in_note = False
+            first = True
+            prev = line
+            continue
+        if state != 'open':
+            continue
+        if not line.startswith((' ', '\t')):
+            out.append((i + 1, line))
+        elif in_note or (OPEN_NOTE_START_RE.match(line.strip()) and (
+                re.search(r'[.:;!?)*`]$', prev.rstrip())
+                or first and (DATE_RE.search(line[:60]) or re.match(r'\s*\**(?:Blocked by|Unblocks when)\b', line)))):
+            in_note = True
+        else:
+            out.append((i + 1, line))
+        first = False
+        prev = line
+    return out
+
+
+def attach_item_notes(blocks):
+    """`fold_blocks` output with every INDENTED list item that directly
+    follows a checkbox item's block (no blank line between) folded into
+    that block, so a note bullet under a task (`  - Added 2026-12-05:
+    ...`) stays or leaves with its task. Read alone, such a bullet is a
+    block of its own, and a rotation kept the open task and dropped its
+    notes as unkept paragraphs, exit 0."""
+    out = []
+    for b in blocks:
+        bstart, kind, text, raw = b
+        if (out and kind == 'item' and raw[0][:1] in (' ', '\t')
+                and not CHECKBOX_RE.match(raw[0])):
+            p = out[-1]
+            if p[1] == 'item' and CHECKBOX_RE.match(p[3][0]) and p[0] + len(p[3]) == bstart:
+                out[-1] = (p[0], p[1], p[2] + ' ' + text, p[3] + raw)
+                continue
+        out.append(b)
+    return out
+
+
 def learning_tail(lines, blocks, i, consumed):
     """The follow-on paragraphs of the Learning whose block ends at
     `consumed` (a 0-based index into `lines`, the list `blocks` was

@@ -288,6 +288,14 @@ check "extract says a failing entry is left whole and the run goes on" \
 check "extract says decisions skips a sub-headed or corrected Decision and names what it drops" \
   'grep -q "a Decision holding a sub-heading or a later paragraph that corrects the one it keeps" "$EXTRACT" && grep -q "the report names every paragraph a condensed Decision drops" "$EXTRACT"'
 
+echo "== Extract: Move 3b says what a note under an open task may be, and how to clear a wrap"
+# A rotation dry run refused over dated note bullets under open tasks,
+# and the remedy it named, reflow, refuses a checkbox run.
+check "Move 3b allows a note under an OPEN task in the completion note's form" \
+  'grep -q "A note under an OPEN task is allowed in the completion note.s form" "$EXTRACT"'
+check "Move 3b says the dry run lists each wrap and prices the rotation, and that reflow cannot join one" \
+  'grep -q "the dry run lists each by line number and still prints the would-be result" "$EXTRACT" && grep -q "since \`reflow\` refuses a run holding a checkbox line" "$EXTRACT" && ! grep -q "reflow it first" "$EXTRACT"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "SKILL-TEXT ACCEPTANCE: ALL CHECKS PASS"; else echo "SKILL-TEXT ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"

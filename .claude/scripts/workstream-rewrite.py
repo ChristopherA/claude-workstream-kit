@@ -156,7 +156,11 @@ and is false after is reported with both figures and refuses the run
 unless --allow-stale-claims; and the open count, gate count, STANDING
 count and open IDs are asserted identical. --write needs the tag to
 exist; a dry run does not, and says `TAG ABSENT` when it is missing. A file
-with wrapped open lines is refused as non-conforming. A Learning is
+with wrapped open lines is refused as non-conforming, each wrap listed
+by line while the rest of the run still reports, so a dry run prices
+the rotation; an indented note under a task -- a paragraph opening
+with a date or a status word, or indented bullets -- is not a wrap and
+stays or leaves with its task. A Learning is
 read whole, its indented follow-on paragraphs included, so it leaves
 or stays as one.
 
@@ -247,7 +251,7 @@ from workstream_state import (  # noqa: E402
     git, join_block, line_at, marker_counts, read_lines, section_bounds, sentence_span,
     split_sentences, strip_frontmatter, wrap, TASK_ID_FORM, GATE_ID_FORM,
     CROSS_REF_WS_RE, workstream_id, open_question, RESOLVED_MARK_RE,
-    learning_tail, with_learning_tails,
+    learning_tail, with_learning_tails, open_item_wraps, attach_item_notes,
     WS_TYPES, HomeRE, is_home, load_docs_homes,
 )
 
@@ -2467,7 +2471,7 @@ def rotate(path, lines, tag, date, keeps):
             live_text.extend(new)
         elif heading == '## Backlog':
             new = []
-            blocks = fold_blocks(body)
+            blocks = attach_item_notes(fold_blocks(body))
             consumed = 0
             pending_heading = None
             for bstart, kind, text, raw in blocks:
@@ -2816,18 +2820,10 @@ def cmd_rotate(args):
         return 1
     if tag_absent:
         print("TAG ABSENT %s: a dry run only; --write needs it, made on the commit the re-points land on" % tag)
-    # Non-conforming open lines cannot be carried line by line.
-    wrapped = 0
-    state = None
-    for l in old_lines:
-        if l.strip() == '' or ANY_HEADING_RE.match(l) or re.match(r'^ *(?:[-*+]|[0-9]+\.) ', l):
-            state = 'open' if TOTAL_OPEN_RE.match(l) else None
-            continue
-        if state == 'open':
-            wrapped += 1
-    if wrapped:
-        sys.stderr.write("%s: %d continuation line(s) under open items; the file is non-conforming, refusing\n" % (PROG, wrapped))
-        return 1
+    # A wrapped open line is non-conforming and refuses the write, but the
+    # run still computes and reports the rotation, so a dry run prices it:
+    # a refusal that printed only a count left the user to decide blind.
+    wraps = open_item_wraps(old_lines, TOTAL_OPEN_RE)
     try:
         new_lines, leaving, report = rotate(path, old_lines, tag, date, o['--keep'])
     except Refusal as e:
@@ -2848,22 +2844,7 @@ def cmd_rotate(args):
                          % (PROG, len(bare)))
         for b in bare:
             sys.stderr.write("  %s:%s bare %r: %s\n" % (b["file"], b["line"], b["needle"], b["sentence"]))
-    if hits:
-        sys.stderr.write("%s: %d reference(s) to a leaving block; refusing to write "
-                         "(line numbers index the files on disk; block = the block's first line)\n"
-                         % (PROG, len(hits)))
-        for h in hits:
-            sys.stderr.write("  %s:%s (block %s, %s) cites leaving %s %r: %s\n" % (
-                h["file"], h["line"], h["block"], h["scope"], h["leaving"], h["needle"], h["sentence"]))
-        return 1
     claims = stale_claims(old_lines, new_lines)
-    if claims:
-        for c in claims:
-            print("STALE CLAIM line %d: %s %d claimed, now %d: %s" % (
-                c["line"], c["section"], c["claimed"], c["now"], c["sentence"]))
-        if not o['--allow-stale-claims']:
-            sys.stderr.write("%s: %d claim(s) the rotation makes false; refusing without --allow-stale-claims\n" % (PROG, len(claims)))
-            return 1
     before, after = structure(old_lines), structure(new_lines)
     if before != after:
         sys.stderr.write("%s: structure not carried: %s -> %s; refusing\n" % (PROG, before, after))
@@ -2872,8 +2853,35 @@ def cmd_rotate(args):
     report += " open=%d gates=%d standing=%d bytes %d->%d" % (
         after['open'], after['gates'], after['standing'], len(text.encode('utf-8')), len(new.encode('utf-8')))
     # The fingerprint is not identical by design here (headings and done
-    # boxes leave), so the shared tail is not used.
+    # boxes leave), so the shared tail is not used. The report prints
+    # whether or not a refusal below stops the write: it is the would-be
+    # result, which a dry run exists to show.
     print(report)
+    for c in claims:
+        print("STALE CLAIM line %d: %s %d claimed, now %d: %s" % (
+            c["line"], c["section"], c["claimed"], c["now"], c["sentence"]))
+    refused = False
+    if hits:
+        sys.stderr.write("%s: %d reference(s) to a leaving block; refusing to write "
+                         "(line numbers index the files on disk; block = the block's first line)\n"
+                         % (PROG, len(hits)))
+        for h in hits:
+            sys.stderr.write("  %s:%s (block %s, %s) cites leaving %s %r: %s\n" % (
+                h["file"], h["line"], h["block"], h["scope"], h["leaving"], h["needle"], h["sentence"]))
+        refused = True
+    if claims and not o['--allow-stale-claims']:
+        sys.stderr.write("%s: %d claim(s) the rotation makes false; refusing without --allow-stale-claims\n" % (PROG, len(claims)))
+        refused = True
+    if wraps:
+        sys.stderr.write("%s: %d continuation line(s) wrap an open item's line; the file is non-conforming, "
+                         "refusing to write (join each onto its task line: reflow refuses a run holding a "
+                         "checkbox line; an indented note opening with a date or a status word is not a wrap)\n"
+                         % (PROG, len(wraps)))
+        for no, l in wraps:
+            sys.stderr.write("  line %d: %s\n" % (no, l.strip()[:160]))
+        refused = True
+    if refused:
+        return 1
     if new == text:
         print("NO CHANGE")
     elif o['--write']:
