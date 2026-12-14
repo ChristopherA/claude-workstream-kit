@@ -288,6 +288,11 @@ check "extract says a failing entry is left whole and the run goes on" \
 check "extract says decisions skips a sub-headed or corrected Decision and names what it drops" \
   'grep -q "a Decision holding a sub-heading or a later paragraph that corrects the one it keeps" "$EXTRACT" && grep -q "the report names every paragraph a condensed Decision drops" "$EXTRACT"'
 
+echo "== Rule: a superseded Decision archived at a tag is named by the tag"
+RULE="$KIT_DIR/.claude/rules/workstreams-rule.md"
+check "the supersession sentence names an archived Decision by its tag" \
+  'grep -q "so a stale decision never reads as current; one archived at a tag is named by it there (.D12 in ws/<name>.)\." "$RULE"'
+
 echo "== Status: a gate-side precondition is out of the hold pattern's scope"
 STATUS="$KIT_DIR/.claude/skills/workstream-status/SKILL.md"
 check "the records-are-data sentence names the gate-side precondition as out of scope" \
