@@ -192,6 +192,21 @@ check "decay lists DONE, the date and the hash, and not the tag's own date" \
   '[ "$(python3 "$SCRIPT" decay "$T/sip" | jq -r "(.workstreams // .)[0].status_in_path | join(\" \")")" = "DONE 2026-01-02 abc1234" ]'
 cd "$T"
 
+echo "== A phase the path names covers that phase's open tasks"
+# A review read 21 unnamed where one was: the path ordered whole phases
+# by their heading code or as "the XX tasks", and every task in them
+# counted as unnamed. Must-catch: a path naming #QA-1 and the QB phase,
+# with open #QB-1, #QB-2 and #QC-1, reports #QC-1 alone.
+for form in '#QA-1 (the first), then the build (QB), then release.' '#QA-1 (the first), then the QB tasks, then release.'; do
+  command rm -rf "$T/ph"; mkdir -p "$T/ph/.state/workstreams/project/p" && cd "$T/ph" && git init -q -b main && git config user.email f@example.invalid && git config user.name F && git config commit.gpgsign false
+  printf -- '## Backlog\n**Critical path.** %s It cites D12 (DX) in passing.\n\n### First (QA)\n- [ ] #QA-1: named\n\n### Build (QB)\n- [ ] #QB-1: in the phase\n- [ ] #QB-2: in the phase too\n\n### Other (QC)\n- [ ] #QC-1: nothing reaches it\n' "$form" > .state/workstreams/project/p/workstream.md
+  git add -A && git commit -q -m f
+  phq() { python3 "$SCRIPT" decay "$T/ph" | jq -r ".workstreams[0] | $1"; }
+  check "($form) unnamed_before holds only the task nothing reaches" '[ "$(phq ".unnamed_before.ids | join(\",\")")" = "#QC-1" ] && [ "$(phq ".unnamed_before.count")" = "1" ]'
+  check "($form) the phase's tasks are reported apart, the code named" '[ "$(phq ".covered_by_phase | join(\",\")")" = "#QB-1,#QB-2" ] && [ "$(phq ".phases_named | join(\",\")")" = "QB" ]'
+  cd "$T"
+done
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "DECAY ACCEPTANCE: ALL CHECKS PASS"; else echo "DECAY ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"

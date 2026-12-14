@@ -123,7 +123,11 @@ reported, with `minted_after` null rather than an empty list to review.
 Any edit to the paragraph re-baselines that compare, so a named path
 also reports `unnamed_before`: the open tasks minted at or before its
 last edit that it does not name, with the edit's time -- a zero
-`minted_since` after an edit is not a path followed.
+`minted_since` after an edit is not a path followed. A phase the path
+names, by its heading code `(XX)` or as `the XX tasks`, names that
+phase's open tasks: they are listed in `covered_by_phase`, the codes in
+`phases_named`, and leave `unnamed_before`, which holds only the tasks
+nothing in the path reaches.
 `status_in_path` lists the status a path holds against the rule's
 ORDER ONLY: each checkbox mark, DONE, date (a tag's own date aside)
 and commit hash in it, read whether or not the file is measurable.
@@ -1744,7 +1748,7 @@ def decay(root):
         # tree's `minted_since: 0` stood as proof a fix had worked.
         entry = {"path": rel, "critical_path": None, "unmeasurable": None,
                  "shape": None, "minted_since": None, "minted_after": None,
-                 "unnamed_before": None, "open_tasks": 0, "unparsable_ids": [],
+                 "unnamed_before": None, "phases_named": None, "covered_by_phase": None, "open_tasks": 0, "unparsable_ids": [],
                  "status_in_path": []}
         # The open count is a fact about the file, reported whether or
         # not a paragraph exists to compare against: a file with seven
@@ -1805,6 +1809,17 @@ def decay(root):
         # not read the next zero as a path followed.
         entry["unnamed_before"] = {"paragraph_edited": newest, "count": 0, "ids": []} if named else None
         named_set = set(named)
+        # A path that names a PHASE -- its heading code, `(XX)`, or `the XX
+        # tasks` -- names that phase's open tasks: a review read 21
+        # unnamed where one was, the rest reached by a phase the path
+        # ordered. Only a code some open task carries counts, so a `(D12)`
+        # or an acronym in parentheses names nothing. Those tasks are
+        # reported apart, `covered_by_phase`, and leave `unnamed_before`.
+        open_codes = {oid[1:].rsplit('-', 1)[0] for oid in open_ids}
+        cp_plain = blank_strikes(cp_text)
+        phases = sorted({a or b for a, b in PATH_PHASE_RE.findall(cp_plain)} & open_codes)
+        entry["phases_named"] = phases if named else None
+        entry["covered_by_phase"] = [] if named else None
         for oid in open_ids:
             minted = mint_time(root, rel, oid)
             if minted is not None and minted > newest:
@@ -1812,11 +1827,17 @@ def decay(root):
                 if named:
                     entry["minted_after"].append({"id": oid, "mint_time": minted,
                                                   "after_by_seconds": minted - newest})
+            elif minted is not None and named and oid not in named_set \
+                    and oid[1:].rsplit('-', 1)[0] in phases:
+                entry["covered_by_phase"].append(oid)
             elif minted is not None and named and oid not in named_set:
                 entry["unnamed_before"]["count"] += 1
                 entry["unnamed_before"]["ids"].append(oid)
         result.append(entry)
     return {"workstreams": result}
+
+
+PATH_PHASE_RE = re.compile(r'\(([A-Z][A-Z0-9]{0,3})\)|\bthe ([A-Z][A-Z0-9]{0,3}) tasks\b')
 
 
 def cmd_decay(args):
