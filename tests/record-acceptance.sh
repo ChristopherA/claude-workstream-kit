@@ -515,6 +515,18 @@ printf -- '## Deletion Criteria\n- [ ] STANDING: the inbox stays empty -- HOLDS 
 check "control: a real STANDING criterion followed by a comment still scores, and a two-line comment is dropped whole" \
   '[ "$(python3 "$SCRIPT" "$T/tmpl2" | jq -r ".workstreams[0].deletion_criteria | \"\\(.standing) \\(.standing_oldest_holds) \\(.open) \\(.wrapped)\"")" = "1 2026-02-02 1 0" ]'
 
+echo "== The critical path is read whole: a numbered order under a lead paragraph"
+# A path that opens with a resequencing paragraph and puts the order in a
+# numbered list below it was recorded as the lead paragraph alone.
+mkdir -p "$T/cpath/.state/workstreams/project/h" "$T/cpath/.state/workstreams/project/p"
+printf -- '## Backlog\n### Critical path\n\nResequenced 2026-01-01 by the review.\n\nWhy it changed.\n\n1. #QH-2 (the second task) first.\n2. #QH-1 (the first task) next.\n\n### Build (QH)\n- [ ] #QH-1: a task\n- [ ] #QH-2: another task\n' > "$T/cpath/.state/workstreams/project/h/workstream.md"
+printf -- '## Backlog\n**Critical path.** The working order:\n1. #QP-2 (the second task).\n2. #QP-1 (the first task).\n\n### Build (QP)\n- [ ] #QP-1: a task\n- [ ] #QP-2: another task\n' > "$T/cpath/.state/workstreams/project/p/workstream.md"
+cq() { python3 "$SCRIPT" "$T/cpath" | jq -r ".workstreams[] | select(.path | endswith(\"project/$1/workstream.md\")) | .critical_path"; }
+check "heading form: the path carries the lead paragraph, the paragraph after it and the numbered order" \
+  'cq h | grep -q "^Resequenced 2026-01-01 by the review. Why it changed. 1. #QH-2 (the second task) first. 2. #QH-1 (the first task) next.$"'
+check "paragraph form: the path carries the numbered order under the lead, and stops at the phase heading" \
+  '[ "$(cq p)" = "**Critical path.** The working order: 1. #QP-2 (the second task). 2. #QP-1 (the first task)." ]'
+
 echo "== A criterion failing at its newest stamp is reported whatever its checkbox"
 # A ticked criterion stamped FAILS twice read as standing_breached: 0,
 # since only open STANDING lines were read.

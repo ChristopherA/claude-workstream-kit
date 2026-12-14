@@ -320,20 +320,45 @@ def cross_ref_matches(start_no, raw):
     return out
 
 
+def _join_run(run):
+    """(text, start, raw) for consecutive fold_blocks entries, the blank
+    lines between them restored so raw is one contiguous span."""
+    text = ' '.join(r[2] for r in run)
+    raw = []
+    for k, (start, _kind, _text, braw) in enumerate(run):
+        if k:
+            prev = run[k - 1]
+            raw.extend([''] * (start - (prev[0] + len(prev[3]))))
+        raw.extend(braw)
+    return text, run[0][0], raw
+
+
 def critical_path_field(blocks):
-    """The critical-path paragraph: the block beginning `**Critical path`,
-    or the first paragraph under a heading naming the critical path.
+    """The critical path WHOLE: the paragraph beginning `**Critical path`
+    with any list items directly after it, or everything under a heading
+    naming the critical path up to the next heading. A path whose order
+    is a numbered list under a lead paragraph -- `Resequenced ... by
+    /workstream-review`, then `1.`, `2.` -- was read as the lead
+    paragraph alone, and every check reading the order saw none.
     Returns (joined_text, start_line_no, raw_lines) or ("not found", None, [])."""
-    for start, kind, text, raw in blocks:
+    for idx, (start, kind, text, raw) in enumerate(blocks):
         if kind != 'heading' and text.startswith('**Critical path'):
-            return text, start, raw
+            run = [blocks[idx]]
+            for nb in blocks[idx + 1:]:
+                if nb[1] != 'item' or CHECKBOX_RE.match(nb[3][0]):
+                    break
+                run.append(nb)
+            return _join_run(run)
     heading_re = re.compile(r'^#{2,6}\s+Critical path\b', re.IGNORECASE)
     for idx, (start, kind, text, _raw) in enumerate(blocks):
         if kind == 'heading' and heading_re.match(text):
-            for nstart, nkind, ntext, nraw in blocks[idx + 1:]:
-                if nkind == 'heading':
+            run = []
+            for nb in blocks[idx + 1:]:
+                if nb[1] == 'heading':
                     break
-                return ntext, nstart, nraw
+                run.append(nb)
+            if run:
+                return _join_run(run)
             break
     return "not found", None, []
 
@@ -1084,7 +1109,10 @@ def live_blocks(lines):
         elif sec == '## Deletion Criteria' and DELETION_OPEN_RE.match(raw[0]):
             out.append((start, raw))
     if cp_line is not None:
-        out.append((cp_line, cp_raw))
+        # The path is read whole, so its span can hold several paragraphs;
+        # each is its own block here, so no context runs across a break.
+        for k, (s, _k, _t, raw) in enumerate(fold_blocks(cp_raw)):
+            out.append((cp_line + s - 1, raw))
     out.sort(key=lambda b: b[0])
     return out
 
