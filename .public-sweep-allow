@@ -118,6 +118,15 @@
 ^\.claude/scripts/workstream-record\.py:[0-9]+:.*#(G-(BD|QG)|(BD|OL|QG)-[0-9]+[a-z]?)\b
 ^commit [0-9a-f]+:[0-9]+:.*so #BD-1 does not hit #BD-10 or #BD-1a\b
 
+# The suites of the batch after 0.11.13: fixture workstreams under their own
+# phase codes -- dated tasks in fires, homes and pointer lines in refs, an
+# added open task in rotate (whose earlier fixture code PP a hunk header
+# quotes), and the git suite's review fixture path.
+^tests/fires-acceptance\.sh:[0-9]+:.*#(DA-[0-9]+|G-DA)\b
+^tests/refs-acceptance\.sh:[0-9]+:.*#(RT|CX|WV|QH|MV)-[0-9]+\b
+^tests/rotate-acceptance\.sh:[0-9]+:.*#(CM|PP)-[0-9]+\b
+^tests/git-acceptance\.sh:[0-9]+:.*\.state/workstreams/feature/\$1/workstream\.md
+
 # This file's own entries quote the identifiers they exempt, so a diff that adds
 # or edits one reports every string it names. Exempted by SHAPE: a line of this
 # file whose content begins with `^`, the anchor every entry starts with, or
