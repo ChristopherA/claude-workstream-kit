@@ -120,6 +120,15 @@ check "--text prints one line per file with the distinct ids" 'grep -q "^\.state
 check "--stdin reads a draft: the quoted form passes, the bare id is listed" \
   '[ "$(printf "#G-QG \"the kit gate\" stands; #QG-1 too.\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "1" ]'
 check "--stdin --text prints nothing on a glossed draft" '[ -z "$(printf "#QG-1 (the first) stands.\n" | python3 "$SCRIPT" bare-ids --stdin --text)" ]'
+# Empty input is a sweep error, not a clean draft: it used to print
+# total 0 and exit 0, the same as a draft with no bare id.
+rc=0; printf '' | python3 "$SCRIPT" bare-ids --stdin >"$T/empty.out" 2>"$T/empty.err" || rc=$?
+check "--stdin on empty input exits 2, naming the empty input on stderr, printing no result" \
+  '[ "$rc" -eq 2 ] && grep -q "read no text" "$T/empty.err" && [ ! -s "$T/empty.out" ]'
+rc=0; printf ' \n\t\n' | python3 "$SCRIPT" bare-ids --stdin --text >/dev/null 2>"$T/empty.err" || rc=$?
+check "--stdin on whitespace-only input exits 2 too" '[ "$rc" -eq 2 ] && grep -q "read no text" "$T/empty.err"'
+rc=0; printf "#QG-1 (the first) stands.\n" | python3 "$SCRIPT" bare-ids --stdin >/dev/null 2>&1 || rc=$?
+check "control: a glossed draft still exits 0" '[ "$rc" -eq 0 ]'
 check "a fenced block is exempt" '[ "$(printf "text\n\`\`\`\n- [ ] #QG-1: quoted line naming #QG-2\n\`\`\`\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "0" ]'
 check "an id glossing an id does not count" '[ "$(printf "see (#QG-2) here\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "1" ]'
 check "a backticked home between id and gloss passes, a task id and a Decision id alike" '[ "$(printf "#QX-3 in \`project/tier\` (the split) and D12 at \`ws/tier-2026-01-01\` (the call)\n" | python3 "$SCRIPT" bare-ids --stdin | jq -r .total)" = "0" ]'

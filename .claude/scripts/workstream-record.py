@@ -179,7 +179,8 @@ task blocks, unresolved Open Questions and open or STANDING criteria
 and Decisions are frozen provenance and are not read. With --stdin it
 reads a draft (a status statement, a message) instead, so a skill can
 check its own text before delivery; a leading block of flat
-frontmatter, `key: value` lines, is skipped there as in ACTIVE.md.
+frontmatter, `key: value` lines, is skipped there as in ACTIVE.md;
+empty or whitespace-only input exits 2, since nothing was checked.
 Exempt everywhere: the line that defines the ID, code spans and fenced
 blocks, struck spans.
 Lists every bare mention with file, line and context; --text prints one
@@ -2066,7 +2067,14 @@ def cmd_bare_ids(args):
     if from_stdin:
         if rest:
             usage("bare-ids --stdin takes no project root")
-        result = bare_ids_stdin(sys.stdin.read())
+        text = sys.stdin.read()
+        # An empty draft is not a clean one: a pipeline that fed nothing
+        # printed `total: 0` and exited 0, exactly a glossed draft's result.
+        if not text.strip():
+            sys.stderr.write("%s: bare-ids --stdin read no text (empty or whitespace-only input); "
+                             "nothing was checked\n" % PROG)
+            return 2
+        result = bare_ids_stdin(text)
     else:
         if len(rest) != 1:
             usage("bare-ids takes exactly one project root, or --stdin")
