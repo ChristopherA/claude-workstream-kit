@@ -159,7 +159,10 @@ line it sits at: `HOLDS <date>`, or a breach, `FAILS <date>` (`DOES
 NOT HOLD <date>` and `NO LONGER HOLDS <date>` read the same), and a
 breach at least as new as the newest HOLDS is a breach. A criterion
 whose newest stamp is `UNESTABLISHED <date>` has never held, and fires
-nothing: the backlog makes it true, not a drain. A paused workstream is
+nothing: the backlog makes it true, not a drain. Any other criterion --
+ticked, or open and not STANDING -- whose newest stamp is a breach
+fires as failing at its newest stamp, its checkbox named, since a tick
+says when it was met and the stamp says what the last check found. A paused workstream is
 still measured: the exposed case is the one nobody reads. Prints one
 text line per workstream for the session-start hook, JSON with --json.
 It says what fires, never who should run the drain.
@@ -746,6 +749,21 @@ def build_workstream_record(path, rel_path):
             never += 1
         if breach:
             breaches.append({"date": breach, "text": text[:160]})
+    # Every OTHER criterion whose newest stamp is a breach: a ticked one,
+    # STANDING or not, and an open ordinary one. A ticked criterion
+    # stamped FAILS twice read as `standing_breached: 0`, since only open
+    # STANDING lines were read; a checkbox says when it was ticked, the
+    # newest stamp says what the last check found.
+    failing = []
+    for text, _r in crit_blocks:
+        checked = bool(DELETION_DONE_RE.match(text))
+        if not checked and not DELETION_OPEN_RE.match(text):
+            continue
+        if not checked and 'STANDING' in text:
+            continue
+        _latest, breach = standing_state(text)
+        if breach:
+            failing.append({"date": breach, "checked": checked, "text": text[:160]})
 
     open_cont, done_cont = continuation_counts(lines)
 
@@ -774,6 +792,7 @@ def build_workstream_record(path, rel_path):
             "standing_never_rechecked": never,
             "standing_breached": len(breaches),
             "standing_breaches": breaches,
+            "failing": failing,
             "standing_unestablished": len(unestablished),
             "standing_unestablished_criteria": unestablished,
             "wrapped": wrapped_criteria,
@@ -1918,6 +1937,11 @@ def fires(root, only=None, interval_days=30):
             symptoms.append({"symptom": "STANDING criteria breached at the last re-check",
                              "detail": "%d, %s" % (dc["standing_breached"],
                                                    ", ".join("FAILS %s" % b["date"] for b in dc["standing_breaches"]))})
+        if dc["failing"]:
+            symptoms.append({"symptom": "criteria failing at their newest stamp",
+                             "detail": "%d, %s" % (len(dc["failing"]), ", ".join(
+                                 "FAILS %s (%s)" % (b["date"], "ticked" if b["checked"] else "open")
+                                 for b in dc["failing"]))})
         if dc["standing_oldest_holds"]:
             try:
                 oldest = datetime.date.fromisoformat(dc["standing_oldest_holds"])

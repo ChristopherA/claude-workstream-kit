@@ -80,6 +80,33 @@ count_criteria() {
 # the present time of day, and an age in whole days came out n or n-1 from
 # run to run, by whether a second ticked between the two clock reads.
 date_epoch() { date -j -f '%Y-%m-%d %H:%M:%S' "$1 00:00:00" +%s 2>/dev/null || date -d "$1" +%s 2>/dev/null || echo "$NOW_S"; }
+# Every OTHER criterion line -- ticked, or open and not STANDING --
+# whose newest stamp is a breach, the reading of workstream-record.py's
+# deletion_criteria.failing: a ticked criterion stamped FAILS read as
+# healthy, since only open STANDING lines were read.
+failing_summary() {
+  _f=$(awk '/^## Deletion Criteria/ {f=1; next} /^## / {f=0}
+    f && (/^ *- \[[xX]\]/ || (/^ *- \[ \]/ && !/STANDING/))' "$1" | awk '
+    function newest(re,   d, best) {
+      best = ""
+      while (match(s, re)) {
+        d = substr(s, RSTART + RLENGTH - 10, 10)
+        if (d > best) best = d
+        s = substr(s, 1, RSTART - 1) " " substr(s, RSTART + RLENGTH)
+      }
+      return best
+    }
+    {
+      D = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]"
+      s = $0
+      b = newest("(FAILS|DOES NOT HOLD|NO LONGER HOLDS) " D)
+      h = newest("HOLDS " D)
+      if (b != "" && b >= h) n++
+    }
+    END { print n + 0 }')
+  [ "${_f:-0}" -gt 0 ] && printf ', %s other criteria failing at their newest stamp' "$_f"
+  return 0
+}
 standing_summary() {
   _lines=$(awk '/^## Deletion Criteria/ {f=1; next} /^## / {f=0} f && /^ *- \[ \]/ && /STANDING/' "$1")
   [ -n "$_lines" ] || return 0
@@ -230,7 +257,7 @@ if [ -n "${WS:-}" ] && [ "$WS" != "none" ]; then
     GATES=$(count_gates "$WS_FILE")
     CRIT=$(count_criteria "$WS_FILE")
     STATUS=$(frontmatter_value "$WS_FILE" status)
-    echo "Active workstream: $WS (status: $STATUS, open tasks: $OPEN, open gates: $GATES, unmet criteria: $CRIT$(standing_summary "$WS_FILE"))"
+    echo "Active workstream: $WS (status: $STATUS, open tasks: $OPEN, open gates: $GATES, unmet criteria: $CRIT$(standing_summary "$WS_FILE")$(failing_summary "$WS_FILE"))"
 
     # Size: a completion note is one line however long it runs, so line count
     # understates reading cost. Warn on bytes, well before a single read fails.

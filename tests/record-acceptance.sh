@@ -515,6 +515,18 @@ printf -- '## Deletion Criteria\n- [ ] STANDING: the inbox stays empty -- HOLDS 
 check "control: a real STANDING criterion followed by a comment still scores, and a two-line comment is dropped whole" \
   '[ "$(python3 "$SCRIPT" "$T/tmpl2" | jq -r ".workstreams[0].deletion_criteria | \"\\(.standing) \\(.standing_oldest_holds) \\(.open) \\(.wrapped)\"")" = "1 2026-02-02 1 0" ]'
 
+echo "== A criterion failing at its newest stamp is reported whatever its checkbox"
+# A ticked criterion stamped FAILS twice read as standing_breached: 0,
+# since only open STANDING lines were read.
+mkdir -p "$T/failing/.state/workstreams/project/f"
+printf -- '## Deletion Criteria\n- [x] The docs are published -- FAILS 2026-03-03, FAILS 2026-02-02\n- [x] The suite passes -- HOLDS 2026-03-03, FAILS 2026-01-01\n- [ ] The inbox is empty -- FAILS 2026-03-04\n- [ ] STANDING: the tree is clean -- FAILS 2026-03-05\n' > "$T/failing/.state/workstreams/project/f/workstream.md"
+fq() { python3 "$SCRIPT" "$T/failing" | jq -r ".workstreams[0].deletion_criteria | $1"; }
+check "failing lists the ticked FAILS criterion and the open ordinary one, not the recovered one or the STANDING one" \
+  '[ "$(fq "[.failing[] | \"\\(.date) \\(.checked)\"] | join(\",\")")" = "2026-03-03 true,2026-03-04 false" ]'
+check "the open STANDING breach is still reported where it was, once" '[ "$(fq ".standing_breached")" = "1" ]'
+check "fires names the failing criteria with their checkboxes" \
+  'python3 "$SCRIPT" fires "$T/failing" | grep -q "criteria failing at their newest stamp 2, FAILS 2026-03-03 (ticked), FAILS 2026-03-04 (open)"'
+
 echo "== STANDING stamps: the newest date wins in either order, and a breach is a re-check"
 # One criterion per shape, each in its own workstream so each field reads
 # one criterion. Re-measured by writing the markers into criteria and

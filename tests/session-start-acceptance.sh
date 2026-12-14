@@ -179,6 +179,12 @@ sed "s/^- \[ \] STANDING: the inbox stays empty -- HOLDS \(.*\)\$/- [ ] STANDING
 mv "$T/a.tmp" "$T/.state/workstreams/project/alpha/workstream.md"
 check "a line whose newest stamp is FAILS is reported breached beside the age" \
   "CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -q 'standing: 2 (oldest re-check 0d ago, 1 breached at the last re-check)'"
+# A ticked criterion whose newest stamp is FAILS: counted on the same line.
+printf -- '- [x] The docs are published -- FAILS %s, HOLDS 2020-01-01\n' "$(date +%Y-%m-%d)" >> "$T/.state/workstreams/project/alpha/workstream.md"
+check "a ticked criterion whose newest stamp is FAILS is reported failing" \
+  "CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -q '1 breached at the last re-check), 1 other criteria failing at their newest stamp)'"
+sed '/^- \[x\] The docs are published -- FAILS/d' "$T/.state/workstreams/project/alpha/workstream.md" > "$T/a.tmp"
+mv "$T/a.tmp" "$T/.state/workstreams/project/alpha/workstream.md"
 # Restore the line: the checks below read alpha as healthy.
 sed "s/^- \[ \] STANDING: the inbox stays empty -- FAILS $(date +%Y-%m-%d), HOLDS \(.*\)\$/- [ ] STANDING: the inbox stays empty -- HOLDS \1/" \
   "$T/.state/workstreams/project/alpha/workstream.md" > "$T/a.tmp"
