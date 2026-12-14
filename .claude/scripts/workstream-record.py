@@ -162,7 +162,13 @@ whose newest stamp is `UNESTABLISHED <date>` has never held, and fires
 nothing: the backlog makes it true, not a drain. Any other criterion --
 ticked, or open and not STANDING -- whose newest stamp is a breach
 fires as failing at its newest stamp, its checkbox named, since a tick
-says when it was met and the stamp says what the last check found. A paused workstream is
+says when it was met and the stamp says what the last check found.
+A deferred Learning (QUEUED, DEFERRED, PENDING) fires when it waits on
+nothing live: every task its deferral names -- in the marker's own
+sentence, else anywhere in the entry -- is ticked or sits in a paused
+or done workstream, or it names no task at all; and while the
+workstream reads as closing, every deferred Learning fires, to be
+routed before the file is archived. A paused workstream is
 still measured: the exposed case is the one nobody reads. Prints one
 text line per workstream for the session-start hook, JSON with --json.
 It says what fires, never who should run the drain.
@@ -214,6 +220,7 @@ from workstream_state import (  # noqa: E402
     bare_ids, blank_fences, purpose_paragraphs_for_gloss, TASK_ID_FORM, GATE_ID_FORM, PROJECT_HOME,
     without_comments, open_question, misplaced_markers, HTML_COMMENT_RE,
     CHECKBOX_HASH_RE, BREACH_RE, standing_state, ENTRY_FORMS, open_item_wraps,
+    DEFERRED_RE, DEFERRED_DATED_RE,
     UNESTABLISHED_RE, standing_unestablished,
     WS_TYPES, HomeRE,
 )
@@ -1878,10 +1885,124 @@ def severed_sentences(lines):
     return out
 
 
+class HostIndex:
+    """Every task and gate ID under a project root, by workstream, with
+    its checkbox state, and each workstream's frontmatter status -- read
+    once per run, so a deferral or an Open Question can be checked
+    against the task it waits on."""
+
+    def __init__(self, root):
+        self.tasks = {}
+        self.status = {}
+        for path, _rel in find_workstreams(root):
+            wid = workstream_id(path)
+            lines = read_lines(path)
+            self.status[wid] = next((l.split(':', 1)[1].strip() for l in lines[:12]
+                                     if l.startswith('status:')), None)
+            for l in lines:
+                m = CHECKBOX_ID_RE.match(l)
+                if m:
+                    self.tasks[(wid, m.group(2))] = (m.group(1) != ' ')
+
+
+def host_findings(index, wid, sentence):
+    """(ids_named, findings) for the task IDs a sentence names: each
+    ID's home is the workstream written after it and before the next ID
+    (`#X-2 in feature/y`), else this workstream; an ID whose home is
+    another project's (`proj's feature/y`) or a tag is out of reach and
+    skipped. findings: (id, home, 'checked' | 'paused' | 'done' |
+    'live' | 'unknown'), 'unknown' for an ID out of reach or not held by
+    its home -- it may be another project's with no home written."""
+    ids = list(TASK_ID_RE.finditer(sentence))
+    out = []
+    for k, m in enumerate(ids):
+        tail = sentence[m.end():ids[k + 1].start() if k + 1 < len(ids) else len(sentence)]
+        hm = _WS_RE.search(tail)
+        home = wid
+        if hm:
+            if "'s " in tail[:hm.start()] or CROSS_REF_TAG_RE.search(tail[:hm.start()]):
+                out.append((m.group(0), None, 'unknown'))
+                continue
+            home = hm.group(0)
+        elif CROSS_REF_TAG_RE.search(tail[:40]):
+            out.append((m.group(0), None, 'unknown'))
+            continue
+        key = (home, m.group(0))
+        if key not in index.tasks:
+            out.append((m.group(0), home, 'unknown'))
+        elif index.tasks[key]:
+            out.append((m.group(0), home, 'checked'))
+        elif index.status.get(home) in ('paused', 'done'):
+            out.append((m.group(0), home, index.status[home]))
+        else:
+            out.append((m.group(0), home, 'live'))
+    return len(ids), out
+
+
+def dead_hosts(index, wid, text):
+    """(named, dead): whether `text` names any task, and the non-live
+    findings when EVERY task it names resolves and none is live -- one
+    live or unresolvable host keeps the entry quiet, since it may be
+    what the entry waits on."""
+    n, found = host_findings(index, wid, text)
+    if n == 0:
+        return False, []
+    if any(why in ('live', 'unknown') for _i, _h, why in found):
+        return True, []
+    return True, found
+
+
+def deferred_sentence(text):
+    """The sentence of the LAST deferred marker in a Learning block's
+    text -- the one that decides a deferred disposition -- or None."""
+    body = text[2:] if text.startswith('- ') else text
+    body = blank_strikes(body.strip())
+    pos = sorted({m.start() for m in marker_counts(body, DEFERRED_RE)}
+                 | {m.start() for m in DEFERRED_DATED_RE.finditer(body)})
+    if not pos:
+        return None
+    s, e = sentence_span(body, pos[-1])
+    return body[s:e]
+
+
+def deferral_flags(index, wid, deferred):
+    """[(learning_id, reason)] for the deferred Learnings whose deferral
+    no longer waits on anything live: the host task is ticked, or its
+    workstream is paused or done, or the deferral names no task at all.
+    Ten deferred Learnings read clean in one file, eight of them queued
+    for three months on a task ticked the day they were written."""
+    out = []
+    for text in deferred:
+        lm = LEARNING_RE.match(text[2:] if text.startswith('- ') else text) or LEARNING_RE.match(text)
+        lid = 'L' + lm.group(1) if lm else '?'
+        sent = deferred_sentence(text)
+        if sent is None:
+            continue
+        # The marker's own sentence first; a deferral written as a short
+        # sentence of its own (`QUEUED 2026-11-19.`) names its host
+        # earlier in the entry, so the whole entry is read then.
+        named, found = dead_hosts(index, wid, sent)
+        if named:
+            if found:
+                out.append((lid, '; '.join(
+                    '%s%s %s' % (tid, '' if home == wid else ' in ' + home,
+                                 'is ticked' if why == 'checked' else 'sits in a %s workstream' % why)
+                    for tid, home, why in found)))
+            continue
+        named, found = dead_hosts(index, wid, text)
+        if not named:
+            out.append((lid, 'names no task'))
+        elif found:
+            out.append((lid, 'its deferral names no task, and every task the entry names is closed: %s'
+                        % ', '.join(tid for tid, _h, _w in found)))
+    return out
+
+
 def fires(root, only=None, interval_days=30):
     import datetime
     today = datetime.date.today()
     out = []
+    index = None
     for path, rel in find_workstreams(root):
         wid = workstream_id(path)
         if only and wid != only:
@@ -1891,6 +2012,20 @@ def fires(root, only=None, interval_days=30):
         n = len(rec["learnings"]["undispositioned"])
         if n:
             symptoms.append({"symptom": "undispositioned Learnings", "detail": str(n)})
+        if rec["learnings"]["deferred"]:
+            if index is None:
+                index = HostIndex(root)
+            flags = deferral_flags(index, wid, rec["learnings"]["deferred"])
+            if flags:
+                symptoms.append({"symptom": "deferred Learnings waiting on nothing live",
+                                 "detail": ", ".join("%s (%s)" % f for f in flags)})
+            if rec["closing"]:
+                ids = []
+                for text in rec["learnings"]["deferred"]:
+                    lm = LEARNING_RE.match(text)
+                    ids.append('L' + lm.group(1) if lm else '?')
+                symptoms.append({"symptom": "deferred Learnings in a closing workstream",
+                                 "detail": "%d (%s): route each before the file is archived" % (len(ids), ", ".join(ids))})
         mis = rec["learnings"]["misplaced_markers"]
         if mis:
             # A dated marker word mid-sentence: the rule's letter met,

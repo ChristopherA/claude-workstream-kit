@@ -203,6 +203,69 @@ check "the hook's SIZE line for clcrit says the workstream is closing and not to
 check "the hook's SIZE line for plain and for the maintain workstream still says drain" \
   'grep -q "Drain it with /workstream-extract" "$C/size-plain.txt" && grep -q "Drain it with /workstream-extract" "$C/size-never.txt"'
 
+echo "== A deferred Learning is checked against what it waits on"
+# Ten deferred Learnings in one file read clean, eight of them queued for
+# a task ticked the day they were written; one held for a task in a
+# paused workstream. Each shape gets its own entry; L5 and L6 are the
+# controls that must stay quiet.
+H="$T/hosts"
+mkdir -p "$H/.state/workstreams/feature/d" "$H/.state/workstreams/feature/p" "$H/.state/workstreams/feature/c"
+cat > "$H/.state/workstreams/feature/p/workstream.md" <<'FIX'
+---
+name: p
+type: feature
+status: paused
+---
+## Backlog
+### Build (QP)
+- [ ] #QP-1: a task in a paused workstream
+- [x] #QP-2: a ticked task elsewhere
+FIX
+cat > "$H/.state/workstreams/feature/d/workstream.md" <<'FIX'
+---
+name: d
+type: feature
+status: active
+---
+## Backlog
+### Build (QD)
+- [x] #QD-1: a ticked task here
+- [ ] #QD-2: an open task here
+
+## Learnings
+- L1 (2026-01-01): Waits on a ticked task. QUEUED 2026-01-02 for #QD-1 (the ticked one).
+- L2 (2026-01-01): Waits on a paused workstream. QUEUED 2026-01-02 for #QP-1 in feature/p (the paused one).
+- L3 (2026-01-01): Waits on nothing. QUEUED 2026-01-02.
+- L4 (2026-01-01): Found at #QP-2 in feature/p (provenance). PENDING 2026-01-02: awaits the user's go.
+- L5 (2026-01-01): Waits on a live task. QUEUED 2026-01-02 for #QD-2 (the open one).
+- L6 (2026-01-01): Its host is named earlier. Target: #QD-2 (the open one). QUEUED 2026-01-02.
+FIX
+cat > "$H/.state/workstreams/feature/c/workstream.md" <<'FIX'
+---
+name: c
+type: feature
+status: active
+---
+## Backlog
+### Completion (CL)
+- [ ] #CL-1: close the workstream
+
+## Learnings
+- L1 (2026-01-01): Held to the end. QUEUED 2026-01-02 for #CL-1 (the closure).
+
+## Deletion Criteria
+- [x] A condition met.
+FIX
+hline() { python3 "$SCRIPT" fires "$H" | grep "^$1:"; }
+check "a deferral whose host is ticked fires, naming the task" 'hline feature/d | grep -q "L1 (#QD-1 is ticked)"'
+check "a deferral whose host sits in a paused workstream fires, naming the home" 'hline feature/d | grep -q "L2 (#QP-1 in feature/p sits in a paused workstream)"'
+check "a deferral naming no task fires" 'hline feature/d | grep -q "L3 (names no task)"'
+check "a deferral naming no task, its entry citing only a closed task, says so" \
+  'hline feature/d | grep -q "L4 (its deferral names no task, and every task the entry names is closed: #QP-2)"'
+check "controls: a live host, in the marker sentence or earlier in the entry, stays quiet" '! hline feature/d | grep -q "L5 (\|L6 ("'
+check "a closing workstream lists every deferred Learning to route" \
+  'hline feature/c | grep -q "deferred Learnings in a closing workstream 1 (L1): route each before the file is archived"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "FIRES ACCEPTANCE: ALL CHECKS PASS"; else echo "FIRES ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
