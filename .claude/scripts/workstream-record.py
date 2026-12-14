@@ -144,7 +144,13 @@ whether the tag ref is on the remote. The remote listing is the one
 network call, taken only under --tags.
 
 `fires` is the extract skill's firing symptoms as one verdict per
-workstream, each symptom named: undispositioned Learnings, and among
+workstream, each symptom named -- and one symptom that is not a drain:
+open tasks dated ahead, every open task or gate whose block names a
+FUTURE date after `before` or `by` (`re-auth the keys before
+2026-12-25`), nearest first, since a hard date sits on neither the
+critical path nor ACTIVE.md's Next unless someone reads every open
+line; past dates are provenance and are not read. The drain symptoms:
+undispositioned Learnings, and among
 them a probable misplaced marker (a marker word with its date straight
 after it, standing mid-sentence, so the entry scores open), a completed
 phase, an open task line outside ## Backlog (appended after the
@@ -2118,6 +2124,44 @@ def question_flags(index, lines):
     return out
 
 
+DATED_OPEN_RE = re.compile(r'^ *- \[ \] (#[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]+)(?![\w-])')
+DATE_AFTER_RE = re.compile(r'\b(?:before|by)\b[^.;\n]{0,40}?\b([0-9]{4}-[0-9]{2}-[0-9]{2})\b', re.I)
+
+
+def dated_open_tasks(lines, today):
+    """[(date, id)] for every open task or gate in ## Backlog whose block
+    -- the line and its indented note lines -- names a date after today
+    following `before` or `by`, its nearest such date, nearest first."""
+    import datetime
+    out = []
+    bounds = section_bounds(lines, 'Backlog')
+    if not bounds:
+        return out
+    lo, hi = bounds
+    i = lo
+    while i < hi:
+        m = DATED_OPEN_RE.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        j = i + 1
+        while j < hi and lines[j].startswith('  ') and not lines[j].lstrip().startswith('- ['):
+            j += 1
+        text = ' '.join(l.strip() for l in lines[i:j])
+        dates = []
+        for d in DATE_AFTER_RE.finditer(blank_strikes(text)):
+            try:
+                dt = datetime.date.fromisoformat(d.group(1))
+            except ValueError:
+                continue
+            if dt > today:
+                dates.append(dt)
+        if dates:
+            out.append((min(dates), m.group(1)))
+        i = j
+    return sorted(out)
+
+
 def fires(root, only=None, interval_days=30):
     import datetime
     today = datetime.date.today()
@@ -2211,6 +2255,11 @@ def fires(root, only=None, interval_days=30):
                                      "detail": "oldest re-check %s, %d days" % (dc["standing_oldest_holds"], age)})
             except ValueError:
                 pass
+        dated = dated_open_tasks(read_lines(path), today)
+        if dated:
+            symptoms.append({"symptom": "open tasks dated ahead",
+                             "detail": ", ".join("%s by %s (%dd)" % (ident, dt.isoformat(), (dt - today).days)
+                                                 for dt, ident in dated)})
         out.append({"workstream": wid, "path": rel, "symptoms": symptoms})
     return {"threshold_bytes": SIZE_BYTES, "interval_days": interval_days, "workstreams": out}
 

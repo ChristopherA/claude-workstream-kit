@@ -433,7 +433,10 @@ fi
 # The drain's symptoms, one line per workstream that fires, from the
 # record script's `fires` sub-command -- undispositioned Learnings, a
 # completed phase, size, a notes.md, a stray file, a STANDING criterion
-# unchecked past the interval. The hook is what every session reads
+# unchecked past the interval -- and, not a drain, open tasks whose block
+# names a future date after before or by, nearest first, since a hard
+# date sits on neither the critical path nor Next unless someone reads
+# every open line. The hook is what every session reads
 # unasked, so this is where accumulation gets a trigger; python stays
 # optional, and without it the roster above (SIZE, the floor) is what
 # prints. The script is found beside this hook, never by a guess.
@@ -441,7 +444,7 @@ RECORD_PY="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)/scripts/workstream-re
 if command -v python3 >/dev/null 2>&1 && [ -f "$RECORD_PY" ]; then
   FIRES=$(python3 "$RECORD_PY" fires "$PROJECT_DIR" 2>/dev/null | grep -v ': quiet$' || true)
   if [ -n "$FIRES" ]; then
-    echo "Drain (workstream-record.py fires -- run /workstream-extract on what fires):"
+    echo "Drain (workstream-record.py fires -- run /workstream-extract on what fires; an open task dated ahead is no drain: bring it into ACTIVE.md's Next before its date):"
     printf '%s\n' "$FIRES" | sed 's/^/  /'
   fi
   # Bare ID mentions in live prose, one line per file that has any: the

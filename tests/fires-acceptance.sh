@@ -275,6 +275,20 @@ check "controls: a question a live task resolves, and a resolved one, stay quiet
 check "a closing workstream lists every deferred Learning to route" \
   'hline feature/c | grep -q "deferred Learnings in a closing workstream 1 (L1): route each before the file is archived"'
 
+echo "== Open tasks dated ahead"
+# A hard date in an open task sits on neither the critical path nor
+# ACTIVE.md's Next; fires lists each with its nearest future date after
+# `before` or `by`, nearest first. Past dates are provenance.
+SOON=$(date -v+5d +%Y-%m-%d 2>/dev/null || date -d '5 days' +%Y-%m-%d)
+LATER=$(date -v+40d +%Y-%m-%d 2>/dev/null || date -d '40 days' +%Y-%m-%d)
+mk feature/dated active "- [ ] #DA-1: re-auth the node keys before they expire on $LATER\n- [ ] #DA-2: an open task\n  NOTE: the token is due by $SOON at noon.\n- [ ] #G-DA: USER CHECKPOINT -- send the draft to review by $LATER\n- [ ] #DA-3: decided by D2 on 2020-01-01, a past date\n- [ ] #DA-4: ~~due before $SOON~~ no longer dated\n- [ ] #DA-5: a future date with no deadline word, $SOON\n- [x] #DA-6: done before $SOON\n" '' ''
+dline() { python3 "$SCRIPT" fires "$T" | grep "^feature/dated:"; }
+check "open tasks and gates dated ahead are listed, nearest first, a note line's date included" \
+  'dline | grep -q "open tasks dated ahead #DA-2 by $SOON (5d), #DA-1 by $LATER (40d), #G-DA by $LATER (40d)$"'
+check "controls: a past date, a struck date, a date with no before or by, and a ticked task are not listed" \
+  '! dline | grep -q "#DA-3\|#DA-4\|#DA-5\|#DA-6"'
+check "a workstream with no dated open task carries no such symptom" '! python3 "$SCRIPT" fires "$T" | grep "^feature/quiet:" | grep -q "dated ahead"'
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "FIRES ACCEPTANCE: ALL CHECKS PASS"; else echo "FIRES ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"
