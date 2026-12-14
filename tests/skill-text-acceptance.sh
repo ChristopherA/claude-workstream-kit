@@ -288,6 +288,11 @@ check "extract says a failing entry is left whole and the run goes on" \
 check "extract says decisions skips a sub-headed or corrected Decision and names what it drops" \
   'grep -q "a Decision holding a sub-heading or a later paragraph that corrects the one it keeps" "$EXTRACT" && grep -q "the report names every paragraph a condensed Decision drops" "$EXTRACT"'
 
+echo "== Status: a gate-side precondition is out of the hold pattern's scope"
+STATUS="$KIT_DIR/.claude/skills/workstream-status/SKILL.md"
+check "the records-are-data sentence names the gate-side precondition as out of scope" \
+  'grep -q "A precondition stated from the gate.s side -- .must be decided before any remote is added. -- is out of the pattern.s scope" "$STATUS"'
+
 echo "== Extract: Move 3b says what a note under an open task may be, and how to clear a wrap"
 # A rotation dry run refused over dated note bullets under open tasks,
 # and the remedy it named, reflow, refuses a checkbox run.

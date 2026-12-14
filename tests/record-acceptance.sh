@@ -515,6 +515,12 @@ printf -- '## Deletion Criteria\n- [ ] STANDING: the inbox stays empty -- HOLDS 
 check "control: a real STANDING criterion followed by a comment still scores, and a two-line comment is dropped whole" \
   '[ "$(python3 "$SCRIPT" "$T/tmpl2" | jq -r ".workstreams[0].deletion_criteria | \"\\(.standing) \\(.standing_oldest_holds) \\(.open) \\(.wrapped)\"")" = "1 2026-02-02 1 0" ]'
 
+echo "== Holds that carry their own negation: a negated subject, a negated object"
+mkdir -p "$T/negholds/.state/workstreams/project/n"
+printf -- '## Backlog\n### Build (QN)\n- [ ] #QN-1: Nothing runs on this machine until #QA-1 (the first) and #QB-1 (the second) are done\n- [ ] #QN-2: wire the backup; add no remote before #QA-1 (the remote decision) is decided\n- [ ] #QN-3: the queue is not held until #QA-1 closes\n- [ ] #QN-4: it sat there with no task until #QA-1 (the read) was filed\n' > "$T/negholds/.state/workstreams/project/n/workstream.md"
+nh() { python3 "$SCRIPT" "$T/negholds" | jq -r "[.workstreams[0].hold_lines[].line] | map(tostring) | join(\",\")"; }
+check "the negated-subject and negated-object holds are hold lines; a negated verb and a narrative are not" '[ "$(nh)" = "3,4" ]'
+
 echo "== The critical path is read whole: a numbered order under a lead paragraph"
 # A path that opens with a resequencing paragraph and puts the order in a
 # numbered list below it was recorded as the lead paragraph alone.

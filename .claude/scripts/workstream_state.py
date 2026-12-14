@@ -141,13 +141,26 @@ def standing_unestablished(text):
 # cross-references. `only after` counts only with a task or gate ID ahead
 # in its clause: `orphans exist only after the text is set` is not a
 # hold. Over the live blocks of 104 real workstream files (2026-11-11)
-# these forms added 8 matches beside the 182 already found.
-_HOLD_EVENT = r'(?:lands|closes|resolves|ships)'
+# these forms added 8 matches beside the 182 already found. Two forms
+# carry their own negation, so the match starts AT it and the clause
+# test, which reads only what precedes a match, keeps them: a negated
+# subject, `Nothing runs ... until #QA-1 (...) and #QB-1 (...) are
+# done`, and a negated object, `add no remote before #QA-1 (...) is
+# decided`, the second only with a task or gate ID ahead and as an
+# imperative opening its clause (`sat there with no task until #X` is
+# narrative), the first never across a comma. `is not held
+# until X closes` stays dropped: its negation precedes the match. A
+# precondition stated from the gate's side (`must be decided before any
+# remote is added`) is out of scope: no wording marks it.
+_HOLD_EVENT = r'(?:lands|closes|resolves|ships|(?:is|are) (?:done|decided|closed|resolved|merged|shipped))'
+_HOLD_ID_AHEAD = r'(?=[^.;:]{0,80}#(?:[A-Z][A-Z0-9]*-[0-9]|G-[A-Z]))'
 HOLD_RE = re.compile(
     r'(?<![\w-])(?:held (?:by|behind|until|pending|for|on|back)|'
     r'holds? (?:for|until|behind|pending|back))\b|blocked (?:by|on)|unblocks when|'
     r'\bwait(?:s|ing)? (?:for|on)\b|not before|sequenced after|'
     r'\bdo not (?:[\w-]+ ){1,3}?(?:before|until)\b|'
+    r'\b(?:nothing|no [\w-]+) (?:[\w-]+ ){0,4}?until (?:[^\s.;:,]+ ){1,12}?' + _HOLD_EVENT + r'\b|'
+    r'(?:^|(?<=[.;:(]\s)|(?<=--\s)|(?<=^-\s))[\w-]+ no (?:[\w-]+ ){0,3}?(?:before|until) ' + _HOLD_ID_AHEAD + r'|'
     r'\b(?:until|after) (?:[^\s.;:]+ ){1,8}?' + _HOLD_EVENT + r'\b|'
     r'\bonly after (?=[^.;:]{0,60}#(?:[A-Z][A-Z0-9]*-[0-9]|G-[A-Z]))',
     re.IGNORECASE,
