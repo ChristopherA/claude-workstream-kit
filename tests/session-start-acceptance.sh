@@ -579,6 +579,26 @@ echo "Fixture again." >> "$U/.state/ACTIVE.md"
 OUTU=$(CLAUDE_PROJECT_DIR="$U" sh "$HOOK")
 check "an ACTIVE.md commit resets the count" "! printf '%s\n' \"\$OUTU\" | grep -q 'commits changed workstream files'"
 
+echo "== The resume target leads, and an oversized print says so first"
+# A print past the harness's inline point is replaced by a preview of its
+# opening lines, so the pointer and Next must come first and the flag
+# must sit ahead of everything.
+TMPD="$U/hooktmp"; mkdir -p "$TMPD"
+printf -- '---\nworkstream: project/one\ntask: none\n---\n## Now\nNOW-TEXT here.\n\n## Next\nNEXT-TEXT here.\n\n## Blockers\nBLOCKERS-TEXT here.\n' > "$U/.state/ACTIVE.md"
+OUTU=$(TMPDIR="$TMPD" CLAUDE_PROJECT_DIR="$U" sh "$HOOK")
+check "a small print has no OUTPUT line and opens on the roster header" \
+  "! printf '%s\n' \"\$OUTU\" | grep -q '^OUTPUT:' && [ \"\$(printf '%s\n' \"\$OUTU\" | head -1)\" = '--- Workstreams ---' ]"
+check "ACTIVE.md's Next prints before its Now, and Blockers after both" \
+  "[ \"\$(printf '%s\n' \"\$OUTU\" | grep -n 'NEXT-TEXT' | cut -d: -f1)\" -lt \"\$(printf '%s\n' \"\$OUTU\" | grep -n 'NOW-TEXT' | cut -d: -f1)\" ] && [ \"\$(printf '%s\n' \"\$OUTU\" | grep -n 'NOW-TEXT' | cut -d: -f1)\" -lt \"\$(printf '%s\n' \"\$OUTU\" | grep -n 'BLOCKERS-TEXT' | cut -d: -f1)\" ]"
+check "the frontmatter still prints first, the pointer ahead of Next" \
+  "[ \"\$(printf '%s\n' \"\$OUTU\" | grep -n '^workstream: project/one' | cut -d: -f1)\" -lt \"\$(printf '%s\n' \"\$OUTU\" | grep -n 'NEXT-TEXT' | cut -d: -f1)\" ]"
+i=1; while [ "$i" -le 200 ]; do echo "BLOCKERS-TEXT padding line $i, long enough to push the print past its inline point." >> "$U/.state/ACTIVE.md"; i=$((i + 1)); done
+OUTU=$(TMPDIR="$TMPD" CLAUDE_PROJECT_DIR="$U" sh "$HOOK")
+check "an oversized print opens with the OUTPUT line, naming its size" \
+  "printf '%s\n' \"\$OUTU\" | head -1 | grep -q '^OUTPUT: this print is [0-9]*KB, past the 10240-byte point'"
+check "and the Next text is inside its first 2,000 bytes" "printf '%s\n' \"\$OUTU\" | head -c 2000 | grep -q 'NEXT-TEXT'"
+check "the hook leaves no temporary file behind" "[ -z \"\$(ls -A \"\$TMPD\")\" ]"
+
 echo "== A template comment in the Purpose does not count as a resume trigger"
 P="$T/pcomment"
 mkdir -p "$P/.state/workstreams/feature/kept" "$P/.state/workstreams/feature/named"

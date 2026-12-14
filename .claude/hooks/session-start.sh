@@ -21,6 +21,12 @@ NOW_S=$(date +%s)
 SIZE_BYTES=65536
 STALE_DAYS=14
 PAUSED_DAYS=60
+# Past this many bytes, Claude Code may save the hook's output to a file
+# and show the session only a preview of its opening lines: outputs of
+# 15.8KB and 17.3KB were each replaced by a 2KB preview that ended inside
+# ACTIVE.md's Now, so a session resumed without its Next. Observed
+# behaviour, not a published limit, so the flag fires well below it.
+INLINE_BYTES=10240
 
 # Dates are derived from git history, never read from a frontmatter field.
 # Nothing in the kit writes such a field back, so it drifts silently and
@@ -211,6 +217,25 @@ file_bytes() { wc -c < "$1" | tr -d ' '; }
 age_days() { echo $(( (NOW_S - $(substantive_epoch "$1")) / 86400 )); }
 frontmatter_value() { grep "^$2:" "$1" 2>/dev/null | head -1 | cut -d' ' -f2 || true; }
 
+# The output is gathered, measured, and printed whole at exit, with an
+# OUTPUT line FIRST when it is past INLINE_BYTES: a line at the end is the
+# part a preview drops. Printed from an EXIT trap, so an early exit or a
+# failure under set -e still prints what was gathered.
+HOOK_OUT=$(mktemp "${TMPDIR:-/tmp}/ws-session-start.XXXXXX" 2>/dev/null || true)
+flush_output() {
+  exec 1>&3 3>&-
+  n=$(wc -c < "$HOOK_OUT" | tr -d ' ')
+  if [ "$n" -gt "$INLINE_BYTES" ]; then
+    echo "OUTPUT: this print is $((n / 1024))KB, past the ${INLINE_BYTES}-byte point where Claude Code may show only a preview of its opening lines -- ACTIVE.md's pointer and Next print first; shorten ACTIVE.md with /workstream-capture (Now, Next and Blockers to the present state)."
+  fi
+  cat "$HOOK_OUT"
+  rm -f "$HOOK_OUT"
+}
+if [ -n "$HOOK_OUT" ]; then
+  exec 3>&1 1>"$HOOK_OUT"
+  trap flush_output EXIT
+fi
+
 echo "--- Workstreams ---"
 
 # Which checkout was read, when the repository has more than one. Claude
@@ -246,9 +271,22 @@ if [ "${WT_N:-0}" -gt 1 ]; then
   done
 fi
 
-# ACTIVE.md: print whole file (kept short by convention).
+# ACTIVE.md: print whole file (kept short by convention), its frontmatter
+# and its `## Next` section FIRST, then the rest in file order: a preview
+# of the opening lines must still carry the pointer and the resume target.
 if [ -f "$STATE/ACTIVE.md" ]; then
-  cat "$STATE/ACTIVE.md"
+  awk '
+    NR == 1 && /^---[ \t]*$/ { fm = 1; print; next }
+    fm == 1 { print; if (/^---[ \t]*$/) fm = 2; next }
+    { line[++n] = $0 }
+    END {
+      for (i = 1; i <= n; i++) if (line[i] ~ /^## Next[ \t]*$/) { s = i; break }
+      if (!s) { for (i = 1; i <= n; i++) print line[i]; exit }
+      for (e = s + 1; e <= n && line[e] !~ /^## /; e++) ;
+      for (i = s; i < e; i++) print line[i]
+      for (i = 1; i < s; i++) print line[i]
+      for (i = e; i <= n; i++) print line[i]
+    }' "$STATE/ACTIVE.md"
 else
   echo "No ACTIVE.md; run /workstream-create or the kit installer."
 fi
