@@ -168,7 +168,9 @@ nothing live: every task its deferral names -- in the marker's own
 sentence, else anywhere in the entry -- is ticked or sits in a paused
 or done workstream, or it names no task at all; and while the
 workstream reads as closing, every deferred Learning fires, to be
-routed before the file is archived. A paused workstream is
+routed before the file is archived. An unresolved Open Question fires when no
+live task will resolve it: it names no task, or every task it names
+is ticked or sits in a paused or done workstream. A paused workstream is
 still measured: the exposed case is the one nobody reads. Prints one
 text line per workstream for the session-start hook, JSON with --json.
 It says what fires, never who should run the drain.
@@ -220,7 +222,7 @@ from workstream_state import (  # noqa: E402
     bare_ids, blank_fences, purpose_paragraphs_for_gloss, TASK_ID_FORM, GATE_ID_FORM, PROJECT_HOME,
     without_comments, open_question, misplaced_markers, HTML_COMMENT_RE,
     CHECKBOX_HASH_RE, BREACH_RE, standing_state, ENTRY_FORMS, open_item_wraps,
-    DEFERRED_RE, DEFERRED_DATED_RE,
+    DEFERRED_RE, DEFERRED_DATED_RE, section_bounds,
     UNESTABLISHED_RE, standing_unestablished,
     WS_TYPES, HomeRE,
 )
@@ -1894,6 +1896,7 @@ class HostIndex:
     def __init__(self, root):
         self.tasks = {}
         self.status = {}
+        self.current = None
         for path, _rel in find_workstreams(root):
             wid = workstream_id(path)
             lines = read_lines(path)
@@ -1998,6 +2001,31 @@ def deferral_flags(index, wid, deferred):
     return out
 
 
+def question_flags(index, lines):
+    """[(oq_id, reason)] for the UNRESOLVED Open Questions that no live
+    task will resolve: the question names no task at all, or every task
+    it names is ticked or sits in a paused or done workstream. The rule
+    writes the resolving task beside the question (`resolve at #XX-N`);
+    one sat three months in a workstream it did not belong to, naming
+    nothing that would ever decide it."""
+    out = []
+    bounds = section_bounds(lines, 'Open Questions')
+    if not bounds:
+        return out
+    body = lines[bounds[0] + 1:bounds[1]]
+    for _s, kind, text, raw in fold_blocks(body):
+        if kind != 'item' or not open_question(raw):
+            continue
+        qid = re.match(r'^- (OQ-[0-9]+)', raw[0]).group(1)
+        named, found = dead_hosts(index, index.current, blank_strikes(text))
+        if not named:
+            out.append((qid, 'names no resolving task'))
+        elif found:
+            out.append((qid, 'every task it names is closed: %s' % ', '.join(
+                '%s%s' % (tid, '' if home == index.current else ' in ' + home) for tid, home, _w in found)))
+    return out
+
+
 def fires(root, only=None, interval_days=30):
     import datetime
     today = datetime.date.today()
@@ -2012,9 +2040,14 @@ def fires(root, only=None, interval_days=30):
         n = len(rec["learnings"]["undispositioned"])
         if n:
             symptoms.append({"symptom": "undispositioned Learnings", "detail": str(n)})
+        if index is None:
+            index = HostIndex(root)
+        index.current = wid
+        qflags = question_flags(index, read_lines(path))
+        if qflags:
+            symptoms.append({"symptom": "Open Questions no live task resolves",
+                             "detail": ", ".join("%s (%s)" % f for f in qflags)})
         if rec["learnings"]["deferred"]:
-            if index is None:
-                index = HostIndex(root)
             flags = deferral_flags(index, wid, rec["learnings"]["deferred"])
             if flags:
                 symptoms.append({"symptom": "deferred Learnings waiting on nothing live",
