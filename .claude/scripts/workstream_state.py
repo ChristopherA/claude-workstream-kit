@@ -864,7 +864,7 @@ def sentence_span(text, offset):
 def marker_counts(text, marker_re):
     """Matches of marker_re that are MARKERS rather than mentions: the
     word stands at the start of a sentence or clause -- block start, or
-    after `. `, `-- ` or `: ` -- AND a date lies in the same sentence,
+    after `. `, `-- `, `: ` or `; ` -- AND a date lies in the same sentence,
     either side. Measured over one project's six live workstreams: 30
     occurrences, 29 real markers and one mention ("was this already
     DONE"), which sits mid-sentence in a sentence that carries a date,
@@ -883,17 +883,24 @@ def marker_counts(text, marker_re):
     turn stopped short of it, scoring ten of thirty genuine
     dispositions in one consumer's file as mentions. Asterisk emphasis
     only: an underscore is a word character to the marker regex's
-    boundary, so `__DONE__` never matches at all."""
+    boundary, so `__DONE__` never matches at all. `; ` opens a clause
+    too: over 1,162 consumer Learnings (2026-12-14) it added two
+    markers, both genuine (`; ROUTED 2026-08-08 to ...`), and none
+    read as a mention."""
     out = []
     for m in marker_re.finditer(text):
         head = re.sub(r'[\s*_]+$', '', text[:m.start()])
-        at_start = (head == '' or head.endswith(('.', '!', '?', '--', ':')))
+        at_start = (head == '' or head.endswith(('.', '!', '?', '--', ':', ';')))
         if not at_start:
             continue
         s, e = sentence_span(text, m.start())
         if DATE_RE.search(text[s:e]):
             out.append(m)
     return out
+
+
+DEFERRED_DATED_RE = re.compile(
+    r'(?<![\w-])(?:' + '|'.join(DEFERRED_MARKERS) + r')\b[\s*_]*:?[\s*_]*(?=' + DATE + r'\b)')
 
 
 def disposition(text):
@@ -910,7 +917,15 @@ def disposition(text):
     sat, stopped `fires` reporting reopened entries and offered them to
     the learnings condenser, which then dropped the sentence saying why
     the entry reopened. Struck markers are blanked first, so a retracted
-    marker decides nothing."""
+    marker decides nothing.
+
+    A DEFERRED marker directly followed by its date counts wherever it
+    stands (DEFERRED_DATED_RE): a two-target entry, `APPLIED <date> to
+    the plan; pipeline QUEUED <date>.`, scored terminal and its open
+    half was lost at archive. Over 1,162 consumer Learnings (2026-12-14)
+    the reading changed no entry's score. Terminal words keep the
+    position rule, since an adjacent date there is the misplaced
+    marker `misplaced_markers` reports."""
     body = text[2:] if text.startswith('- ') else text
     body = body.strip()
     if body.startswith('~~') and body.endswith('~~') and body.count('~~') == 2:
@@ -918,7 +933,9 @@ def disposition(text):
     body = blank_strikes(body)
     marks = sorted(
         [(m.start(), 'terminal') for m in marker_counts(body, TERMINAL_RE)]
-        + [(m.start(), 'deferred') for m in marker_counts(body, DEFERRED_RE)]
+        + [(p, 'deferred') for p in sorted(
+            {m.start() for m in marker_counts(body, DEFERRED_RE)}
+            | {m.start() for m in DEFERRED_DATED_RE.finditer(body)})]
         + [(m.start(), 'addendum') for m in marker_counts(body, ADDENDUM_RE)]
     )
     state = None

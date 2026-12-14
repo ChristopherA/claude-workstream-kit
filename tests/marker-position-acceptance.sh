@@ -6,6 +6,9 @@
 # undispositioned. `record` lists such words under
 # learnings.misplaced_markers and `fires` names them; a genuine mention,
 # a counted marker, a reopened entry and a struck marker are not listed.
+# `; ` opens a clause, so a marker after it counts (L2); a deferred word
+# with its date beside it counts wherever it stands, so a two-target
+# entry's queued half is not lost behind its applied half (L9).
 set -eu
 
 KIT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -47,8 +50,9 @@ Purpose.
 - L5 (2026-01-01): A reopened one. APPLIED 2026-01-02 to f.md. EXTENDED 2026-01-03: a further case.
 - L6 (2026-01-01): A struck one; ~~the fix is APPLIED 2026-01-02 in abc1234~~ retracted.
 - L7 (2026-01-01): A wrapped one, its marker on the continuation; the
-  fix is QUEUED 2026-01-02 on the build task.
+  fix is APPLIED 2026-01-02 on the build task.
 - L8 (2026-01-01): A re-check. RE-VERIFIED 2026-01-02 and still held on purpose.
+- L9 (2026-01-01): A two-target one. APPLIED 2026-01-02 to the plan; pipeline QUEUED 2026-01-03.
 
 ## Open Questions
 
@@ -62,9 +66,10 @@ mm() { jq -r "[$L.misplaced_markers[] | \"\\(.id) \\(.word)\"] | join(\",\")" "$
 
 echo "== record"
 check "the record carries a misplaced_markers list" '[ "$(jq -r "$L.misplaced_markers | type" "$O/record.json")" = array ]'
-check "the dated mid-sentence markers are listed, wrapped continuation included" '[ "$(mm)" = "L1 APPLIED,L2 APPLIED,L7 QUEUED" ]'
-check "every entry but the counted one is undispositioned, the struck one included" '[ "$(jq -r "$L.undispositioned | length" "$O/record.json")" = 7 ]'
-check "the sentence-start marker counts and is not listed" '[ "$(jq -r "$L.terminal" "$O/record.json")" = 1 ]'
+check "the dated mid-sentence markers are listed, wrapped continuation included" '[ "$(mm)" = "L1 APPLIED,L7 APPLIED" ]'
+check "every entry but the counted ones is undispositioned, the struck one included" '[ "$(jq -r "$L.undispositioned | length" "$O/record.json")" = 6 ]'
+check "the sentence-start marker and the one after a semicolon count, and are not listed" '[ "$(jq -r "$L.terminal" "$O/record.json")" = 2 ] && ! mm | grep -q "L2"'
+check "a two-target entry ending in a dated QUEUED scores deferred, not terminal" '[ "$(jq -r "[$L.deferred[]] | map(tostring) | join(\",\")" "$O/record.json" | grep -c "L9")" = 1 ]'
 check "a mention whose date sits elsewhere is not listed" '! mm | grep -q "L4"'
 check "a reopened entry with its markers in place is not listed" '! mm | grep -q "L5"'
 check "a struck marker is not listed" '! mm | grep -q "L6"'
@@ -73,8 +78,8 @@ check "each listing carries the sentence it sits in" '[ "$(jq -r "$L.misplaced_m
 
 echo "== fires"
 python3 "$SCRIPT" fires "$T" > "$O/fires.txt" 2>/dev/null || true
-check "fires names the probable misplaced markers" 'grep -q "probable misplaced disposition markers L1 APPLIED, L2 APPLIED, L7 QUEUED" "$O/fires.txt"'
-check "fires still counts the undispositioned Learnings" 'grep -q "undispositioned Learnings 7" "$O/fires.txt"'
+check "fires names the probable misplaced markers" 'grep -q "probable misplaced disposition markers L1 APPLIED, L7 APPLIED" "$O/fires.txt"'
+check "fires still counts the undispositioned Learnings" 'grep -q "undispositioned Learnings 6" "$O/fires.txt"'
 
 check "the run wrote nothing (git status clean)" '[ -z "$(git status --porcelain)" ]'
 
