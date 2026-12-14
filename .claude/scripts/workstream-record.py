@@ -110,7 +110,14 @@ nor the kit, in a block that names another repository by owner/name
 or by a sibling checkout's directory name, bare or as `../<name>`). A
 path in a block naming a sibling checkout is also read in that sibling,
 and found there it resolves (`resolved_in: sibling:<name>`). A missing
-path whose first directory exists here stays in `missing`.
+path whose first directory exists here stays in `missing`. `learning_targets` reads
+every DISPOSITIONED Learning (terminal marker, not struck whole): each
+anchored path its disposition cites (from the marker on), whether it
+exists here, in the kit or in a sibling the entry names, and -- for a
+file found and an insight quoting an identifier (a backticked span
+before the marker that is not a path) -- whether any still occurs there,
+`phrase_found` null when there was nothing to test. `targets_missing`
+and `targets_phrase_absent` are the rows to read in extract's Move 1.
 
 `decay` is the status skill's critical-path decay compare: for each
 workstream, its open task count and, where a critical-path paragraph
@@ -1649,8 +1656,40 @@ def unverifiable_shape(root, kit, tok, names_other):
     return None
 
 
+# A phrase a Learning's insight carries that its destination should
+# still hold: a backticked span of six characters or more that is not
+# itself a path -- an identifier, a flag, a quoted rule word. A
+# double-quoted span is prose quoting prose, and a first cut that read
+# those called a third of real destinations stale.
+TARGET_PHRASE_RE = re.compile(r'`([^`\n]{6,})`')
+
+
+def target_phrases(text):
+    out = []
+    for m in TARGET_PHRASE_RE.finditer(text):
+        ph = m.group(1).strip()
+        if '/' in ph and ' ' not in ph:
+            continue  # a path, checked as one
+        # A stray backtick pairs the wrong spans and captures prose; an
+        # identifier is short.
+        if len(ph) > 60 or len(ph.split()) > 4 or ph[0] in '(,;.' or ph[-1] in '(,;':
+            continue
+        out.append(ph)
+    return out
+
+
+def phrase_in(fpath, phrases):
+    try:
+        with open(fpath, encoding='utf-8', errors='replace') as f:
+            body = ' '.join(f.read().split()).lower()
+    except OSError:
+        return None
+    return any(' '.join(ph.split()).lower() in body for ph in phrases)
+
+
 def paths(root):
     entries = []
+    targets = []
     kit = kit_dir(root)
     siblings = sibling_repos(root)
     # A sibling is named bare or as `../<name>`, whose `/` the plain
@@ -1666,6 +1705,48 @@ def paths(root):
             sec = sections[start - 1]
             if kind == 'heading':
                 continue
+            # A dispositioned Learning's targets: each anchored path it
+            # cites should exist, and still hold a phrase the entry quotes,
+            # so extract's full sweep (Move 1) is the cheap path rather
+            # than the one skipped.
+            lm = LEARNING_RE.match(raw[0]) if sec == '## Learnings' else None
+            if lm:
+                ltext, lstarts = join_block(raw, start)
+                tm = TERMINAL_RE.search(blank_strikes(ltext))
+                if tm and disposition(ltext) == 'terminal' and not ltext.lstrip('- ').startswith('~~'):
+                    # The insight is the text before the marker; the paths
+                    # read are the disposition's, from the marker on.
+                    phrases = target_phrases(blank_strikes(ltext[:tm.start()]))
+                    lsibs = sorted(set(sibling_re.findall(ltext))) if sibling_re else []
+                    for off, tok in path_tokens(ltext):
+                        if off < tm.start() or not anchored(tok) or in_strike(ltext, off):
+                            continue
+                        where = path_resolves(root, tok, kit)
+                        if where is None and tok.split('/', 1)[0] in siblings \
+                                and os.path.exists(os.path.join(parent, tok)):
+                            where = 'sibling:' + tok.split('/', 1)[0]
+                        if where is None and not tok.startswith(('/', '~', '../')):
+                            for sib in lsibs:
+                                if os.path.exists(os.path.join(parent, sib, tok)):
+                                    where = 'sibling:' + sib
+                                    break
+                        found = None
+                        if where and phrases:
+                            if tok.startswith(('/', '~')):
+                                base = os.path.expanduser(tok)
+                            elif where == 'kit':
+                                base = os.path.join(kit, tok)
+                            elif where.startswith('sibling:') and tok.split('/', 1)[0] == where[8:]:
+                                base = os.path.join(parent, tok)
+                            elif where.startswith('sibling:'):
+                                base = os.path.join(parent, where[8:], tok)
+                            else:
+                                base = os.path.join(root, tok)
+                            base = re.sub(r':[0-9]+(?:-[0-9]+)?$', '', base)
+                            found = phrase_in(base, phrases) if os.path.isfile(base) else None
+                        targets.append({"file": rel, "line": line_at(lstarts, off), "id": 'L' + lm.group(1),
+                                        "path": tok, "exists": where is not None, "resolved_in": where,
+                                        "phrases": phrases, "phrase_found": found})
             live = (sec == '## Decisions') or (sec == '## Backlog' and kind == 'item'
                                                 and TOTAL_OPEN_RE.match(raw[0]))
             if not live:
@@ -1708,7 +1789,10 @@ def paths(root):
                         and not e["shape"]],
             "unverifiable": [e for e in entries if e["shape"] and not e["struck"]],
             "kit": [e for e in entries if e["resolved_in"] == 'kit'],
-            "bare": [e for e in entries if not e["anchored"]]}
+            "bare": [e for e in entries if not e["anchored"]],
+            "learning_targets": targets,
+            "targets_missing": [t for t in targets if not t["exists"]],
+            "targets_phrase_absent": [t for t in targets if t["phrase_found"] is False]}
 
 
 def cmd_paths(args):

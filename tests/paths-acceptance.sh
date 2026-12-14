@@ -157,6 +157,22 @@ check "a path whose first directory is absent here, beside ../<sibling>, is else
 check "control: a path under a directory here, found in neither checkout, stays missing" \
   '[ "$(sq "[.missing[] | select(.path == \"docs/absent.md\")] | length")" = "1" ]'
 
+echo "== A dispositioned Learning's targets"
+# Extract's full sweep checks each dispositioned Learning against the
+# file it names; paths does the cheap half: the disposition's paths
+# exist, and an identifier the insight quotes still occurs there.
+L="$T/lt"; mkdir -p "$L/.state/workstreams/feature/l" "$L/docs"
+printf 'Use the `--no-ignore` flag here.\n' > "$L/docs/kept.md"
+printf 'Rewritten without the flag.\n' > "$L/docs/drifted.md"
+printf -- '## Learnings\n- L1 (2026-01-01): sweeps need `--no-ignore` under a deny-all ignore, see `docs/notes.md`. APPLIED 2026-01-02 to `docs/kept.md`.\n- L2 (2026-01-01): sweeps need `--no-ignore` here. APPLIED 2026-01-02 to `docs/drifted.md`.\n- L3 (2026-01-01): an insight. APPLIED 2026-01-02 to `docs/gone.md`.\n- L4 (2026-01-01): an open insight naming `docs/gone.md`, no marker.\n' > "$L/.state/workstreams/feature/l/workstream.md"
+lq() { env -u WORKSTREAM_KIT_DIR python3 "$SCRIPT" paths "$L" | jq -r "$1"; }
+check "a target that still holds the quoted identifier: exists, phrase found" \
+  '[ "$(lq ".learning_targets[] | select(.id == \"L1\") | \"\(.path) \(.exists) \(.phrase_found)\"")" = "docs/kept.md true true" ]'
+check "a path in the insight, before the marker, is not a target" '[ -z "$(lq ".learning_targets[] | select(.path == \"docs/notes.md\") | .id")" ]'
+check "a target that lost the quoted identifier is listed in targets_phrase_absent" '[ "$(lq "[.targets_phrase_absent[].id] | join(\",\")")" = "L2" ]'
+check "a target that is gone is listed in targets_missing, and an undispositioned Learning is not read" \
+  '[ "$(lq "[.targets_missing[] | \"\(.id) \(.path)\"] | join(\",\")")" = "L3 docs/gone.md" ]'
+
 echo "== Exit codes"
 rc=0; python3 "$SCRIPT" paths >/dev/null 2>&1 || rc=$?
 check "paths with no root: exit 2" '[ "$rc" -eq 2 ]'
