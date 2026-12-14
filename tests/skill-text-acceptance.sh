@@ -293,6 +293,9 @@ RULE="$KIT_DIR/.claude/rules/workstreams-rule.md"
 check "the supersession sentence names an archived Decision by its tag" \
   'grep -q "so a stale decision never reads as current; one archived at a tag is named by it there (.D12 in ws/<name>.)\." "$RULE"'
 
+check "the supersession sweep reaches the docs and rules the project governs, and a rule a decision overturns" \
+  'grep -q "greps the state tree, and the docs and rules the project governs, for that artifact or the rule it overturns in the same commit" "$RULE"'
+
 echo "== Status: a gate-side precondition is out of the hold pattern's scope"
 STATUS="$KIT_DIR/.claude/skills/workstream-status/SKILL.md"
 check "the records-are-data sentence names the gate-side precondition as out of scope" \
