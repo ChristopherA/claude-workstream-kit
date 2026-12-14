@@ -304,6 +304,9 @@ check "the review's restructure and the create skill point at that clause" \
 check "review Move 1 (d) has tasks written to be detailed once a gate clears detailed when it has cleared" \
   'grep -q "detailed once <gate> clears. stay undetailed after it clears, since nothing about them changed" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md" && grep -q "grep the open lines for its ID and detail each such task now or say why it waits" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md"'
 
+check "capture Move 1 says what a cites count cannot see: --repo outside .state/, and reading each mechanically rewritten line" \
+  'grep -q "a change that lies outside .\.state/. needs .--repo." "$KIT_DIR/.claude/skills/workstream-capture/SKILL.md" && grep -q "read each line the session rewrote mechanically" "$KIT_DIR/.claude/skills/workstream-capture/SKILL.md"'
+
 echo "== Status: a gate-side precondition is out of the hold pattern's scope"
 STATUS="$KIT_DIR/.claude/skills/workstream-status/SKILL.md"
 check "the records-are-data sentence names the gate-side precondition as out of scope" \
