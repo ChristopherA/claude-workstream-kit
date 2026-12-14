@@ -173,6 +173,25 @@ check "a target that lost the quoted identifier is listed in targets_phrase_abse
 check "a target that is gone is listed in targets_missing, and an undispositioned Learning is not read" \
   '[ "$(lq "[.targets_missing[] | \"\(.id) \(.path)\"] | join(\",\")")" = "L3 docs/gone.md" ]'
 
+echo "== A Learning's target inside a skill, and a name that is no path"
+# A skill's references are a Learning's commonest destination: read
+# from the root alone, a third of real targets sat there and were
+# called missing, and the skill's own name, quoted in the insight, read
+# as a phrase its file had lost.
+SK="$T/sk"; mkdir -p "$SK/.state/workstreams/feature/k" "$SK/.claude/skills/craft-guide/references"
+printf 'Use `pad_mark` on every face.\n' > "$SK/.claude/skills/craft-guide/references/style.md"
+printf -- '## Learnings\n- L1 (2026-01-01): faces need `pad_mark`. APPLIED 2026-01-02 to `craft-guide/references/style.md`.\n- L2 (2026-01-01): the `craft-guide` skill says it. APPLIED 2026-01-02 to `references/style.md`.\n- L3 (2026-01-01): an insight. APPLIED 2026-01-02 upstream at acme-corp/widget-tools.\n- L4 (2026-01-01): an insight. APPLIED 2026-01-02 to `craft-guide/references/gone.md`.\n' > "$SK/.state/workstreams/feature/k/workstream.md"
+kq() { env -u WORKSTREAM_KIT_DIR python3 "$SCRIPT" paths "$SK" | jq -r "$1"; }
+check "fixture: no craft-guide or references directory at the root" '[ ! -e "$SK/craft-guide" ] && [ ! -e "$SK/references" ]'
+check "a target written from the skills directory resolves, and its quoted identifier is found there" \
+  '[ "$(kq ".learning_targets[] | select(.id == \"L1\") | \"\(.exists) \(.resolved_in) \(.phrase_found)\"")" = "true project true" ]'
+check "a target written inside one skill resolves, and the skill name it quotes is not a phrase the file lost" \
+  '[ "$(kq ".learning_targets[] | select(.id == \"L2\") | \"\(.exists) \(.phrase_found)\"")" = "true null" ] && [ "$(kq "[.targets_phrase_absent[].id] | join(\",\")")" = "" ]'
+check "an owner/repository target is a name, not a missing file" \
+  '[ "$(kq ".learning_targets[] | select(.id == \"L3\") | .shape")" = "name" ]'
+check "control: a file the skill does not hold stays missing, alone" \
+  '[ "$(kq "[.targets_missing[] | \"\(.id) \(.path)\"] | join(\",\")")" = "L4 craft-guide/references/gone.md" ]'
+
 echo "== Exit codes"
 rc=0; python3 "$SCRIPT" paths >/dev/null 2>&1 || rc=$?
 check "paths with no root: exit 2" '[ "$rc" -eq 2 ]'

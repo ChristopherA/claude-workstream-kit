@@ -113,11 +113,14 @@ and found there it resolves (`resolved_in: sibling:<name>`). A missing
 path whose first directory exists here stays in `missing`. `learning_targets` reads
 every DISPOSITIONED Learning (terminal marker, not struck whole): each
 anchored path its disposition cites (from the marker on), whether it
-exists here, in the kit or in a sibling the entry names, and -- for a
+exists here, in the kit, under either one's `.claude/skills/` (as
+written or inside one skill) or in a sibling the entry names, and -- for a
 file found and an insight quoting an identifier (a backticked span
 before the marker that is not a path) -- whether any still occurs there,
 `phrase_found` null when there was nothing to test. `targets_missing`
-and `targets_phrase_absent` are the rows to read in extract's Move 1.
+(leaving out a `name` or `template` shape, as above, on the row's
+`shape`) and `targets_phrase_absent` are the rows to read in extract's
+Move 1.
 
 `decay` is the status skill's critical-path decay compare: for each
 workstream, its open task count and, where a critical-path paragraph
@@ -1678,6 +1681,28 @@ def target_phrases(text):
     return out
 
 
+def skill_resolves(root, kit, tok):
+    """(resolved_in, file path) for a target written relative to a skills
+    directory -- `<skill>/references/x.md`, or `references/x.md` inside
+    one skill -- in the project, else the kit; (None, None) when no
+    skill holds it. A skill's references are a Learning's commonest
+    destination, and read from the root a third of real targets were
+    called missing that sat there."""
+    t = re.sub(r':[0-9]+(?:-[0-9]+)?$', '', tok)
+    for base, label in ((root, 'project'), (kit, 'kit')):
+        if not base:
+            continue
+        sk = os.path.join(base, '.claude', 'skills')
+        if not os.path.isdir(sk):
+            continue
+        if os.path.exists(os.path.join(sk, t)):
+            return label, os.path.join(sk, t)
+        for d in sorted(os.listdir(sk)):
+            if os.path.exists(os.path.join(sk, d, t)):
+                return label, os.path.join(sk, d, t)
+    return None, None
+
+
 def phrase_in(fpath, phrases):
     try:
         with open(fpath, encoding='utf-8', errors='replace') as f:
@@ -1722,6 +1747,9 @@ def paths(root):
                         if off < tm.start() or not anchored(tok) or in_strike(ltext, off):
                             continue
                         where = path_resolves(root, tok, kit)
+                        skill_file = None
+                        if where is None and not tok.startswith(('/', '~', '../')):
+                            where, skill_file = skill_resolves(root, kit, tok)
                         if where is None and tok.split('/', 1)[0] in siblings \
                                 and os.path.exists(os.path.join(parent, tok)):
                             where = 'sibling:' + tok.split('/', 1)[0]
@@ -1732,7 +1760,9 @@ def paths(root):
                                     break
                         found = None
                         if where and phrases:
-                            if tok.startswith(('/', '~')):
+                            if skill_file:
+                                base = skill_file
+                            elif tok.startswith(('/', '~')):
                                 base = os.path.expanduser(tok)
                             elif where == 'kit':
                                 base = os.path.join(kit, tok)
@@ -1743,10 +1773,16 @@ def paths(root):
                             else:
                                 base = os.path.join(root, tok)
                             base = re.sub(r':[0-9]+(?:-[0-9]+)?$', '', base)
-                            found = phrase_in(base, phrases) if os.path.isfile(base) else None
+                            # A phrase the target's own path holds names the
+                            # destination -- `ashcan-production`'s house style
+                            # -- and its file never repeats it.
+                            tested = [ph for ph in phrases if ph.lower() not in base.lower()]
+                            found = phrase_in(base, tested) if tested and os.path.isfile(base) else None
                         targets.append({"file": rel, "line": line_at(lstarts, off), "id": 'L' + lm.group(1),
                                         "path": tok, "exists": where is not None, "resolved_in": where,
-                                        "phrases": phrases, "phrase_found": found})
+                                        "phrases": phrases, "phrase_found": found,
+                                        "shape": (unverifiable_shape(root, kit, tok, False)
+                                                  if where is None else None)})
             live = (sec == '## Decisions') or (sec == '## Backlog' and kind == 'item'
                                                 and TOTAL_OPEN_RE.match(raw[0]))
             if not live:
@@ -1791,7 +1827,7 @@ def paths(root):
             "kit": [e for e in entries if e["resolved_in"] == 'kit'],
             "bare": [e for e in entries if not e["anchored"]],
             "learning_targets": targets,
-            "targets_missing": [t for t in targets if not t["exists"]],
+            "targets_missing": [t for t in targets if not t["exists"] and not t["shape"]],
             "targets_phrase_absent": [t for t in targets if t["phrase_found"] is False]}
 
 
