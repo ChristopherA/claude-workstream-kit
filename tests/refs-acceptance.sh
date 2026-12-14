@@ -334,6 +334,41 @@ check "and an ID the tag does not hold is home-lacking AT THE TAG, not in the wo
   '[ "$(jq -r "[.classes.homed_home_lacks[] | select(.id == \"#RT-9\") | .home] | join(\",\")" "$T/rt.json")" = "ws/rot-2026-03-01" ]'
 cd "$T"
 
+echo "== A home that is not a workstream, and a pointer line at a tag"
+# `#QH-3 in the pruning template` names a template as the ID's
+# home; reaching back to a workstream named earlier in the line reported
+# it home-lacking there. And a tag holding an ID only as a `- [>]`
+# pointer line (a project's moved-task form) leads the reader onward.
+mkdir -p "$T/ah" && cd "$T/ah"
+git init -q -b main
+git config user.email fixture@example.invalid
+git config user.name Fixture
+git config commit.gpgsign false
+mkdir -p .state/workstreams/explore/ctx .state/workstreams/feature/w .state/workstreams/feature/mv
+printf -- '---\nworkstream: feature/w\ntask: none\n---\n## Now\nx\n' > .state/ACTIVE.md
+printf -- '---\nname: ctx\n---\n## Backlog\n### Ctx (CX)\n- [ ] #CX-1: open\n' > .state/workstreams/explore/ctx/workstream.md
+printf -- '---\nname: mv\n---\n## Backlog\n### Mv (MV)\n- [>] #MV-4: MOVED to feature/w\n' > .state/workstreams/feature/mv/workstream.md
+git add -A && git commit -q -m fixture && git tag -a ws/mv-2026-03-01 -m archive
+git rm -q -r .state/workstreams/feature/mv && git commit -q -m archived
+cat > .state/workstreams/feature/w/workstream.md <<'FIX'
+---
+name: w
+---
+## Backlog
+### W (WV)
+- [ ] #WV-1: carry what explore/ctx found into the setup step of `#QH-3` in the pruning template, and #QH-4 in `templates/prune.md` too.
+- [ ] #WV-2: by D6 in `feature/mv`'s arithmetic, which explore/ctx cited.
+- [ ] #WV-3: continues #MV-4 at ws/mv-2026-03-01 (the moved task).
+FIX
+python3 "$SCRIPT" refs "$T/ah" > "$T/ah.json"
+ah() { jq -r "[.classes.$1[] | select(.id == \"$2\") | .home // \"-\"] | join(\",\")" "$T/ah.json"; }
+check "an ID homed in a template is homed_artifact there, not home-lacking at an earlier workstream" \
+  '[ "$(ah homed_artifact \#QH-3)" = "pruning template" ] && [ -z "$(ah homed_home_lacks \#QH-3)" ]'
+check "an ID homed in a backticked file path is homed_artifact at the path" '[ "$(ah homed_artifact \#QH-4)" = "templates/prune.md" ]'
+check "a backticked workstream in the possessive is not read as a file" '[ -z "$(ah homed_artifact D6)" ]'
+check "an ID a tag holds only as a [>] pointer line resolves at the tag" '[ "$(ah homed_resolved \#MV-4)" = "ws/mv-2026-03-01" ]'
+cd "$T"
+
 echo "== Exit codes"
 rc=0; python3 "$SCRIPT" refs >/dev/null 2>&1 || rc=$?
 check "refs with no root: exit 2" '[ "$rc" -eq 2 ]'

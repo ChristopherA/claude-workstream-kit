@@ -67,7 +67,10 @@ before it -- `type/name L2`, `type/name Learning L2` and the run after
 it (`... and its L8`) -- is tried first; a home in another project,
 `in other-proj's type/name`, is read in that project's checkout beside
 this one, and where there is none it is `homed_other_project`, named
-and unverifiable here (`project` names it);
+and unverifiable here (`project` names it); a home that is not a
+workstream -- a template, skill, rule or file written right after the
+ID, `#XX-3 in the prune template` -- is `homed_artifact`, named and not
+read;
 otherwise an ID the file defines is defined here, and ACTIVE.md's own
 file is the workstream its `workstream:` line names; otherwise each
 home in the sentence is tried, nearest first. An ID with no home of its
@@ -1044,10 +1047,13 @@ def defines(lines, ref):
     the ID with any word boundary after it (a completed task written
     `- [x] #XX-N (dated note)` is conforming, and a matcher demanding
     the colon scores every one of them undefined), a `### D<n>` heading,
-    a `- L<n>` or `- OQ-n` item, struck or not."""
+    a `- L<n>` or `- OQ-n` item, struck or not. A `- [>] #XX-N` pointer
+    line, some projects' form for a task moved elsewhere, defines it too:
+    a tag holding the ID only as that pointer leads the reader onward,
+    and reading it as lacking reported a reference that resolves."""
     esc = re.escape(ref)
     if ref.startswith('#'):
-        rx = re.compile(r'^ *- \[[ xX]\] (?:~~)?' + esc + r'(?![\w-])')
+        rx = re.compile(r'^ *- \[[ xX>]\] (?:~~)?' + esc + r'(?![\w-])')
     elif ref.startswith('D'):
         rx = re.compile(r'^### ' + esc + r'\b')
     else:
@@ -1062,6 +1068,29 @@ def _possessive(text, end):
     if rest.startswith('`'):
         rest = rest[1:]
     return rest.startswith("'s")
+
+
+# A home that is not a workstream, written right after the ID: a
+# template, skill, rule or file (`#QH-3 in the pruning template`,
+# `#QH-4 in `templates/prune.md``). The ID belongs to that artifact, and
+# reaching back along the sentence to a workstream named for another
+# reason reported it home-lacking there.
+ARTIFACT_HOME_RE = re.compile(
+    r"`?(?: (?:in|from|of) (?:the |a |an |its |this |that )?"
+    r"(?P<a>(?:[A-Za-z0-9][\w.'-]*\s){0,3}?"
+    r"(?:template|skill|rule|file|script|hook|checklist|guide|README|document|doc|spec|agent|command|page)s?)\b"
+    r"| (?:in|from) `(?P<f>[^`\s]*[/.][^`\s]*)`)")
+
+
+def artifact_home(text, end):
+    m = ARTIFACT_HOME_RE.match(text, end)
+    if not m:
+        return None
+    # A backticked workstream or tag is a home, possessive or not
+    # (`in `project/x`'s arithmetic`), never a file.
+    if m.group('f') and re.match(HOME_FORM + r'$', m.group('f')):
+        return None
+    return m.group('a') or m.group('f')
 
 
 def homes_near(text, start, end):
@@ -1295,7 +1324,8 @@ def active_workstream(root, lines):
 
 def refs(root):
     classes = {"defined_here": [], "homed_resolved": [], "homed_home_missing": [],
-               "homed_home_lacks": [], "homed_other_project": [], "unhomed": []}
+               "homed_home_lacks": [], "homed_other_project": [], "homed_artifact": [],
+               "unhomed": []}
     tags = TagReader(root)
     other_tags = {}
     file_lines = {}
@@ -1382,6 +1412,13 @@ def refs(root):
                 else:
                     if adj is None and own_lines is not None and defines(own_lines, ref):
                         classes["defined_here"].append(entry)
+                        continue
+                    art = None if adj else artifact_home(blanked, m.end())
+                    if art:
+                        entry["home"] = art
+                        classes["homed_artifact"].append(entry)
+                        if ref not in homed_in_block:
+                            homed_in_block[ref] = ("homed_artifact", art, entry["line"])
                         continue
                     candidates = homes_near(blanked, m.start(), m.end())
                     if adj:
