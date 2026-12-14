@@ -182,6 +182,16 @@ rc=0; python3 "$SCRIPT" decay "$T/nowhere" >/dev/null 2>&1 || rc=$?
 check "decay on a root with no .state: exit 2" '[ "$rc" -eq 2 ]'
 check "the measure wrote nothing (git status clean)" '[ -z "$(git status --porcelain -- .state)" ]'
 
+echo "== Status inside an order-only critical path is listed"
+# Capture wrote a DONE with a date and a hash into a path opening "Order
+# only:" twice in three days; the next review stripped it by hand.
+mkdir -p "$T/sip/.state/workstreams/project/s" && cd "$T/sip" && git init -q -b main && git config user.email f@example.invalid && git config user.name F && git config commit.gpgsign false
+printf -- '## Backlog\n**Critical path.** Order only: #QS-1 (the first) then #QS-2 (the second), DONE 2026-01-02 at abc1234; history at ws/s-2026-01-01.\n\n### Build (QS)\n- [ ] #QS-1: a task\n- [ ] #QS-2: another\n' > .state/workstreams/project/s/workstream.md
+git add -A && git commit -q -m f
+check "decay lists DONE, the date and the hash, and not the tag's own date" \
+  '[ "$(python3 "$SCRIPT" decay "$T/sip" | jq -r "(.workstreams // .)[0].status_in_path | join(\" \")")" = "DONE 2026-01-02 abc1234" ]'
+cd "$T"
+
 echo
 if [ "$RESULT" -eq 0 ]; then echo "DECAY ACCEPTANCE: ALL CHECKS PASS"; else echo "DECAY ACCEPTANCE: FAILURES ABOVE"; fi
 exit "$RESULT"

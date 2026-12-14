@@ -121,6 +121,9 @@ Any edit to the paragraph re-baselines that compare, so a named path
 also reports `unnamed_before`: the open tasks minted at or before its
 last edit that it does not name, with the edit's time -- a zero
 `minted_since` after an edit is not a path followed.
+`status_in_path` lists the status a path holds against the rule's
+ORDER ONLY: each checkbox mark, DONE, date (a tag's own date aside)
+and commit hash in it, read whether or not the file is measurable.
 A workstream.md with uncommitted changes is unmeasurable, not current:
 `unmeasurable` names why and `minted_since`, `minted_after` and
 `unnamed_before` are null,
@@ -1664,6 +1667,16 @@ def mint_time(root, rel, task_id):
     return int(first[0]) if first else None
 
 
+# Status inside a critical path, which the rule keeps ORDER ONLY: a
+# checkbox mark, a DONE, a date, a commit hash. Capture wrote a DONE with
+# a date and a hash into a path opening `Order only:` twice in three
+# days, and the next review stripped it by hand. A date inside a tag
+# name (`ws/<name>-2026-10-04`) is a pointer, not status.
+STATUS_IN_PATH_RE = re.compile(
+    r'\[[xX]\]|\bDONE\b|(?<![\w-])20[0-9]{2}-[0-9]{2}-[0-9]{2}\b|'
+    r'(?<![\w/.#-])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{7,40}(?![\w/.-])')
+
+
 def decay(root):
     result = []
     for path, rel in find_workstreams(root):
@@ -1676,7 +1689,8 @@ def decay(root):
         # tree's `minted_since: 0` stood as proof a fix had worked.
         entry = {"path": rel, "critical_path": None, "unmeasurable": None,
                  "shape": None, "minted_since": None, "minted_after": None,
-                 "unnamed_before": None, "open_tasks": 0, "unparsable_ids": []}
+                 "unnamed_before": None, "open_tasks": 0, "unparsable_ids": [],
+                 "status_in_path": []}
         # The open count is a fact about the file, reported whether or
         # not a paragraph exists to compare against: a file with seven
         # open tasks and no paragraph once read as open_tasks 0. It counts
@@ -1701,6 +1715,7 @@ def decay(root):
             entry["critical_path"] = "not found"
             result.append(entry)
             continue
+        entry["status_in_path"] = [m.group(0) for m in STATUS_IN_PATH_RE.finditer(cp_text)]
         rc, status = git(['status', '--porcelain', '--', rel], root)
         if rc != 0:
             entry["unmeasurable"] = "not a git repository"
