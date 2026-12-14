@@ -97,6 +97,24 @@ check "fixture: no remote" "[ -z \"\$(git remote)\" ]"
 check "tags.remote is null with the note, entries still list the three tags" \
   '[ "$(python3 "$SCRIPT" git "$T/work" --tags | jq -r "\"\(.tags.remote) \(.tags.note) \(.tags.entries | length)\"")" = "null no remote configured 3" ]'
 
+echo "== The last review, from the review commit's fixed title"
+# The bare review reads when a workstream was last reviewed; the review
+# skill's Move 6 commit is titled `Review <type/name>: ...`.
+mkdir -p "$T/rv" && cd "$T/rv" && git init -q -b main && git config user.email f@example.invalid && git config user.name F && git config commit.gpgsign false
+mkdir -p .state/workstreams/feature/r .state/workstreams/feature/n
+printf -- '## Backlog\n- [ ] #RV-1: task\n' > .state/workstreams/feature/r/workstream.md
+printf -- '## Backlog\n- [ ] #NV-1: task\n' > .state/workstreams/feature/n/workstream.md
+git add -A && GIT_COMMITTER_DATE='2026-01-01T00:00:00+0000' git commit -q -m "fixture"
+printf -- '- [ ] #RV-2: restructured\n' >> .state/workstreams/feature/r/workstream.md
+git add -A && GIT_COMMITTER_DATE='2026-01-02T00:00:00+0000' git commit -q -m "Review feature/r: restructure the backlog"
+printf -- '- [ ] #RV-3: later\n' >> .state/workstreams/feature/r/workstream.md
+printf -- '- [ ] #NV-2: a capture that mentions a review\n' >> .state/workstreams/feature/n/workstream.md
+git add -A && GIT_COMMITTER_DATE='2026-01-03T00:00:00+0000' git commit -q -m "Capture the session after the Review of feature/r" -m "Review feature/n: a body line opening like a review title."
+rvq() { python3 "$SCRIPT" git "$T/rv" | jq -r ".files[] | select(.path == \".state/workstreams/feature/$1/workstream.md\") | .last_review"; }
+check "a workstream's last_review is its newest commit titled Review, not its newest commit" 'rvq r | grep -q "^2026-01-02 "'
+check "a workstream never reviewed has last_review null: a title merely mentioning a review, and a body line opening Review, not counted" '[ "$(rvq n)" = "null" ]'
+cd "$T/work"
+
 echo "== Exit codes and a non-repository"
 rc=0; python3 "$SCRIPT" git >/dev/null 2>&1 || rc=$?
 check "git with no root: exit 2" '[ "$rc" -eq 2 ]'

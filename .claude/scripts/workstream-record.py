@@ -142,8 +142,10 @@ a line whose ID the task grammar cannot parse is listed in
 `unparsable_ids` rather than dropped.
 
 `git` is the status skill's three git reads -- last-commit date per
-state file, commits ahead of the upstream or the named remote branch,
-uncommitted state under .state/ -- and, with --tags, the closure reads:
+state file, and per workstream.md its last review (the newest commit
+touching it whose title opens `Review `, the review skill's Move 6
+commit; null when none), commits ahead of the upstream or the named
+remote branch, uncommitted state under .state/ -- and, with --tags, the closure reads:
 for every ws/* tag whether its commit is contained in a remote branch,
 how many commits the tag would carry that the remote branch lacks, and
 whether the tag ref is on the remote. The remote listing is the one
@@ -1874,7 +1876,16 @@ def git_reads(root, remote=None, tags=False):
     files = []
     for path, rel in find_workstreams(root):
         rc, out = git(['log', '-1', '--format=%ci', '--', rel], root)
-        files.append({"path": rel, "last_commit": out.strip() or None})
+        # The review skill's Move 6 commit is titled `Review <type/name>:`,
+        # so a workstream's last review is the newest commit touching it
+        # with that title; the bare review needs it and nothing else
+        # records it.
+        # The TITLE is read, not the message: `--grep` matches a body line.
+        rc, log = git(['log', '--format=%ci%x09%s', '--', rel], root)
+        rev = next((l.split('\t', 1)[0] for l in log.splitlines()
+                    if '\t' in l and l.split('\t', 1)[1].startswith('Review ')), None)
+        files.append({"path": rel, "last_commit": out.strip() or None,
+                      "last_review": rev})
     active = os.path.join(root, '.state', 'ACTIVE.md')
     if os.path.isfile(active):
         rel = os.path.relpath(active, root)
