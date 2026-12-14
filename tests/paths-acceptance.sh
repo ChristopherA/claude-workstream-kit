@@ -144,6 +144,19 @@ check "a path in a block naming another repository, by owner/name or by a siblin
 check "must stay missing: a file under a directory that exists here, even beside another repository, and new paths in a block naming none" \
   '[ "$(sq "[.missing[].path] | join(\",\")")" = "docs/new-report.md,newtop/sub/file.md,.claude/new-rule.md" ]'
 
+echo "== A sibling named as ../<name>, and a path read inside the sibling"
+# Two of two missing rows were files that exist in the sibling the block
+# named as ../<name>: the matcher refused the slash, and a first
+# directory that also exists here kept the path in missing.
+mkdir -p "$T/ws/side-site/.git" "$T/ws/side-site/docs" && printf 'x\n' > "$T/ws/side-site/docs/page.md"
+printf -- '- [ ] #SH-6: in ../side-site, `docs/page.md` and `lib/util.c` change; `docs/absent.md` is written there.\n' >> "$P/.state/workstreams/feature/s/workstream.md"
+check "a path in a block naming ../<sibling> that exists in the sibling resolves there" \
+  '[ "$(sq ".paths[] | select(.path == \"docs/page.md\") | \"\\(.exists) \\(.resolved_in)\"")" = "true sibling:side-site" ]'
+check "a path whose first directory is absent here, beside ../<sibling>, is elsewhere" \
+  '[ "$(sq "[.unverifiable[] | select(.path == \"lib/util.c\") | .shape] | join(\",\")")" = "elsewhere" ]'
+check "control: a path under a directory here, found in neither checkout, stays missing" \
+  '[ "$(sq "[.missing[] | select(.path == \"docs/absent.md\")] | length")" = "1" ]'
+
 echo "== Exit codes"
 rc=0; python3 "$SCRIPT" paths >/dev/null 2>&1 || rc=$?
 check "paths with no root: exit 2" '[ "$rc" -eq 2 ]'

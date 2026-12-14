@@ -93,7 +93,7 @@ references excluded -- with whether it exists relative to the root, else
 relative to the kit checkout (WORKSTREAM_KIT_DIR in the environment or in
 the project's settings.json env, where install.sh records it), or, for a
 `~` path, the home directory, and whether it sits in a strike. Each entry
-says where it resolved (`resolved_in`: project, kit, absolute or null); a
+says where it resolved (`resolved_in`: project, kit, absolute, sibling:<name> or null); a
 path found only in the kit is also listed under `kit`, since a task in a
 kit-using project routinely names the kit's own files. A BARE name
 (`CLAUDE.md`, `rules/`: one segment, unanchored) could sit anywhere and
@@ -107,8 +107,10 @@ owner/repository, a branch or tag, a date range, a word pair),
 `template` (a placeholder such as YYYY naming a series) and
 `elsewhere` (a path whose first directory is in neither the project
 nor the kit, in a block that names another repository by owner/name
-or by a sibling checkout's directory name). A missing path whose first
-directory exists here stays in `missing`.
+or by a sibling checkout's directory name, bare or as `../<name>`). A
+path in a block naming a sibling checkout is also read in that sibling,
+and found there it resolves (`resolved_in: sibling:<name>`). A missing
+path whose first directory exists here stays in `missing`.
 
 `decay` is the status skill's critical-path decay compare: for each
 workstream, its open task count and, where a critical-path paragraph
@@ -1647,8 +1649,12 @@ def paths(root):
     entries = []
     kit = kit_dir(root)
     siblings = sibling_repos(root)
-    sibling_re = (re.compile(r'(?<![\w/.-])(?:%s)(?![\w-])' % '|'.join(map(re.escape, siblings)))
+    # A sibling is named bare or as `../<name>`, whose `/` the plain
+    # lookbehind refused, so a block naming one that way read as naming
+    # no other repository.
+    sibling_re = (re.compile(r'(?:(?<=\.\./)|(?<![\w/.-]))(%s)(?![\w-])' % '|'.join(map(re.escape, siblings)))
                   if siblings else None)
+    parent = os.path.dirname(os.path.abspath(root))
     for path, rel in find_workstreams(root):
         lines = read_lines(path)
         sections = section_of(lines)
@@ -1666,10 +1672,20 @@ def paths(root):
             if m:
                 owner = m.group(2)
             toks = path_tokens(text)
+            named_siblings = sorted(set(sibling_re.findall(text))) if sibling_re else []
             names_other = (any(repo_shaped(root, kit, t) for _o, t in toks)
-                           or bool(sibling_re and sibling_re.search(text)))
+                           or bool(named_siblings))
             for off, tok in toks:
                 where = path_resolves(root, tok, kit)
+                # A path in a block that names a sibling checkout is read
+                # there too, so it is verified rather than guessed: two of
+                # two `missing` rows were files that exist in the sibling,
+                # their first directory also existing here.
+                if where is None and anchored(tok) and not tok.startswith(('/', '~', '../')):
+                    for sib in named_siblings:
+                        if os.path.exists(os.path.join(parent, sib, re.sub(r':[0-9]+(?:-[0-9]+)?$', '', tok))):
+                            where = 'sibling:' + sib
+                            break
                 is_anchored = anchored(tok)
                 # A bare name resolves nowhere by construction; `false`
                 # on its row read as rot beside anchored rows that
