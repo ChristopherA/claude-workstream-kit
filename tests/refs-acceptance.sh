@@ -300,6 +300,40 @@ check "and an id it does not define there is home-lacking there" '[ "$(xq homed_
 check "a home in a project with no checkout here is homed_other_project, not missing" '[ "$(xq homed_other_project \#QK-6)" = "maintain/kit gone-proj" ] && [ -z "$(xq homed_home_missing \#QK-6)" ]'
 check "the same home with no project named is read in this project (missing here)" '[ "$(xq homed_home_missing \#QK-7)" = "maintain/kit -" ]'
 
+echo "== A home followed by its rotation tag"
+# A frozen citation re-pointed by adding the tag beside its home --
+# `#RT-2 in feature/rot at ws/rot-2026-03-01` -- names where the record
+# lives now: the tag. Read as the workstream, it was home-lacking there.
+mkdir -p "$T/rt" && cd "$T/rt"
+git init -q -b main
+git config user.email fixture@example.invalid
+git config user.name Fixture
+git config commit.gpgsign false
+mkdir -p .state/workstreams/feature/rot .state/workstreams/feature/cite
+printf -- '---\nworkstream: feature/cite\ntask: none\n---\n## Now\nx\n' > .state/ACTIVE.md
+printf -- '---\nname: rot\n---\n## Backlog\n### Rot (RT)\n- [x] #RT-2: the probe run\n- [ ] #RT-3: open\n' > .state/workstreams/feature/rot/workstream.md
+cat > .state/workstreams/feature/cite/workstream.md <<'FIX'
+---
+name: cite
+---
+## Backlog
+### Cite (CT)
+- [ ] #CT-1: open
+
+## Decisions
+### D1 (2026-03-01): Frozen
+Built on #RT-2 in feature/rot at ws/rot-2026-03-01 (the probe run), and on #RT-9 in feature/rot at ws/rot-2026-03-01 (never defined).
+FIX
+git add -A && git commit -q -m fixture && git tag -a ws/rot-2026-03-01 -m rotation
+printf -- '---\nname: rot\n---\n## Backlog\n### Rot (RT)\n- [ ] #RT-3: open\n' > .state/workstreams/feature/rot/workstream.md
+git commit -q -am rotated
+python3 "$SCRIPT" refs "$T/rt" > "$T/rt.json"
+check "an ID homed in a workstream and then a tag resolves at the tag" \
+  '[ "$(jq -r "[.classes.homed_resolved[] | select(.id == \"#RT-2\") | .home] | join(\",\")" "$T/rt.json")" = "ws/rot-2026-03-01" ]'
+check "and an ID the tag does not hold is home-lacking AT THE TAG, not in the workstream" \
+  '[ "$(jq -r "[.classes.homed_home_lacks[] | select(.id == \"#RT-9\") | .home] | join(\",\")" "$T/rt.json")" = "ws/rot-2026-03-01" ]'
+cd "$T"
+
 echo "== Exit codes"
 rc=0; python3 "$SCRIPT" refs >/dev/null 2>&1 || rc=$?
 check "refs with no root: exit 2" '[ "$rc" -eq 2 ]'

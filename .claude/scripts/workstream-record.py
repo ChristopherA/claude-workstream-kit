@@ -227,7 +227,7 @@ from workstream_state import (  # noqa: E402
     CHECKBOX_HASH_RE, BREACH_RE, standing_state, ENTRY_FORMS, open_item_wraps,
     DEFERRED_RE, DEFERRED_DATED_RE, section_bounds,
     UNESTABLISHED_RE, standing_unestablished,
-    WS_TYPES, HomeRE,
+    WS_TYPES, HomeRE, is_home,
 )
 
 # A `###` heading under Backlog that declares no code (`### Gates`).
@@ -1216,10 +1216,22 @@ def home_kind(name, project=None):
 OTHER_PROJECT_LEAD_RE = re.compile(r'(' + PROJECT_HOME + r")`?'s `?$")
 
 
+# A rotation tag written right after a home -- `#QA-2 in feature/x-y at
+# ws/x-y-2026-12-01` -- says where the record lives NOW: the workstream
+# names its origin and the tag its current place, so the tag is the home.
+# Read the other way, a frozen citation re-pointed at a rotation tag was
+# reported home-lacking in the workstream it had left.
+THEN_TAG_RE = re.compile(r"`? at (?:tag )?`?(ws/[a-z0-9-]+(?:\.[a-z0-9-]+)*)(?![\w.-])")
+
+
 def adjacent_home(text, end):
     m = ADJACENT_HOME_RE.match(text, end)
     if not m:
         return None
+    if m.group('h') and not m.group('h').startswith('ws/') and not m.group('p'):
+        t = THEN_TAG_RE.match(text, m.end())
+        if t and is_home(t.group(1)):
+            return (t.group(1), 'tag')
     name = m.group('h') or m.group('g')
     return (name, home_kind(name, m.group('p') if m.group('h') else None))
 

@@ -547,6 +547,50 @@ check "--write over the wraps refuses: exit 1, the file unchanged" \
 git checkout -q -- "$NW"
 cd "$T"
 
+echo "== An HTML comment is never a citation"
+# The Learnings template comment names L1; a leaving L1 refused on it,
+# the comment was re-pointed and the tag froze the mangled copy.
+mkdir -p "$T/cm" && cd "$T/cm"
+git init -q -b main
+git config user.email fixture@example.invalid
+git config user.name Fixture
+git config commit.gpgsign false
+mkdir -p .state/workstreams/maintain/c
+CW=.state/workstreams/maintain/c/workstream.md
+cat > "$CW" <<'FIX'
+---
+name: c
+type: maintain
+status: active
+---
+## Purpose
+A fixture whose Learnings keep the template comment.
+
+## Backlog
+### Build (CM)
+- [ ] #CM-1: open
+
+## Learnings
+<!-- - L1 (YYYY-MM-DD): insight -- integration target: <destination>. -->
+- L1 (2026-02-01): a spent insight. APPLIED 2026-02-02 to README.
+FIX
+git add -A && git commit -q -m fixture
+rc=0; python3 "$SCRIPT" rotate "$CW" --tag ws/c-2026-03-03 --date 2026-03-03 >"$T/cm-o.txt" 2>"$T/cm-e.txt" || rc=$?
+check "a leaving L1 named only inside an HTML comment: no reference, exit 0" \
+  '[ "$rc" -eq 0 ] && ! grep -q "reference(s) to a leaving block" "$T/cm-e.txt" && grep -q "dropped learning=1" "$T/cm-o.txt"'
+printf -- '- [ ] #CM-2: open, building on L1\n' > "$T/cm-add.txt"
+python3 - "$CW" "$T/cm-add.txt" <<'PY'
+import sys
+p, a = sys.argv[1], sys.argv[2]
+t = open(p).read()
+t = t.replace('- [ ] #CM-1: open\n', '- [ ] #CM-1: open\n' + open(a).read(), 1)
+open(p, 'w').write(t)
+PY
+rc=0; python3 "$SCRIPT" rotate "$CW" --tag ws/c-2026-03-03 --date 2026-03-03 >"$T/cm-o.txt" 2>"$T/cm-e.txt" || rc=$?
+check "the same L1 cited in prose still refuses, and the refusal names the one re-point form" \
+  '[ "$rc" -eq 1 ] && grep -q "cites leaving learning .L1." "$T/cm-e.txt" && grep -q "re-point a citing sentence as .#ID at ws/c-2026-03-03 (the gloss)." "$T/cm-e.txt"'
+cd "$T"
+
 echo "== Usage"
 rc=0; python3 "$SCRIPT" rotate "$W" >/dev/null 2>&1 || rc=$?
 check "rotate without --tag: exit 2" '[ "$rc" -eq 2 ]'

@@ -252,7 +252,7 @@ from workstream_state import (  # noqa: E402
     split_sentences, strip_frontmatter, wrap, TASK_ID_FORM, GATE_ID_FORM,
     CROSS_REF_WS_RE, workstream_id, open_question, RESOLVED_MARK_RE,
     learning_tail, with_learning_tails, open_item_wraps, attach_item_notes,
-    WS_TYPES, HomeRE, is_home, load_docs_homes,
+    WS_TYPES, HomeRE, is_home, load_docs_homes, HTML_COMMENT_RE,
 )
 
 PROG = 'workstream-rewrite.py'
@@ -2623,7 +2623,8 @@ OWN_DESCRIPTION_RE = re.compile(r'^ *- \[[ xX]\] #[A-Za-z][A-Za-z0-9]*-[A-Za-z0-
 def sweep_removed(root, path, new_lines, leaving, tag, old_lines=None, not_cited=()):
     """Hits in the surviving text and in the live content of every other
     state file for each leaving block's ID and lead phrase. A hit whose
-    sentence names the tag is a re-pointed reference and is not a hit.
+    sentence names the tag is a re-pointed reference and is not a hit,
+    and text inside an HTML comment is never one.
     Line numbers index the file ON DISK: a surviving block is looked up
     in old_lines, since the rotated output's numbering (the Rotated
     paragraph alone shifts everything after it) sent an operator's
@@ -2691,7 +2692,11 @@ def sweep_removed(root, path, new_lines, leaving, tag, old_lines=None, not_cited
             if whole and source_start:
                 start = source_start.get(tuple(raw), start)
             text, starts = join_block(raw, start)
-            blanked = blank_strikes(text)
+            # An HTML comment is guidance, not a citation: the Learnings
+            # template comment `<!-- - L1 (YYYY-MM-DD): ... -->` was read
+            # as citing a leaving L1, re-pointed, and frozen mangled in
+            # the tag. Blanked to the same length, so offsets hold.
+            blanked = HTML_COMMENT_RE.sub(lambda c: ' ' * (c.end() - c.start()), blank_strikes(text))
             # Where a task line's own description begins: a lead phrase
             # matched exactly there is a sibling task opening with the same
             # words, not a citation of the leaving block.
@@ -2863,8 +2868,9 @@ def cmd_rotate(args):
     refused = False
     if hits:
         sys.stderr.write("%s: %d reference(s) to a leaving block; refusing to write "
-                         "(line numbers index the files on disk; block = the block's first line)\n"
-                         % (PROG, len(hits)))
+                         "(line numbers index the files on disk; block = the block's first line; "
+                         "re-point a citing sentence as `#ID at %s (the gloss)`)\n"
+                         % (PROG, len(hits), tag))
         for h in hits:
             sys.stderr.write("  %s:%s (block %s, %s) cites leaving %s %r: %s\n" % (
                 h["file"], h["line"], h["block"], h["scope"], h["leaving"], h["needle"], h["sentence"]))

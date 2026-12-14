@@ -295,7 +295,8 @@ GLOSSABLE_ID_RE = re.compile(
 PROJECT_HOME = r"[a-z0-9]+(?:[-_.][a-z0-9]+)+"
 GLOSS_BRIDGE_RE = re.compile(
     r"`?(?:'s)?(?: at tag `?ws/[a-z0-9.-]+`?| (?:in|at) `?(?:" + WS_TYPES + r"/[a-z0-9.-]+|ws/[a-z0-9.-]+|"
-    + PROJECT_HOME + r"`?(?:'s `?(?:" + WS_TYPES + r"/[a-z0-9.-]+|ws/[a-z0-9.-]+))?)`?(?:'s)?)?(?: (?:there|here))?\s*"
+    + PROJECT_HOME + r"`?(?:'s `?(?:" + WS_TYPES + r"/[a-z0-9.-]+|ws/[a-z0-9.-]+))?)`?(?:'s)?"
+    r"(?: at (?:tag )?`?ws/[a-z0-9.-]+`?)?)?(?: (?:there|here))?\s*"
 )
 # An ID already inside parentheses cannot take a parenthetical gloss, so
 # a comma phrase before the closing parenthesis glosses it: `(D11 in
