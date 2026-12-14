@@ -36,15 +36,20 @@ file_epoch() {
   echo "$_e"
 }
 
-# Substantive age: the last commit that changed a CHECKBOX or a DECISION
-# heading in the file. Any commit at all is the wrong measure -- a
+# Substantive age: the last commit that TICKED a checkbox or changed a
+# DECISION heading in the file. An added OPEN line is not activity:
+# capture routes each finding to a Backlog line in its owning workstream,
+# and counting that line made a stale workstream read fresh with no work
+# done. With neither, the age runs from the commit that created the file,
+# so a new workstream that has done nothing still ages. Any commit at all is the wrong measure -- a
 # whitespace-only reflow of the prose took a workstream from 15d STALE to
 # 0d without changing a task, a decision or a word, and the flag then
 # reported the healthy state for the file carrying the oldest unpresented
 # gate. Checkbox-or-Decision is a content test on the two things the kit
 # already parses, needing neither a commit convention nor a diff heuristic.
 substantive_epoch() {
-  _e=$(git -C "$PROJECT_DIR" log -1 --format=%ct -G'^ *- \[[ xX]\] #|^### D[0-9]+' -- "$1" 2>/dev/null || true)
+  _e=$(git -C "$PROJECT_DIR" log -1 --format=%ct -G'^ *- \[[xX]\] #|^### D[0-9]+' -- "$1" 2>/dev/null || true)
+  [ -n "$_e" ] || _e=$(git -C "$PROJECT_DIR" log --diff-filter=A --format=%ct -- "$1" 2>/dev/null | tail -1)
   [ -n "$_e" ] || _e=$(file_epoch "$1")
   echo "$_e"
 }
@@ -304,7 +309,7 @@ if [ -n "${WS:-}" ] && [ "$WS" != "none" ]; then
     fi
     AGE_D=$(age_days "$WS_FILE")
     if [ "$STATUS" != "paused" ] && [ "$AGE_D" -gt "$STALE_DAYS" ]; then
-      echo "STALENESS: no checkbox or Decision changed in ${AGE_D}d. Reconcile: update, pause, or close."
+      echo "STALENESS: no checkbox ticked or Decision changed in ${AGE_D}d. Reconcile: update, pause, or close."
     fi
   else
     echo "WARNING: ACTIVE.md points at $WS but $WS_FILE is missing."
@@ -383,7 +388,7 @@ if [ "$WS_COUNT" -gt 0 ]; then
       "$R_MARK" "$WS_ID" "$R_TYPE" "$R_STATUS" "$R_OPEN" "$R_GATES" "$R_KB" "$R_AGE" "$R_FLAGS"
   done
   if [ "$FLAGGED" -eq 1 ]; then
-    echo "SIZE = past single-read size, drain with /workstream-extract. STALE = no checkbox or Decision changed in ${STALE_DAYS}d+, update/pause/close. NO-RESUME = paused ${PAUSED_DAYS}d+ whose frontmatter and Purpose name no resume trigger; name one there or close. GHOST = in the archive ledger or marked done yet still present; finish the closure. GATE-READY = an open gate records its exit criterion met (dated marker); present it."
+    echo "SIZE = past single-read size, drain with /workstream-extract. STALE = no checkbox ticked or Decision changed in ${STALE_DAYS}d+, update/pause/close. NO-RESUME = paused ${PAUSED_DAYS}d+ whose frontmatter and Purpose name no resume trigger; name one there or close. GHOST = in the archive ledger or marked done yet still present; finish the closure. GATE-READY = an open gate records its exit criterion met (dated marker); present it."
   fi
 fi
 

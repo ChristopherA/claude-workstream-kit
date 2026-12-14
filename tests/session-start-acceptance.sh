@@ -130,15 +130,15 @@ commit_at "$NOW" 'fixture'
 # gate block (the GATE-READY green side, wrapped); beta carries a gate
 # whose lower-case "satisfied" is ordinary prose (a red side; alpha's
 # mention above is the other).
-ins_backlog "$T/.state/workstreams/maintain/gamma/workstream.md" "- [ ] #BD-2: another"
+ins_backlog "$T/.state/workstreams/maintain/gamma/workstream.md" "- [ ] #BD-2: another\n- [x] #BD-9: a task ticked back then"
 ins_backlog "$T/.state/workstreams/maintain/gamma/workstream.md" "- [ ] #G-BX: USER CHECKPOINT -- the release gate, whose line wraps over\nseveral lines because the agenda accreted; the exit criterion is\nSATISFIED 2026-01-01 and it has not yet been presented"
 ins_backlog "$T/.state/workstreams/project/beta/workstream.md" "- [ ] #G-BB: USER CHECKPOINT -- once the user is satisfied with the draft"
 # beta's second gate carries the marker as the TAIL of a longer word, dated:
 # a word boundary the record script has and the hook's awk lacked.
 ins_backlog "$T/.state/workstreams/project/beta/workstream.md" "- [ ] #G-BP: USER CHECKPOINT -- the draft is UNSATISFIED 2026-01-01 pending the review"
 commit_at "$OLD" 'age gamma'
-ins_backlog "$T/.state/workstreams/feature/delta/workstream.md" "- [ ] #BD-2: another"
-ins_backlog "$T/.state/workstreams/feature/epsilon/workstream.md" "- [ ] #BD-2: another"
+ins_backlog "$T/.state/workstreams/feature/delta/workstream.md" "- [ ] #BD-2: another\n- [x] #BD-9: a task ticked back then"
+ins_backlog "$T/.state/workstreams/feature/epsilon/workstream.md" "- [ ] #BD-2: another\n- [x] #BD-9: a task ticked back then"
 commit_at "$OLDER" 'age delta and epsilon'
 # A whitespace-only reflow of gamma's prose, committed NOW: no checkbox
 # or Decision changed, so gamma's age must NOT reset.
@@ -229,9 +229,9 @@ check "MODE names the count and the file once the bit is lost" \
   "CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -q '^MODE: 1 tracked executable(s) are not executable on disk (first: tool.sh)'"
 chmod +x "$T/tool.sh"
 
-echo "== Dates derive from git, from the last checkbox or Decision change"
+echo "== Dates derive from git, from the last ticked box or Decision change"
 check "no false STALENESS from a 2020 updated: field" \
-  "! grep -q '^STALENESS: no checkbox or Decision changed' \"\$T/out.txt\""
+  "! grep -q '^STALENESS: no checkbox ticked or Decision changed' \"\$T/out.txt\""
 check "no false ACTIVE.md lag from a 2020 updated: field" \
   "! grep -q 'ACTIVE.md last changed [0-9]*d before' \"\$T/out.txt\""
 check "fixture: gamma's LAST commit is the reflow at NOW (sanity)" \
@@ -240,11 +240,33 @@ check "genuinely old workstream IS flagged STALE despite the reflow commit (gree
   "grep -q 'maintain/gamma.*STALE' \"\$T/out.txt\""
 check "recently-committed workstream is NOT flagged STALE (red side)" \
   "! grep -q 'project/alpha.*STALE' \"\$T/out.txt\""
-# Vary the input that must change the verdict: a checkbox change at NOW.
+# An OPEN line minted at NOW is not activity: capture routes each
+# finding to a Backlog line in its owner, and counting that line made a
+# stale workstream read fresh with no work done.
 ins_backlog "$T/.state/workstreams/maintain/gamma/workstream.md" "- [ ] #BD-3: fresh task"
-commit_at "$NOW" 'gamma checkbox'
-check "a checkbox change at NOW clears STALE on gamma (the substantive test moves)" \
+commit_at "$NOW" 'gamma new open task'
+check "a newly minted OPEN task at NOW leaves gamma STALE" \
+  "CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -q 'maintain/gamma.*STALE'"
+# Vary the input that must change the verdict: a box ticked at NOW.
+sed 's/^- \[ \] #BD-3: fresh task$/- [x] #BD-3: fresh task/' \
+  "$T/.state/workstreams/maintain/gamma/workstream.md" > "$T/g.tmp"
+mv "$T/g.tmp" "$T/.state/workstreams/maintain/gamma/workstream.md"
+commit_at "$NOW" 'gamma tick'
+check "a box ticked at NOW clears STALE on gamma (the substantive test moves)" \
   "! CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -q 'maintain/gamma.*STALE'"
+# A workstream that never ticked a box or recorded a Decision ages from
+# the commit that created it, whatever open lines were added since.
+mk_ws "$T/.state/workstreams/explore/eta/workstream.md" explore active 1 0 0
+grep -v '^- \[x\]' "$T/.state/workstreams/explore/eta/workstream.md" > "$T/e.tmp"
+mv "$T/e.tmp" "$T/.state/workstreams/explore/eta/workstream.md"
+commit_at "$OLD" 'create eta'
+check "fixture: eta holds no ticked box and no Decision (sanity)" \
+  "! grep -qE '^ *- \\[[xX]\\]|^### D[0-9]' \"\$T/.state/workstreams/explore/eta/workstream.md\""
+ins_backlog "$T/.state/workstreams/explore/eta/workstream.md" "- [ ] #BD-4: minted later"
+commit_at "$NOW" 'eta new open task'
+check "a workstream with no tick or Decision ages from its creation commit, so it is STALE" \
+  "CLAUDE_PROJECT_DIR=\"\$T\" sh \"\$HOOK\" | grep -q 'explore/eta.*STALE'"
+git rm -q -r "$T/.state/workstreams/explore/eta" && commit_at "$NOW" 'remove eta'
 
 echo "== Paused rows: no STALE; NO-RESUME only where the pause names no trigger"
 check "paused delta (100d, no resume trigger) is NOT flagged STALE" \
