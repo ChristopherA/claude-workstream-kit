@@ -301,6 +301,9 @@ check "the Task IDs convention puts a new phase code into the project's task-ID 
 check "the review's restructure and the create skill point at that clause" \
   'grep -q "adds its code to any task-ID sweep the project runs, in the same commit, as the rule.s Task IDs convention says" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md" && grep -q "what it publishes (the rule.s Task IDs convention):" "$KIT_DIR/.claude/skills/workstream-create/SKILL.md"'
 
+check "review Move 1 (d) has tasks written to be detailed once a gate clears detailed when it has cleared" \
+  'grep -q "detailed once <gate> clears. stay undetailed after it clears, since nothing about them changed" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md" && grep -q "grep the open lines for its ID and detail each such task now or say why it waits" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md"'
+
 echo "== Status: a gate-side precondition is out of the hold pattern's scope"
 STATUS="$KIT_DIR/.claude/skills/workstream-status/SKILL.md"
 check "the records-are-data sentence names the gate-side precondition as out of scope" \
