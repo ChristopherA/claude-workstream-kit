@@ -691,22 +691,35 @@ def open_item_wraps(lines, open_re=DELETION_OPEN_RE):
     return out
 
 
-def attach_item_notes(blocks):
-    """`fold_blocks` output with every INDENTED list item that directly
-    follows a checkbox item's block (no blank line between) folded into
-    that block, so a note bullet under a task (`  - Added 2026-12-05:
-    ...`) stays or leaves with its task. Read alone, such a bullet is a
-    block of its own, and a rotation kept the open task and dropped its
-    notes as unkept paragraphs, exit 0."""
+def attach_item_notes(blocks, lines=None):
+    """`fold_blocks` output with every INDENTED block that follows a
+    checkbox item's block folded into that block, so a note under a task
+    stays or leaves with its task: a note bullet directly under it (`  -
+    Added 2026-12-05: ...`), and, given the `lines` the blocks were read
+    from, an indented paragraph or bullet below one or more blank lines,
+    the blank lines carried byte for byte -- a note set off from its task
+    by a blank, or a note's second paragraph. The run ends at the first
+    line that is not indented, a heading, or an indented checkbox line.
+    Read alone, each such block was a paragraph of its own, and a
+    rotation kept the task and dropped its notes as unkept paragraphs,
+    exit 0: a 66-line completion note under a cited task, on a consumer's
+    file."""
     out = []
     for b in blocks:
         bstart, kind, text, raw = b
-        if (out and kind == 'item' and raw[0][:1] in (' ', '\t')
-                and not CHECKBOX_RE.match(raw[0])):
+        if (out and kind in ('item', 'para') and raw[0][:1] in (' ', '\t')
+                and not CHECKBOX_RE.match(raw[0])
+                and not text.startswith('**Critical path')):
             p = out[-1]
-            if p[1] == 'item' and CHECKBOX_RE.match(p[3][0]) and p[0] + len(p[3]) == bstart:
-                out[-1] = (p[0], p[1], p[2] + ' ' + text, p[3] + raw)
-                continue
+            if p[1] == 'item' and CHECKBOX_RE.match(p[3][0]):
+                end = p[0] + len(p[3])
+                if end == bstart:
+                    out[-1] = (p[0], p[1], p[2] + ' ' + text, p[3] + raw)
+                    continue
+                gap = lines[end - 1:bstart - 1] if lines is not None and bstart > end else None
+                if gap and all(not g.strip() for g in gap):
+                    out[-1] = (p[0], p[1], p[2] + ' ' + text, p[3] + gap + raw)
+                    continue
         out.append(b)
     return out
 

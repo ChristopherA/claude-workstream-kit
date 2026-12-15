@@ -547,6 +547,66 @@ check "--write over the wraps refuses: exit 1, the file unchanged" \
 git checkout -q -- "$NW"
 cd "$T"
 
+echo "== A note below a blank line stays or leaves with its task"
+# A note paragraph set off from its task by a blank line, and a note's
+# second paragraph, were read as paragraphs of their own: a rotation
+# kept the task and dropped them, exit 0.
+mkdir -p "$T/bn" && cd "$T/bn"
+git init -q -b main && git config user.email fixture@example.invalid && git config user.name Fixture
+git config commit.gpgsign false && git config tag.gpgsign false && git config tag.forceSignAnnotated false
+mkdir -p .state/workstreams/maintain/b
+BW=.state/workstreams/maintain/b/workstream.md
+cat > "$BW" <<'FIX'
+---
+name: b
+type: maintain
+status: active
+---
+## Purpose
+A fixture whose notes sit below blank lines.
+
+## Backlog
+### Build (NB)
+- [x] #NB-1: a done task nothing cites
+
+      -- DONE 2026-02-01. its note leaves with it.
+- [x] #NB-2: a done task a citation keeps
+      -- DONE 2026-02-02. the first note paragraph,
+      wrapped onto a second line that must stay.
+
+      the second note paragraph must stay too.
+- [ ] #NB-3: an open task
+
+      PROGRESS 2026-02-03: a note below a blank line that must stay.
+
+      - and a note bullet below another blank that must stay.
+- [x] #NB-4: a done task followed by a paragraph that is not its note
+
+A flush-left paragraph is not a note and leaves on its own.
+
+## Deletion Criteria
+- [ ] STANDING: Criterion 1 HOLDS 2026-02-05.
+FIX
+git add -A && git commit -q -m fixture && git tag -a ws/b-2026-03-03 -m rotation
+python3 - "$BW" > "$T/bn-orig.txt" <<'PY'
+import sys
+L = open(sys.argv[1]).read().split('\n')
+a = next(i for i, l in enumerate(L) if l.startswith('- [x] #NB-2'))
+b = next(i for i, l in enumerate(L) if l.startswith('- [x] #NB-4'))
+print('\n'.join(L[a:b]))
+PY
+rc=0; python3 "$SCRIPT" rotate "$BW" --tag ws/b-2026-03-03 --date 2026-03-03 --keep '] #NB-2:' --write >"$T/bn-o.txt" 2>"$T/bn-e.txt" || rc=$?
+check "a rotation over notes below blank lines writes: exit 0, WRITTEN" '[ "$rc" -eq 0 ] && grep -q "^WRITTEN" "$T/bn-o.txt"'
+check "the kept done task and the open task keep every note line and blank between, byte for byte" \
+  'python3 - "$BW" "$T/bn-orig.txt" <<'"'"'PY'"'"'
+import sys
+t, want = open(sys.argv[1]).read(), open(sys.argv[2]).read().rstrip("\n")
+sys.exit(0 if want in t else 1)
+PY'
+check "the uncited done task leaves with its note, and the flush-left paragraph leaves alone" \
+  '! grep -q "its note leaves with it" "$BW" && ! grep -q "NB-1" "$BW" && ! grep -q "flush-left paragraph" "$BW" && grep -q "paragraph=1" "$T/bn-o.txt"'
+cd "$T"
+
 echo "== An HTML comment is never a citation"
 # The Learnings template comment names L1; a leaving L1 refused on it,
 # the comment was re-pointed and the tag froze the mangled copy.

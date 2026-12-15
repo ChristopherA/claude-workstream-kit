@@ -159,8 +159,10 @@ exist; a dry run does not, and says `TAG ABSENT` when it is missing. A file
 with wrapped open lines is refused as non-conforming, each wrap listed
 by line while the rest of the run still reports, so a dry run prices
 the rotation; an indented note under a task -- a paragraph opening
-with a date or a status word, or indented bullets -- is not a wrap and
-stays or leaves with its task. A Learning is
+with a date or a status word, or indented bullets -- is not a wrap,
+and every indented paragraph or bullet below a task, past blank lines
+until the next line that is not indented, stays or leaves with it. A
+Learning is
 read whole, its indented follow-on paragraphs included, so it leaves
 or stays as one.
 
@@ -2471,7 +2473,7 @@ def rotate(path, lines, tag, date, keeps):
             live_text.extend(new)
         elif heading == '## Backlog':
             new = []
-            blocks = attach_item_notes(fold_blocks(body))
+            blocks = attach_item_notes(fold_blocks(body), body)
             consumed = 0
             pending_heading = None
             for bstart, kind, text, raw in blocks:
