@@ -521,6 +521,12 @@ printf -- '## Backlog\n### Build (QN)\n- [ ] #QN-1: Nothing runs on this machine
 nh() { python3 "$SCRIPT" "$T/negholds" | jq -r "[.workstreams[0].hold_lines[].line] | map(tostring) | join(\",\")"; }
 check "the negated-subject and negated-object holds are hold lines; a negated verb and a narrative are not" '[ "$(nh)" = "3,4" ]'
 
+echo "== A conditional hold written with once"
+mkdir -p "$T/onceholds/.state/workstreams/project/o"
+printf -- '## Backlog\n### Build (QO)\n- [ ] #QO-1: read the spend monthly once #QA-8 (store the token) is done\n- [ ] #QO-2: read the spend monthly once #QA-8 (store the token) closes\n- [ ] #QO-3: run the read once a month\n- [ ] #QO-4: once #QA-8 closed, the read began\n- [ ] #QO-5: publish the page once the campaign closes\n- [ ] #QO-6: read the spend monthly, blocked by #QA-8 (store the token)\n' > "$T/onceholds/.state/workstreams/project/o/workstream.md"
+oh() { python3 "$SCRIPT" "$T/onceholds" | jq -r "[.workstreams[0].hold_lines[].line] | map(tostring) | join(\",\")"; }
+check "once with an ID and an event word is a hold; a frequency, a past-tense clause and an ID-less condition are not; blocked by is the control" '[ "$(oh)" = "3,4,8" ]'
+
 echo "== The critical path is read whole: a numbered order under a lead paragraph"
 # A path that opens with a resequencing paragraph and puts the order in a
 # numbered list below it was recorded as the lead paragraph alone.

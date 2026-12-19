@@ -151,7 +151,12 @@ def standing_unestablished(text):
 # narrative), the first never across a comma. `is not held
 # until X closes` stays dropped: its negation precedes the match. A
 # precondition stated from the gate's side (`must be decided before any
-# remote is added`) is out of scope: no wording marks it.
+# remote is added`) is out of scope: no wording marks it. A conditional
+# written with `once` -- `monthly once #PX-8 (...) is done` -- counts
+# with a task or gate ID ahead and an event word, as `only after` does:
+# `once` is a common word, and over 187 real state files (2026-12-18)
+# the ID-less form added 40 matches, the ID form 12. `run once a month`
+# names no event, and `once #PX-8 closed, the read began` is past tense.
 _HOLD_EVENT = r'(?:lands|closes|resolves|ships|(?:is|are) (?:done|decided|closed|resolved|merged|shipped))'
 _HOLD_ID_AHEAD = r'(?=[^.;:]{0,80}#(?:[A-Z][A-Z0-9]*-[0-9]|G-[A-Z]))'
 HOLD_RE = re.compile(
@@ -162,6 +167,7 @@ HOLD_RE = re.compile(
     r'\b(?:nothing|no [\w-]+) (?:[\w-]+ ){0,4}?until (?:[^\s.;:,]+ ){1,12}?' + _HOLD_EVENT + r'\b|'
     r'(?:^|(?<=[.;:(]\s)|(?<=--\s)|(?<=^-\s))[\w-]+ no (?:[\w-]+ ){0,3}?(?:before|until) ' + _HOLD_ID_AHEAD + r'|'
     r'\b(?:until|after) (?:[^\s.;:]+ ){1,8}?' + _HOLD_EVENT + r'\b|'
+    r'\bonce ' + _HOLD_ID_AHEAD + r'(?:[^\s.;:]+ ){1,8}?' + _HOLD_EVENT + r'\b|'
     r'\bonly after (?=[^.;:]{0,60}#(?:[A-Z][A-Z0-9]*-[0-9]|G-[A-Z]))',
     re.IGNORECASE,
 )
