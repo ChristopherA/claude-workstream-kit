@@ -105,6 +105,8 @@ check "a requested condenser run is reported upstream as a gap is" \
   'grep -q "When the user does ask for a run, report the request upstream as well" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"'
 check "a hand condensation checks each kept clause stating another record's state" \
   'grep -q "Check each KEPT clause that states another record.s state" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"'
+check "a hand condensation takes the open line and its continuation block together" \
+  'grep -q "The line and its indented continuation block are one record" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"'
 check "Record runs cites on the subject of each finding the run writes" \
   'grep -q "on the subject of each finding this run WRITES" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"'
 
