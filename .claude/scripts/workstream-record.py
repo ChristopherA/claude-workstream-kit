@@ -42,7 +42,8 @@ them -- pair it with `rg --hidden --no-ignore <needle>`) that carries
 a needle, folded so a multi-word needle straddling
 a wrap still matches, each hit with its file, line, section, the
 Backlog ID whose block it sits in, whether it is inside a strike, and
-the hold verb preceding it in the sentence. A needle shaped like an ID
+the hold before it in the sentence, one written around it (`until #X
+closes`) included. A needle shaped like an ID
 matches on word boundaries only, so #BD-1 does not match #BD-10. Case
 is FOLDED by default -- `seven items` finds `Seven items` -- since a
 sweep that missed a capitalised instance read as clean; --exact matches
@@ -971,13 +972,18 @@ def needle_regex(needle, exact=False):
 
 
 def hold_before(text, offset):
-    """The last hold verb (with its object) in the sentence before
-    offset, or None -- the direction hint close's inward sweep reads by
-    hand: a block naming this ID as a BLOCKER loses its referent when the
-    directory goes, one naming it as a source does not."""
-    s, _e = sentence_span(text, offset)
+    """The last hold in the sentence that starts before offset, or None
+    -- the direction hint close's inward sweep reads by hand: a block
+    naming this ID as a BLOCKER loses its referent when the directory
+    goes, one naming it as a source does not. The hold may run past the
+    ID: `until #X closes`, `once #X is done` and `only after #X` carry
+    the ID inside the match, so the search covers the whole sentence,
+    since a search that ended at offset read every such hold as none."""
+    s, e = sentence_span(text, offset)
     last = None
-    for m in HOLD_RE.finditer(blank_strikes(text), s, offset):
+    for m in HOLD_RE.finditer(blank_strikes(text), s, e):
+        if m.start() >= offset:
+            break
         last = m.group(0)
     return last
 

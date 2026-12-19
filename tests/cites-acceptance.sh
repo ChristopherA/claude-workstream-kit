@@ -4,7 +4,7 @@
 # folded before matching, so a needle split by a 70-column wrap still
 # hits; an ID-shaped needle matches on word boundaries only; every hit
 # names its file, line, section, owning Backlog ID, strike state and the
-# hold verb before it. The three mandatory fixture classes: a
+# hold before or around it. The three mandatory fixture classes: a
 # non-conforming file (wrapped open line, indented sub-task, suffixed
 # phase heading, a Learning wrapped through its marker, a bare mention),
 # a corpus-lifted block (dated), and a known-absent needle so the empty
@@ -14,8 +14,9 @@ set -eu
 KIT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 SCRIPT="$KIT_DIR/.claude/scripts/workstream-record.py"
 T=$(mktemp -d "${TMPDIR:-/tmp}/ws-cites-test.XXXXXX")
+H=$(mktemp -d "${TMPDIR:-/tmp}/ws-cites-holds.XXXXXX")
 RESULT=0
-trap 'rm -rf "$T"' EXIT
+trap 'rm -rf "$T" "$H"' EXIT
 
 check() { if eval "$2"; then echo "PASS: $1"; else echo "FAIL: $1"; RESULT=1; fi; }
 
@@ -172,6 +173,34 @@ check "stderr names the skipped path" 'grep -q "cites skipped docs/gone.md" "$T/
 run '#BT-1'
 check "without --repo the walk never reaches docs/, so skipped is empty" '[ "$(q ".skipped | length")" = "0" ]'
 command rm -f "$T/docs/gone.md" "$T/err.txt"
+
+echo "== A hold written around the ID is the hold before it (its own root, so the tree count below stays)"
+mkdir -p "$H/.state/workstreams/feature/gamma"
+cat > "$H/.state/workstreams/feature/gamma/workstream.md" <<'FIX'
+---
+name: gamma
+type: feature
+status: active
+---
+## Backlog
+### Holds (QL)
+- [ ] #QL-1: run the read monthly once #QK-1 (store the token) is done.
+- [ ] #QL-2: hold the rollout until #QK-2 (the schema) closes.
+- [ ] #QL-3: publish only after #QK-3 (the review) lands.
+- [ ] #QL-4: blocked by #QK-4 (the control).
+- [ ] #QL-5: once #QK-5 closed, the read began.
+- [ ] #QL-6: reads #QK-6 as a source, and waits until #QK-7 closes.
+FIX
+python3 "$SCRIPT" cites "$H" '#QK-1' '#QK-2' '#QK-3' '#QK-4' '#QK-5' '#QK-6' > "$T/out.json"
+hb() { q ".hits[] | select(.needle == \"$1\") | .hold_before"; }
+check "fixture: each of the six needles hits once" \
+  '[ "$(q "[.counts[]] | map(select(. == 1)) | length")" = "6" ]'
+check "once #QK-1 ... is done is the hold before #QK-1" '[ "$(hb "#QK-1")" = "once #QK-1 (store the token) is done" ]'
+check "until #QK-2 ... closes is the hold before #QK-2" '[ "$(hb "#QK-2")" = "until #QK-2 (the schema) closes" ]'
+check "only after is the hold before #QK-3" '[ "$(hb "#QK-3")" = "only after " ]'
+check "control: blocked by is the hold before #QK-4, as before" '[ "$(hb "#QK-4")" = "blocked by" ]'
+check "a past-tense once clause is no hold" '[ "$(hb "#QK-5")" = "null" ]'
+check "a hold later in the sentence, on another ID, is not this ID's" '[ "$(hb "#QK-6")" = "null" ]'
 
 echo "== Usage and exit codes"
 rc=0; python3 "$SCRIPT" cites "$T" >/dev/null 2>&1 || rc=$?
