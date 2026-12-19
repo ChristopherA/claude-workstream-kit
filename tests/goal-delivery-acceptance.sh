@@ -54,6 +54,15 @@ for f in "$SKILL" "$FAIL"; do
     'grep -i "conduct quantified over a class" "$f" | grep -q "scope it to changes" && grep -i "conduct quantified over a class" "$f" | grep -q "read-only queries"'
 done
 
+for f in "$SKILL" "$FAIL"; do
+  n=$(basename "$f")
+  check "$n lists a gate's telling named as the pass state, fixed by ending the unit before the gate" \
+    'grep -i "gate.s telling named as the pass state" "$f" | grep -qF "committed and ready to present"'
+  check "$n's escape clause says what a checkpoint stop writes" \
+    'grep -F "Always include" "$f" | grep -qF "noting on each unfinished task'"'"'s line where it stopped"'
+  check "$n no longer phrases a gate as presented at #G-XX" '! grep -qF "presented at #G-XX" "$f"'
+done
+
 echo "== The gate and user-close templates carry a floor"
 # A gate condition with no floor looped the hook once the user decided in
 # session and directed the work past the gate.
@@ -62,6 +71,7 @@ USER_T=$(grep -F -- '- Task whose close needs the user:' "$SKILL" || true)
 check "the cluster template is found" '[ -n "$GATE_T" ]'
 check "the user-close template is found" '[ -n "$USER_T" ]'
 check "the cluster template carries the floor" 'printf "%s" "$GATE_T" | grep -qF "work past it on the user'"'"'s direction also satisfies this"'
+check "the cluster template ends the unit before the gate, not at its telling" 'printf "%s" "$GATE_T" | grep -qF "summary is committed and ready to present" && ! printf "%s" "$GATE_T" | grep -qF "the session presents"'
 check "the user-close template carries the floor" 'printf "%s" "$USER_T" | grep -qF "work past it on the user'"'"'s direction also satisfies this"'
 check "the gate phrasing sentence carries the floor" 'grep -F "A gate is phrased the same way" "$SKILL" | grep -qF "also satisfies this"'
 check "the reference gives the reason" 'grep -F "That template without a floor looped" "$FAIL" | grep -qF "/goal clear"'
