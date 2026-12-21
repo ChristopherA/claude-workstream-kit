@@ -21,6 +21,7 @@ Usage:
   workstream-rewrite.py decisions <workstream.md> --decisions D1,D4-D9 --release <tag> [--release-repo <path>]
                                   [--write] [--date YYYY-MM-DD] [--keep D<n>]...
   workstream-rewrite.py learnings <workstream.md> [--write] [--date YYYY-MM-DD] [--keep L<n>]...
+  workstream-rewrite.py elide     <workstream.md> [--write] [--date YYYY-MM-DD] [--keep <#ID>]...
   workstream-rewrite.py rotate    <workstream.md> --tag ws/<name>-<date> [--write]
                                   [--date YYYY-MM-DD] [--keep <phrase>]... [--not-cited <phrase>]...
                                   [--allow-stale-claims]
@@ -122,6 +123,39 @@ condensation drops, when no kept sentence names a file or commit and
 a dropped one does (the only record of where the finding lives), or
 when some text cites it for its note; `--keep L<n>` leaves any entry
 whole.
+
+`elide`: the in-place shrink for a file that does not rotate. A `- [x]`
+record under ## Backlog or ## Archive whose completion note runs past
+400 bytes has the note replaced by one line, `Note elided <date>; full
+text at <commit>:<path> lines <a>-<b>.`, which `git show
+<commit>:<path>` resolves even after the workstream is renamed. The
+task line, any wrapped continuation of it, and every other line stay
+byte for byte, so every ID stays defined here. No word read from the
+note is written, so the rewrite cannot misstate a record; what it costs
+is a hop, since the outcome, date and evidence leave with the note.
+The note begins at the first line under the task line that opens on a
+status word or a date; one past the first line counts only after a
+sentence end or a blank line, or as a bullet. The commit is HEAD, so
+the run is refused unless the file is tracked and byte for byte what
+HEAD holds: commit, then elide. Before writing, every pointer is read
+back from the output and its lines fetched from git, and the output
+with each pointer expanded must be the file as it was.
+A record is left whole, one report line each, when: `HELD`, live
+content cites it (an open task, gate line, the critical path, an open
+criterion or an unresolved Open Question, here or in another workstream
+file homed here), or any text cites it for its note, ACTIVE.md
+included; its note qualifies its own task line (`DROPPED`,
+`SUPERSEDED`, `MOVED`, `the premise did not hold` and their kin), which
+would otherwise read as plainly done; or an earlier condenser wrote the
+note, so HEAD holds only a summary of it. `KEPT`, `--keep <#ID>` names
+it. `SKIPPED`, where the note starts or ends is in doubt: no line opens
+one, a flush-left line sits in it, an open checkbox directly follows
+it, the description would end mid-sentence, or the cut would divide a
+code or emphasis span. A record held only by a note this run elides is
+`RELEASED` and elided in the same run, so a second run is a no-op. The
+holds are read afresh each run: what one run holds, a later one elides
+once nothing live cites it. It does not bring a large file under the
+size line by itself; `rotate` does.
 
 `rotate`: the extract skill's Move 3b -- keep only what is live (the
 frontmatter and Purpose; open Backlog lines under their headings with
@@ -2299,6 +2333,262 @@ def cmd_learnings(args):
     return finish(path, text, "\n".join(lines), not o['--write'], [report], entries)
 
 
+# --- elide: a completion note leaves; a pointer to the commit stays ---------
+
+# The one rule: no word read from prose is ever written. Kept lines are
+# byte-identical, removed lines survive verbatim at a commit that is
+# already history, and the only new text is a pointer built from four
+# values -- the date, the commit, the path, the line range. The
+# summarizer this replaced wrote a new note from clauses it selected, and
+# every settle found another way for a selected clause to misstate the
+# record. The holds below do read prose, only ever to decide to KEEP.
+ELIDE_MIN = 400  # bytes of the NOTE, its line ends included; a shorter note stays
+NOTE_POINTER = "  Note elided %s; full text at %s:%s lines %d-%d."
+NOTE_POINTER_RE = re.compile(
+    r"^  Note elided 20[0-9]{2}-[0-9]{2}-[0-9]{2}; full text at ([0-9a-f]{12,40}):(.+) lines ([0-9]+)-([0-9]+)\.$")
+# A line a sentence or a clause ends on: past the first line of a block, an
+# opener counts only after one of these or a blank line, since a wrap can
+# put a date at the head of a line (`The next sitting after` then
+# `2026-09-14 is 2026-10-12.`).
+LINE_END_RE = re.compile(r"[.:;!?)*`]$")
+# ... and directly under a task line that ends open, a date running on into
+# a lowercase word is that wrap too (`cutoff, which falls` then
+# `2026-09-14 for the print run`).
+DATE_WRAP_RE = re.compile(r"^" + DATE_PAT + r" [a-z]")
+# A note that says its own task line is not what happened: a status other
+# than done, or a correction. Eliding it leaves the line reading as plainly
+# done or as correctly premised, one hop from the text that says otherwise.
+QUALIFIER_RE = re.compile(
+    r"\b(?:REHOMED|RE-HOMED|RESCOPED|SKIPPED|MOVED|SUPERSEDED|DROPPED|WITHDRAWN|ABANDONED|DEFERRED|NOT DONE|"
+    r"CLOSED AS|WONTFIX|MOOT|ABSORBED|CANCELL?ED|PARTIAL)\b|\bCorrections?\b|"
+    r"(?i:\bpremise\b|\bwas wrong\b|\bis wrong\b|\bdid not hold\b)")
+
+
+def note_of(raw, after):
+    """(k, None) when raw[k:] is the completion note of the record raw and
+    may leave, raw[:k] being its description; else (None, reason). after is
+    the line following the block. Every line before the first opener -- the
+    task line and any wrapped continuation -- is description, so a doubt
+    about where the note starts leaves the record whole."""
+    body = raw[1:]
+    if any(l.strip() and not l[:1].isspace() for l in body):
+        return None, "a flush-left line sits inside its note"
+    if after is not None and after[:1].isspace() and CHECKBOX_RE.match(after):
+        return None, "an indented checkbox line directly follows its note"
+    prev, k, after_blank = raw[0], None, False
+    for i, l in enumerate(body, start=1):
+        text = l.strip()
+        if not text:
+            after_blank = True
+            continue
+        bullet = LIST_ITEM_RE.match(l) and not CHECKBOX_RE.match(l)
+        if ((note_starts(prev, l, i == 1) and (i == 1 or after_blank or LINE_END_RE.search(prev.rstrip())))
+                or (bullet and note_starts(prev, re.sub(r"^\S+\s+", "", text), True))):
+            k = i
+            break
+        prev, after_blank = l, False
+    if k is None:
+        return None, "no line under the task line opens a note"
+    opener = raw[k].strip()
+    if k == 1 and not LINE_END_RE.search(raw[0].rstrip()):
+        if DATE_WRAP_RE.match(opener):
+            return None, "the task line ends open and the date under it reads as its wrap"
+        if not DATE_RE.search(opener[:60]):
+            return None, "the task line ends open and an undated line follows it"
+    if DANGLING_RE.search([l for l in raw[:k] if l.strip()][-1].rstrip()):
+        return None, "the description would end mid-sentence"
+    joined = "\n".join(raw[k:])
+    spanless = re.sub(r"`[^`]*`", "``", joined)
+    if joined.count("`") % 2 or spanless.count("**") % 2 or spanless.count("*(") != spanless.count(")*"):
+        return None, "the cut would divide a code or emphasis span"
+    return k, None
+
+
+def state_root(path):
+    """The project root above a .state/workstreams/<type>/<name>/ file, or
+    None for a file kept anywhere else."""
+    up = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path))))
+    state = os.path.dirname(up)
+    return os.path.dirname(state) if os.path.basename(up) == 'workstreams' and os.path.basename(state) == '.state' else None
+
+
+def completed_records(lines):
+    """(index of the task line, block lines, the line after) for each
+    completed record under ## Backlog and ## Archive, by the block reader
+    `rotate` moves a record with."""
+    section = None
+    for start, kind, _text, raw in attach_item_notes(fold_blocks(lines), lines):
+        if kind == 'heading' and raw[0].startswith('## '):
+            section = raw[0][3:].split()[:1]
+        elif kind == 'item' and section in (['Backlog'], ['Archive']) and re.match(r"^ *- \[[xX]\] ", raw[0]):
+            end = start - 1 + len(raw)
+            yield start - 1, raw, lines[end] if end < len(lines) else None
+
+
+def blob_bytes(top, commit, rel):
+    """The file's bytes at a commit, or None. Never git(), whose text mode
+    folds line ends and would call a CRLF file equal to what is read."""
+    p = subprocess.run(['git', 'cat-file', 'blob', '%s:%s' % (commit, rel)], cwd=top, capture_output=True)
+    return p.stdout if p.returncode == 0 else None
+
+
+def anchor(path, text):
+    """(top, commit, path in the repository) of the commit whose copy of the
+    file is byte for byte the text being rewritten; Refusal otherwise, since
+    a pointer would name text git does not hold."""
+    real = os.path.realpath(path)
+    cwd = os.path.dirname(real)
+    rc, top = git(['rev-parse', '--show-toplevel'], cwd)
+    if rc:
+        raise Refusal("not in a git repository, so no commit holds a note that leaves")
+    rc, commit = git(['rev-parse', '--short=12', '--verify', '--quiet', 'HEAD'], cwd)
+    if rc:
+        raise Refusal("the repository has no commit to point at")
+    rc, rel = git(['--literal-pathspecs', 'ls-files', '-z', '--full-name', '--', os.path.basename(real)], cwd)
+    rel = rel.rstrip('\0')
+    if rc or not rel:
+        raise Refusal("the file is not tracked; commit it first")
+    top, commit = top.rstrip('\n'), commit.strip()
+    if blob_bytes(top, commit, rel) != text.encode('utf-8'):
+        raise Refusal("the file differs from HEAD; commit it first, so the pointer names text git holds")
+    return top, commit, rel
+
+
+def expansion_breach(old, new, cuts, top):
+    """What stops the rewrite being a verbatim move, or None. Each pointer
+    is read back from the NEW text and its range fetched from the commit it
+    names: the lines must be the ones that left, and the new text with every
+    pointer expanded must be the old text. Reads no prose."""
+    blobs = {}
+    rebuilt, at, shift = [], 0, 0
+    for tid, a, n in cuts:
+        i = a - shift
+        m = NOTE_POINTER_RE.match(new[i]) if i < len(new) else None
+        if not m:
+            return "%s: no pointer where its note was" % tid
+        key = m.group(1), m.group(2)
+        if key not in blobs:
+            held = blob_bytes(top, *key)
+            blobs[key] = held.decode('utf-8').split('\n') if held is not None else []
+        fetched = blobs[key][int(m.group(3)) - 1:int(m.group(4))]
+        if fetched != old[a:a + n]:
+            return "%s: its pointer does not resolve to the lines that left" % tid
+        rebuilt += new[at:i] + fetched
+        at = i + 1
+        shift += n - 1
+    if rebuilt + new[at:] != old:
+        return "a line outside the notes changed"
+    return None
+
+
+def cmd_elide(args):
+    rest, o = parse_options(args, flags=('--write',), values=('--date',), multi=('--keep',))
+    if len(rest) != 1:
+        usage("elide takes exactly one workstream.md")
+    for k in o['--keep']:
+        if not re.fullmatch(r"#(?:" + TASK_ID_FORM + "|" + GATE_ID_FORM + ")", k):
+            usage("--keep %r is not a task ID (#XX-N)" % k)
+    date = o['--date'] or datetime.date.today().isoformat()
+    if not re.fullmatch(DATE_PAT, date):
+        usage("--date %r is not YYYY-MM-DD" % date)
+    path = rest[0]
+    text = load(path)
+    lines = text.split('\n')
+    keep = set(o['--keep'])
+    try:
+        top, commit, rel = anchor(path, text)
+    except Refusal as e:
+        sys.stderr.write("%s: %s: %s\n" % (PROG, e, path))
+        return 1
+
+    found, entries, bare, small, pointed, refused, kept, held_n = [], [], [], [], [], 0, set(), 0
+    for at, raw, after in completed_records(lines):
+        m = CHECKBOX_ID_RE.match(raw[0])
+        tid = m.group(2) if m else "line %d" % (at + 1)
+        if m and tid in keep:
+            kept.add(tid)
+            entries.append("KEPT %s: named by --keep" % tid)
+            continue
+        if len(raw) == 1:
+            bare.append(tid)
+            continue
+        if not m or raw[0][:1].isspace():
+            k, why = None, "an indented task line" if m else "no task ID the kit parses"
+        else:
+            k, why = note_of(raw, after)
+        if k is None and any(NOTE_POINTER_RE.match(l) for l in raw[1:]):
+            pointed.append(tid)
+            continue
+        if k is None:
+            refused += 1
+            entries.append("SKIPPED %s: %s" % (tid, why))
+            continue
+        note = raw[k:]
+        size = sum(len(l.encode('utf-8')) + 1 for l in note)
+        q = QUALIFIER_RE.search(" ".join(" ".join(note).split()))
+        if size <= ELIDE_MIN:
+            small.append(tid)
+        elif q:
+            held_n += 1
+            entries.append("HELD %s: its note qualifies its own task line (%s)" % (tid, q.group(0)))
+        elif already_condensed("\n".join(raw)):
+            held_n += 1
+            entries.append("HELD %s: an earlier condenser wrote its note, so the full text is not at HEAD" % tid)
+        else:
+            found.append((tid, at + k, len(note), size, note[0].strip()[:80]))
+    for k in sorted(keep - kept):
+        entries.append("KEPT %s: no completed record with this ID, nothing to keep" % k)
+
+    def elided(held):
+        out, prev, cuts = [], 0, []
+        for tid, a, n, _size, _head in found:
+            if tid in held:
+                continue
+            out += lines[prev:a] + [NOTE_POINTER % (date, commit, rel, a + 1, a + n)]
+            prev = a + n
+            cuts.append((tid, a, n))
+        return out + lines[prev:], cuts
+
+    # A record cited only by a note this run elides loses its hold with that
+    # note, so narrow to what the OUTPUT still cites until nothing changes:
+    # the first run writes what a second would, and the dry run shows it.
+    p = os.path.abspath(path)
+    root = state_root(p)
+    load_docs_homes(root)
+    first = note_citations(root, p, lines, {f[0] for f in found}, live=True)
+    held = dict(first)
+    while True:
+        new, cuts = elided(held)
+        still = note_citations(root, p, new, set(held), live=True)
+        if len(still) == len(held):
+            break
+        held = {k: v for k, v in held.items() if k in still}
+    for tid, a, n, size, head in found:
+        if tid in held:
+            where, sentence, kind = held[tid]
+            held_n += 1
+            entries.append("HELD %s: cited %s at %s: %s" % (
+                tid, "by live content" if kind == 'live' else "for its note", where, sentence))
+            continue
+        if tid in first:
+            entries.append("RELEASED %s: cited only at %s, in a note this run elides" % (tid, first[tid][0]))
+        entries.append("ELIDED %s: %d bytes, lines %d-%d: %s" % (tid, size, a + 1, a + n, head))
+    for label, ids in (("no note under the task line", bare), ("note of %d bytes or less" % ELIDE_MIN, small),
+                       ("already elided", pointed)):
+        if ids:
+            entries.append("LEFT (%s): %s" % (label, ", ".join(ids)))
+
+    breach = expansion_breach(lines, new, cuts, top)
+    if breach:
+        sys.stderr.write("%s: %s; refusing to write\n" % (PROG, breach))
+        return 1
+    out = "\n".join(new)
+    report = ["elided=%d" % len(cuts), "bytes_saved=%d" % (len(text.encode('utf-8')) - len(out.encode('utf-8'))),
+              "held=%d" % held_n, "kept=%d" % len(kept), "skipped=%d" % refused, "small=%d" % len(small),
+              "no_note=%d" % len(bare), "already_elided=%d" % len(pointed)]
+    return finish(path, text, out, not o['--write'], report, entries)
+
+
 # --- rotate: Move 3b with the removed-side checks -----------------------------
 
 # A tag name may carry dots (ws/omlx-0.4.x) but never ends in one: a
@@ -3262,6 +3552,7 @@ COMMANDS = {
     'records': cmd_records,
     'decisions': cmd_decisions,
     'learnings': cmd_learnings,
+    'elide': cmd_elide,
     'rotate': cmd_rotate,
     'archive': cmd_archive,
     'reflow': cmd_reflow,
