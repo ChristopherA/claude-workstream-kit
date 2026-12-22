@@ -202,6 +202,17 @@ created: 2026-01-01
 ### Work (QB)
 - [ ] #QB-1: Read the log.
 - [ ] #QB-2: Order from the count of #QA-21 in maintain/fleet (the parts), and not #QA-18 in feature/else.
+- [ ] #QB-3: Follow the order #QA-2 (the port) set.
+- [ ] #QC-1: Write a reader of our own.
+- [x] #QB-4: Read the span #QA-5 (the heading) named.
+FX
+cat > .state/ACTIVE.md <<'FX'
+---
+workstream: feature/other
+task: "#QC-1 - the reader"
+---
+## Now
+#QC-1 (the reader) waits on what #QA-9 (the spaced child) carried.
 FX
 save() { git add -A; git commit -qm "$1"; }
 save one
@@ -274,6 +285,14 @@ check "a record live content cites is held, whatever the wording" \
   'whole "#QA-13" && said "^HELD #QA-13: cited by live content at"'
 check "a record another workstream's open task cites is held; one homed elsewhere is not" \
   'whole "#QA-21" && said "^HELD #QA-21: cited by live content at .*feature/other" && elided "#QA-18"'
+check "a home-less citation of an elided record in another file's live content is listed, at its line" \
+  'elided "#QA-2" && said "^HOMELESS #QA-2: cited at $O:11 with no home, so it held nothing: .*Follow the order"'
+check "... and one in ACTIVE.md, which points at another workstream" \
+  'elided "#QA-9" && said "^HOMELESS #QA-9: cited at .state/ACTIVE.md:6 with no home"'
+check "an ID the citing file defines is its own, in ACTIVE.md the pointed-at file's, and is not listed" \
+  'elided "#QC-1" && ! said "^HOMELESS #QC-1"'
+check "a citation in closed content is not listed, and the count is the lines" \
+  '! said "^HOMELESS #QA-5" && said " homeless=2$" && [ "$(grep -c "^HOMELESS" "$S/dry")" -eq 2 ]'
 check "a record cited only by a note this run elides is released" \
   'elided "#QA-14" && elided "#QA-15" && said "^RELEASED #QA-15"'
 

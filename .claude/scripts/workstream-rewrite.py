@@ -52,8 +52,11 @@ it. `SKIPPED`, where the note starts or ends is in doubt: no line opens
 one, a flush-left line sits in it, an open checkbox directly follows
 it, the description would end mid-sentence, or the cut would divide a
 code or emphasis span. A record held only by a note this run elides is
-`RELEASED` and elided in the same run, so a second run is a no-op. The
-holds are read afresh each run: what one run holds, a later one elides
+`RELEASED` and elided in the same run, so a second run is a no-op.
+`HOMELESS` lists a mention of an elided record's ID in another state
+file's live content with no home beside it, where that file does not
+define the ID itself: it held nothing, since IDs are per-workstream, and
+giving it its home holds the record. The holds are read afresh each run: what one run holds, a later one elides
 once nothing live cites it. It does not bring a large file under the
 size line by itself; `rotate` does.
 
@@ -321,7 +324,12 @@ def resolved_question(raw):
     return bool(marker_counts(blank_strikes(join_block(raw, 0)[0]), RESOLVED_MARK_RE))
 
 
-def note_citations(root, path, lines, ids):
+def defined_ids(lines):
+    """Every ID the blocks of a state file define, live or finished."""
+    return {o for o in (block_owner(r) for _s, k, _t, r in fold_blocks(lines) if k != 'heading') if o}
+
+
+def note_citations(root, path, lines, ids, homeless=None):
     """{id: (where, sentence, kind)} for each of ids that some text
     cites. FOR ITS NOTE, kind 'note', by the note words: anywhere in this file but the record's own
     block, ticked criteria and closed Decisions included, since a ticked
@@ -340,7 +348,13 @@ def note_citations(root, path, lines, ids):
     Open Question resolved in place (`~~question~~ RESOLVED <date> via
     #X`), which names where it was settled rather than pointing at a
     note, and for ACTIVE.md, whose session narrative (`Done: #X (...)`)
-    is rewritten every session."""
+    is rewritten every session.
+
+    A mention in another file's live content with no home, of an ID that
+    file does not define, holds nothing, since it may be any
+    workstream's; homeless, a list, collects each as (id, where,
+    sentence). An ID the citing file defines is its own and is not one;
+    ACTIVE.md's own are those of the workstream it points at."""
     if not ids:
         return {}
     alt = "|".join(re.escape(i) for i in sorted(ids, key=len, reverse=True))
@@ -349,10 +363,13 @@ def note_citations(root, path, lines, ids):
     found = {}
     targets = [(os.path.basename(path) if root is None else os.path.relpath(path, root), lines, True, False)]
     active_ws = None
+    defined = {}
     if root is not None:
         for p, rel in find_workstreams(root):
             if os.path.abspath(p) != os.path.abspath(path):
                 targets.append((rel, read_lines(p), False, False))
+                if homeless is not None:
+                    defined[workstream_id(p)] = defined[rel] = defined_ids(targets[-1][1])
         active = os.path.join(root, '.state', 'ACTIVE.md')
         if os.path.isfile(active):
             alines = read_lines(active)
@@ -394,6 +411,9 @@ def note_citations(root, path, lines, ids):
                         if homes != [wid]:
                             continue
                     elif not (is_active and active_ws == wid):
+                        if homeless is not None and ident not in defined.get(active_ws if is_active else rel, ()):
+                            homeless.append((ident, "%s:%s" % (rel, line_at(starts, m.start())),
+                                             blanked[s:e].strip()[:120]))
                         continue
                 lo = max(0, m.start() - NOTE_WINDOW[0])
                 hi = min(len(blanked), m.end() + NOTE_WINDOW[1])
@@ -717,6 +737,10 @@ def cmd_elide(args):
         if tid in first:
             entries.append("RELEASED %s: cited only at %s, in a note this run elides" % (tid, first[tid][0]))
         entries.append("ELIDED %s: %d bytes, lines %d-%d: %s" % (tid, size, a + 1, a + n, head))
+    homeless = []
+    note_citations(root, p, new, {tid for tid, _a, _n in cuts}, homeless)
+    for tid, where, sentence in homeless:
+        entries.append("HOMELESS %s: cited at %s with no home, so it held nothing: %s" % (tid, where, sentence))
     for label, ids in (("no note under the task line", bare), ("note of %d bytes or less" % ELIDE_MIN, small),
                        ("already elided", pointed)):
         if ids:
@@ -729,7 +753,7 @@ def cmd_elide(args):
     out = "\n".join(new)
     report = ["elided=%d" % len(cuts), "bytes_saved=%d" % (len(text.encode('utf-8')) - len(out.encode('utf-8'))),
               "held=%d" % held_n, "kept=%d" % len(kept), "skipped=%d" % refused, "small=%d" % len(small),
-              "no_note=%d" % len(bare), "already_elided=%d" % len(pointed)]
+              "no_note=%d" % len(bare), "already_elided=%d" % len(pointed), "homeless=%d" % len(homeless)]
     return finish(path, text, out, not o['--write'], report, entries)
 
 

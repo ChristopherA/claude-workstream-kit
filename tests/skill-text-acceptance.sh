@@ -155,7 +155,7 @@ echo "== the rewrites the text names are the ones the script has"
 M3=$(awk '/^## Move 3 /{on=1; next} on && /^## /{exit} on' "$EXTRACT")
 check "Move 3 is found" '[ -n "$M3" ]'
 check "Move 3 gives elide for a file that does not rotate, its commit-first step and what it cannot see" \
-  'case "$M3" in *"in a file that does not rotate"*"workstream-rewrite.py elide <workstream.md>"*"Commit first"*"Two things the holds cannot see"*"--keep <#ID>"*"run \`cites\` on each \`ELIDED\` record"*) true ;; *) false ;; esac'
+  'case "$M3" in *"in a file that does not rotate"*"workstream-rewrite.py elide <workstream.md>"*"Commit first"*"\`HOMELESS\` is a citation of an elided record'"'"'s ID"*"give it its home"*"Two things the holds cannot see"*"--keep <#ID>"*"run \`cites\` on a distinctive phrase of each \`ELIDED\` record"*) true ;; *) false ;; esac'
 # A retired name in a skill sends the reader to a command that stops, and
 # the script's own suite cannot see the text that names it.
 NAMED=$(grep -rhoE 'workstream-rewrite\.py`? [a-z]+' "$KIT_DIR/.claude" "$KIT_DIR/README.md" "$KIT_DIR/docs" --include='*.md' --include='*.sh' | awk '{print $2}' | sort -u)
