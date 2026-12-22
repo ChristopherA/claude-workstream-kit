@@ -127,6 +127,11 @@
 ^tests/rotate-acceptance\.sh:[0-9]+:.*#(CM|PP)-[0-9]+\b
 ^tests/git-acceptance\.sh:[0-9]+:.*\.state/workstreams/feature/\$1/workstream\.md
 
+# The elide suite: fixture workstreams maintain/fleet, feature/other and
+# fix/new, one renamed mid-suite; and the rewrite suite's one record.
+^tests/elide-acceptance\.sh:[0-9]+:.*\.state/workstreams/(maintain/(fleet|renamed)|feature/other|fix(/new)?)\b
+^tests/rewrite-acceptance\.sh:[0-9]+:.*#RF-1\b
+
 # This file's own entries quote the identifiers they exempt, so a diff that adds
 # or edits one reports every string it names. Exempted by SHAPE: a line of this
 # file whose content begins with `^`, the anchor every entry starts with, or
