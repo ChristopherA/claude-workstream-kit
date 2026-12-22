@@ -143,16 +143,30 @@ check "Move 3b orders condensing before the dry run, and the tag after the dry r
   'case "$M3B" in *"Order the work so the refusals are few"*"needs no tag for a dry run"*"tag THAT commit"*) true ;; *) false ;; esac'
 
 M2=$(awk '/^## Move 2/{on=1; next} on && /^## /{exit} on' "$EXTRACT")
-check "Move 2 sends a file that may rotate to Move 3b's decision before its scripts and Move 3" \
-  'case "$M2" in *"take Move 3b'"'"'s decision before this move'"'"'s scripts and Move 3"*) true ;; *) false ;; esac'
-check "Move 3b decides the rotation before records, learnings and archive, and runs them only on what stays" \
-  'case "$M3B" in *"Decide it BEFORE this run'"'"'s \`records\`, \`learnings\` and \`archive\`, and run them only on what stays"*"Order the work so the refusals are few"*) true ;; *) false ;; esac'
+check "Move 2 sends a file that may rotate to Move 3b's decision before Move 3" \
+  'case "$M2" in *"take Move 3b'"'"'s decision before Move 3:"*) true ;; *) false ;; esac'
+check "Move 3b decides the rotation before elide and archive, and runs them only on what stays" \
+  'case "$M3B" in *"Decide it BEFORE this run'"'"'s \`elide\` and \`archive\`, and run them only on what stays"*"Order the work so the refusals are few"*) true ;; *) false ;; esac'
 
 check "Move 3b names --not-cited for a sentence that only repeats a leaving block's opening words" \
   'case "$M3B" in *"only repeats a leaving block"*"--not-cited <phrase>"*"never an ID match"*) true ;; *) false ;; esac'
 
-check "Move 2 names --release-repo for Decisions that ship in another repository's releases" \
-  'case "$M2" in *"ANOTHER repository"*"--release-repo <its checkout>"*) true ;; *) false ;; esac'
+echo "== the rewrites the text names are the ones the script has"
+M3=$(awk '/^## Move 3 /{on=1; next} on && /^## /{exit} on' "$EXTRACT")
+check "Move 3 is found" '[ -n "$M3" ]'
+check "Move 3 gives elide for a file that does not rotate, its commit-first step and what it cannot see" \
+  'case "$M3" in *"in a file that does not rotate"*"workstream-rewrite.py elide <workstream.md>"*"Commit first"*"Two things the holds cannot see"*"--keep <#ID>"*"run \`cites\` on each \`ELIDED\` record"*) true ;; *) false ;; esac'
+# A retired name in a skill sends the reader to a command that stops, and
+# the script's own suite cannot see the text that names it.
+NAMED=$(grep -rhoE 'workstream-rewrite\.py`? [a-z]+' "$KIT_DIR/.claude" "$KIT_DIR/README.md" "$KIT_DIR/docs" --include='*.md' --include='*.sh' | awk '{print $2}' | sort -u)
+check "the text names elide, rotate, archive and reflow (the sweep reads it)" \
+  '[ "$(printf "%s\n" "$NAMED" | grep -cxE "elide|rotate|archive|reflow")" -eq 4 ]'
+STALE=$(for w in $NAMED; do
+  if python3 "$KIT_DIR/.claude/scripts/workstream-rewrite.py" "$w" 2>&1 | grep -q -e "is retired" -e "sub-command required"; then printf '%s ' "$w"; fi
+done)
+check "every rewrite the skills, README and docs name is a command the script runs (stale: ${STALE:-none})" '[ -z "$STALE" ]'
+check "no text calls the retired forwarding script" \
+  '! grep -rq "condense-completed-records" "$KIT_DIR/.claude" "$KIT_DIR/README.md" "$KIT_DIR/docs"'
 
 echo "== workstream-upgrade: notes the release may have made false"
 UPGRADE="$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md"

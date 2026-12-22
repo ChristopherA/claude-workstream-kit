@@ -801,8 +801,6 @@ def numbering_note(ranges, next_no):
     text = ('Numbering continues from the rotation tags: %s; the next Learning is L%d, '
             'and a citation to any L resolves to exactly one entry across the tags.' % (listed, next_no))
     return wrap(text, 70, indent='')
-KNOWN_SECTIONS = ('## Purpose', '## Backlog', '## Decisions', '## Learnings',
-                  '## Open Questions', '## Deletion Criteria', '## Archive')
 COUNT_NOUNS = {
     'learnings': re.compile(r'\bLearnings?\b'),
     'learnings_terminal': re.compile(r'\bLearnings?\b'),

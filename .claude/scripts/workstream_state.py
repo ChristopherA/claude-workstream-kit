@@ -534,9 +534,9 @@ def bare_ids(paragraphs):
 # that has not landed. Anything else is undispositioned. EXTENDED is not
 # a disposition: every use found across the consumers' files appends to
 # a Learning that is still open (`EXTENDED <date>: a further case`), and
-# scoring it terminal let a condensation cut an open entry to its first
-# sentence. It is matched as an ADDENDUM instead, so a rewrite can see
-# an extension written after the last disposition.
+# scoring it terminal lets a rotation take an open entry out of the file.
+# It is matched as an ADDENDUM instead, so a rewrite can see an extension
+# written after the last disposition.
 TERMINAL_MARKERS = (
     'APPLIED', 'ROUTED', 'DROPPED', 'EXTRACTED', 'SENT', 'HANDED OFF',
     'RESOLVED', 'FULFILLED', 'VERIFIED', 'SUPERSEDED',
@@ -947,9 +947,8 @@ def disposition(text):
     the last terminal marker reopens the entry, as the rule says, so it
     scores undispositioned; an EXTENDED after a deferred marker leaves
     the deferral standing. Scoring any terminal marker first, wherever it
-    sat, stopped `fires` reporting reopened entries and offered them to
-    the learnings condenser, which then dropped the sentence saying why
-    the entry reopened. Struck markers are blanked first, so a retracted
+    sat, stops `fires` reporting a reopened entry and lets `rotate` take
+    it out of the file as finished. Struck markers are blanked first, so a retracted
     marker decides nothing.
 
     A DEFERRED marker directly followed by its date counts wherever it

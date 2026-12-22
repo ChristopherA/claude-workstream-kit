@@ -20,7 +20,7 @@ What remains open after archive and where each open item goes — as a task-leve
 
 ## Move 3 — Extraction (delegated)
 
-Run `/workstream-extract`. It dispositions every Learning and Open Question as applied, handed off, or dropped; verifies each recorded disposition against the named file rather than trusting it; sweeps outward for findings belonging to other workstreams or projects; moves durable artifacts out of `.state/`; dispositions any `notes.md` beside workstream.md; and gathers the per-criterion evidence Move 4 needs. Its condensation and in-file archive moves are optional under a close — the tag preserves the file either way, though condensing first is a kindness to anyone who returns to it.
+Run `/workstream-extract`. It dispositions every Learning and Open Question as applied, handed off, or dropped; verifies each recorded disposition against the named file rather than trusting it; sweeps outward for findings belonging to other workstreams or projects; moves durable artifacts out of `.state/`; dispositions any `notes.md` beside workstream.md; and gathers the per-criterion evidence Move 4 needs. Its Moves 2 and 3 are skipped under a close: the tag becomes the record's only home, and a note condensed or elided before it is a hop away for anyone who returns to it.
 
 Two things only an ending has. The first constrains that run and its closure path states it too; the second is yours to do once it returns.
 

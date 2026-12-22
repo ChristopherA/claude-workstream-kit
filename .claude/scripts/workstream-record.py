@@ -505,7 +505,7 @@ def continuation_counts(lines):
 def composition(lines):
     """Bytes per `## ` section, and bytes inside checkbox BLOCKS split
     done/open -- the extract skill's composition report, which decides
-    whether an oversized file is a condensation backlog (mostly finished
+    whether an oversized file is a candidate for rotation (mostly finished
     work) or live scope (mostly open work). A checkbox block runs from
     its line to the next blank line or heading, so a completion note
     scores as done. Byte counts include each line's newline. Hand-rolled
