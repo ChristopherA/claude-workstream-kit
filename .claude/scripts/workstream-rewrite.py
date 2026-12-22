@@ -3,24 +3,16 @@
 
 Every sub-command changes one workstream.md to a form the rule already
 prescribes. All dry-run by default and write only under --write; each
-carries a dated marker or a fixed point so a second run is a no-op;
-each asserts the structure fingerprint (heading multiset, checkbox ID
-and state sequence) identical before writing and exits 1 otherwise;
-each leaves the full text in git at the commit before the run. The
-fingerprint cannot see prose lost INSIDE a block, and it passed a run
-that cut nineteen records' descriptions; `records` and `learnings`
-therefore check each condensed entry for what it must keep and refuse
-otherwise, and `workstream-record.py fires` run AFTER a rewrite is what
-surfaces a severed sentence either check missed. None
-infers a judgment the caller names: which Decisions shipped is
---decisions, which blocks a rotation keeps is --keep. The measures
-live in workstream-record.py. Standard library only.
+leaves a pointer, a paragraph or a layout that makes a second run a
+no-op; each checks before writing that the headings, the checkbox IDs
+and their states came through -- in sequence, or for a move as the same
+multiset -- and exits 1 otherwise; and none writes a sentence it chose
+from prose: text stays where it is, moves whole, or leaves whole to a
+commit or tag that already holds it. None infers a judgment the caller
+names: what a run keeps is --keep. The measures live in
+workstream-record.py. Standard library only.
 
 Usage:
-  workstream-rewrite.py records   <workstream.md> [--write] [--date YYYY-MM-DD] [--keep <#ID>]...
-  workstream-rewrite.py decisions <workstream.md> --decisions D1,D4-D9 --release <tag> [--release-repo <path>]
-                                  [--write] [--date YYYY-MM-DD] [--keep D<n>]...
-  workstream-rewrite.py learnings <workstream.md> [--write] [--date YYYY-MM-DD] [--keep L<n>]...
   workstream-rewrite.py elide     <workstream.md> [--write] [--date YYYY-MM-DD] [--keep <#ID>]...
   workstream-rewrite.py rotate    <workstream.md> --tag ws/<name>-<date> [--write]
                                   [--date YYYY-MM-DD] [--keep <phrase>]... [--not-cited <phrase>]...
@@ -29,100 +21,8 @@ Usage:
                                   [--headings <heading>]... [--write]
   workstream-rewrite.py reflow    <state-file.md> (--line <n> | --at <phrase>) [--write]
 
-`records`: every `- [x]` record in the live Backlog, and under
-## Archive when that section exists, whose BLOCK -- the task line, its
-continuations, and its own indented note paragraphs after a blank
-line -- runs past 400 bytes has its completion NOTE condensed to the
-rule's form, read from the note alone: the last dated status word,
-in any case where it opens a clause, with the date in its own
-sentence (with no status word, the date opening its LAST dated
-sentence) and the pointer a closing verb carries (`SUPERSEDED
-2026-01-12 by #X (...)`, `MOVED ... to <home> as #Y`); its Decision
-citations; the commits that lead its evidence; the clauses it must
-keep verbatim; a dated marker. The description is never cut: a note
-below the task line, or a leading `*(<note>)*`, is replaced in place
-with the description lines byte-identical; a one-line record with no
-delimiter keeps its description's first sentence whole; a note below
-the description, in parts or in `*( )*`, condenses whole or not at all.
-A Decision is cited only as its own token (not `pre-D26`, not
-`D4/D8/D9`), only when this file defines it, and never when a run of
-IDs carries another workstream's home -- a path, a tag, or another
-workstream's name, after the run (`D2 and D4 in feature/x`) or before
-it (`beta's D4`); the ones it does not cite are named on the entry's
-report line. A record that LIVE content cites -- an open task, gate
-line, the critical path, an open criterion or an unresolved Open
-Question in this file, or another workstream file's live content
-homed here -- is left whole whatever the citation's wording, and
-reported `SKIPPED <ID>: cited by live content at <file>:<line>`. This
-file's closed content (ticked criteria, Decisions, records), an Open
-Question resolved in place (`RESOLVED <date> via #ID`) and ACTIVE.md
-hold a record only when they cite it FOR ITS NOTE (`see #ID
-completion note`, a note word near the ID), reported `cited as its
-note by`; a hold that only a record this run condenses gave is
-released, the record condensed in the same run and reported
-`RELEASED <ID>`, so a second run is a no-op. `--keep <#ID>` leaves any record whole
-(`KEPT`). A note already at the completion-note form -- one sentence,
-opening with its status word or date, naming its commit and a
-backticked command or a count -- is left whole and reported SKIPPED,
-as is one whose kept clause opens an item of an enumerated list
-(`(1)`, `(a)`, `2.`), whose lead-in and siblings would drop,
-and with no commit leading a note, every lead clause carrying a
-command or a count is kept, as an issue's is. A kept clause ending at
-`: ` whose sentence goes on to a count or a backticked command runs to
-the sentence's end, the colon leading in to what a measurement found;
-a record that leaves no shorter is left whole and reported SKIPPED.
-A record dated before
-its colon (`- [x] #ID (2026-01-02): ...`, any parenthetical) keeps the
-parenthetical verbatim, its date dating a note that names none; any
-other line the record script reads as done is reported `SKIPPED <ID>:
-unrecognised record form`. A multi-line record in no recognised shape is left as it is
-and reported `SKIPPED <ID>: <reason>`, never guessed at. Note
-paragraphs an earlier run left under a condensed record are counted
-as orphaned_note_lines and left in place.
-
-`decisions`: each named Decision condenses to its heading, its first
-paragraph and a line naming the release; the section is restored to
-numeric order in its OWN direction -- newest-first where most adjacent
-headings already run that way, ascending otherwise -- and a run that
-condenses nothing reorders nothing. A Decision already one paragraph
-long is byte-identical after, and reported `SKIPPED D<n>: one paragraph
-...`, as one already condensed is, so the report accounts for every
-Decision named. --release must be a tag or a commit the repository holding the
-file resolves, refused otherwise; the line reads `Shipped in` for a
-tag and `Landed at` for a commit, since a project workstream's
-Decisions land in commits rather than releases. A workstream that
-stewards ANOTHER repository -- its Decisions ship in that repository's
-releases -- passes `--release-repo <path>`: the tag or commit is
-resolved there instead, and the line names the repository, `Shipped
-in <tag> in <name>`, the name read from its origin URL or else its
-top-level directory, since a bare tag is ambiguous once two
-repositories are in play. A named Decision that
-live content cites -- the same reading `records` gives a record -- is
-left whole and reported `SKIPPED D<n>: cited by live content at
-<file>:<line>`; `--keep D<n>` leaves any named Decision whole.
-
-`learnings`: every Learning the record scores terminal (a disposition
-marker at sentence start with a date in its sentence, or struck
-through whole) condenses to its statement -- the first sentence, with
-a leading provenance sentence kept beside it -- every sentence naming
-its integration target, and the sentence of EVERY disposition marker
-it carries, terminal or deferred, each in its place, re-wrapped; a sentence never ends inside a code span or
-before a lower-case word; a deferred or undispositioned
-entry is byte-identical after, and so is a terminal one already that
-short or one with an EXTENDED written after its last terminal marker.
-An entry is read whole, its indented follow-on paragraphs included;
-one whose dropped follow-on paragraph names another Learning's number
-(`L18 is skipped in this file`) may be a note about the section and is
-left whole and reported SKIPPED, and every follow-on paragraph a
-condensation drops has its opening quoted on the entry's report line.
-A terminal entry is also left whole, and reported `SKIPPED L<n>`, when
-a kept sentence after a dropped one opens on neither a disposition
-marker nor an integration target, or points back (`that task`,
-`that sentence`, `there`, `it` as its subject, a count such as `all three`) at one the
-condensation drops, when no kept sentence names a file or commit and
-a dropped one does (the only record of where the finding lives), or
-when some text cites it for its note; `--keep L<n>` leaves any entry
-whole.
+`records`, `decisions` and `learnings` are retired: each exits 2 and
+names the sub-command to use instead.
 
 `elide`: the in-place shrink for a file that does not rotate. A `- [x]`
 record under ## Backlog or ## Archive whose completion note runs past
@@ -251,24 +151,7 @@ line <a>-<b> (<n> checkbox line(s)): <heading>`.
 
 Exit 0 on success (a dry run included), 1 on a refusal or a failed
 check, 2 on usage or an unreadable file. Prints a report, then WRITTEN
-or NO CHANGE (a dry run with changes prints the report alone). The
-report is one shape for records, decisions and learnings: a summary
-line, then one line per condensed entry -- `<ID> <bytes before>-><bytes
-after>: <the condensed line's first 160 characters>`, with what the
-note named and did not keep in brackets after it -- so a dry run
-shows what a write would leave. A condensed record lists as `commits`
-only the hex words its note names (7 to 40 characters, at least one a
-letter) that resolve as commits in the repository holding the file,
-each once, as first written: those in its lead clause, and one named
-later only when a verb of making stands directly before it (landed,
-built, shipped, fixed, committed, merged, released or pushed, an `at`,
-`in` or `as` allowed between; the noun `commit` is not one). Any other
-commit, and any hex word that does not resolve -- a gist ID, a
-digest, a commit in another repository -- keeps the clause it sits in
-and is named in the report, and with no commit leading, an issue, PR
-or URL in the lead keeps its clause too. The script never
-derives a hash; outside a repository the words are listed unchecked
-and the report says so.
+or NO CHANGE (a dry run with changes prints the report alone).
 """
 
 import datetime
@@ -280,27 +163,27 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from workstream_state import (  # noqa: E402
-    ANY_HEADING_RE, CHECKBOX_ID_RE, CHECKBOX_HASH_RE, CHECKBOX_RE, LIST_ITEM_RE, ADDENDUM_RE, DECISION_HEADING_RE, DELETION_OPEN_RE, DONE_LINE_RE,
-    DEFERRED_RE, TERMINAL_MARKERS, DEFERRED_MARKERS, ADDENDUM_MARKERS,
-    GATE_LINE_RE, LEARNING_RE, PHASE_HEADING_RE, TERMINAL_RE, TOTAL_OPEN_RE, STRIKE_RE,
+    ANY_HEADING_RE, CHECKBOX_ID_RE, CHECKBOX_HASH_RE, CHECKBOX_RE, LIST_ITEM_RE, DECISION_HEADING_RE, DELETION_OPEN_RE, DONE_LINE_RE,
+    GATE_LINE_RE, LEARNING_RE, PHASE_HEADING_RE, TOTAL_OPEN_RE,
     blank_strikes, disposition, extract_section, find_workstreams, fingerprint, fold_blocks,
     git, join_block, line_at, marker_counts, read_lines, section_bounds, sentence_span,
     split_sentences, strip_frontmatter, wrap, TASK_ID_FORM, GATE_ID_FORM,
     CROSS_REF_WS_RE, workstream_id, open_question, RESOLVED_MARK_RE,
-    learning_tail, with_learning_tails, open_item_wraps, attach_item_notes,
-    WS_TYPES, HomeRE, is_home, load_docs_homes, HTML_COMMENT_RE,
+    with_learning_tails, open_item_wraps, attach_item_notes,
+    WS_TYPES, HomeRE, load_docs_homes, HTML_COMMENT_RE,
 )
 
 PROG = 'workstream-rewrite.py'
-# An earlier run's marker, whatever its date -- a DATE, and outside a code
-# span: a record whose description quoted the marker form with a
-# placeholder (`Condensed <date> at extract`) was read as condensed and
-# passed over with no report line.
+# The marker the retired condensers left on every entry they rewrote,
+# whatever its date -- a DATE, and outside a code span: a record whose
+# description quoted the marker form with a placeholder (`Condensed
+# <date> at extract`) was read as condensed and passed over with no
+# report line.
 GUARD_RE = re.compile(r"Condensed 20[0-9]{2}-[0-9]{2}-[0-9]{2} at extract")
 
 
 def already_condensed(text):
-    """Whether text carries an earlier run's marker outside code spans."""
+    """Whether text carries a retired condenser's marker outside code spans."""
     return bool(GUARD_RE.search(re.sub(r"`[^`]*`", "", text)))
 
 
@@ -369,641 +252,19 @@ def finish(path, text, new, dry, report, extra_lines=()):
     return 0
 
 
-# --- records and decisions: the two shipped moves ------------------------
+# --- the words a completion note opens with, and a home's form --------------
 
-# A completed record: the ID, then an optional parenthetical before the
-# colon -- `#XX-3 (2026-01-02):`, `#G-XX (CLEARED 2026-01-02):` -- which
-# is carried verbatim as part of the separator and never condensed. Any
-# other line the record script reads as done (DONE_LINE_RE) is reported
-# SKIPPED as an unrecognised form rather than passed over in silence.
-DONE_RE = re.compile(r"^( *- \[x\] )(#" + TASK_ID_FORM + "|#" + GATE_ID_FORM + r")((?: \([^()]*\))?: ?)(.*)$")
 DATE_RE = re.compile(r"\b(20[0-9]{2}-[0-9]{2}-[0-9]{2})\b")
-SHA_RE = re.compile(r"\b(?=[0-9]*[a-f])[0-9a-f]{7,40}\b")  # a hash the note names verbatim, any repo; never a bare number
 STATUS_WORDS = ('DONE', 'DECIDED', 'RETIRED', 'SUPERSEDED', 'CLOSED', 'SHIPPED', 'ABSORBED',
                 'RESOLVED', 'APPROVED', 'UNBLOCKED', 'MERGED', 'MOVED')
 STATUS_RE = re.compile(r"\b(" + "|".join(STATUS_WORDS) + r")\b")
-# Closing words counted only where they OPEN a clause, never as an
-# upper-case word anywhere. A note opening with one missing from both
-# lists was written back as DONE, dated from another sentence:
-# `DECLINED 2026-01-12 by D<n>` became `DONE 2026-01-13`, a record closed
-# unbuilt read as built. These four are the ones the consumers' notes
+# Closing words counted only where a date follows directly, never as an
+# upper-case word anywhere. These four are the ones the consumers' notes
 # were found to open with; read anywhere, they also matched prose
-# (`every row would have read DROPPED`) and displaced a dated status.
+# (`every row would have read DROPPED`).
 CLAUSE_WORDS = STATUS_WORDS + ('DECLINED', 'DROPPED', 'FORWARDED', 'ROUTED')
-# The same words in any case where they OPEN a clause -- `closed
-# 2026-01-12, superseded by #BD-12` -- which an upper-case-only match
-# missed, writing DONE over a record closed unbuilt. Counted only when
-# the word is used as a status: directly before a date, a pointer's
-# preposition or another status word -- `closed issue 10` is an act,
-# not a closing -- and, like any mark, only when its sentence carries a
-# date, so a description's passing `done` never displaces a dated one.
-CLAUSE_STATUS_RE = re.compile(
-    r"(?:^|(?<=\*\()|(?<=\()|(?<=[.;:,]\s)|(?<=\s--\s))(" + "|".join(CLAUSE_WORDS) + r")\b", re.I)
-CLAUSE_STATUS_FOLLOW_RE = re.compile(
-    r"(?::?\s+(?:on\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b|\s+(?:by|to|into|as)\s|,\s+(?:"
-    + "|".join(CLAUSE_WORDS) + r")\b)", re.I)
-# The pointer a closing verb carries -- `superseded by #BD-12 (the
-# replacement)`, `moved 2026-01-13 to feature/x as #XY-1`, `forwarded
-# 2026-01-14 by D<n> as evidence to #XX-2` -- which is the whole content
-# of a record closed that way and was dropped.
-POINTER_RE = re.compile(
-    r"\b(superseded|absorbed|merged|moved|forwarded|routed)(?:\s+(?:on\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b)?"
-    r"\s+(?:by|to|into|as|in)\s+", re.I)
-POINTER_MAX = 240  # characters; a pointer clause with no end in that span is not guessed at
-# A parenthesis directly after an ID is that ID's gloss -- `#XY-13 (moved
-# to maintain/x as #XZ-6)` -- and a status word opening it describes the
-# other ID, never this record: a DONE note took a sibling task's move as
-# its own and condensed to `MOVED`.
-GLOSS_BEFORE_RE = re.compile(r"(?:#[A-Z][A-Z0-9]*-[0-9]+[a-z]?|\b(?:D|L|OQ-)[0-9]+)`?\s*\($")
-# An upper-case run around a status word -- `FULLY DECIDED AND SPENT
-# 2026-08-28`, `**DONE IN FACT, verified 2026-08-05**` -- read as one
-# shouted status: back to its first word, on to its last.
-RUN_BACK_RE = re.compile(r"(?:\b(?:AND|[A-Z]{2,})(?:\s+|-))*$")
-RUN_FWD_RE = re.compile(r"(?:(?:\s+|-)(?:AND|[A-Z]{2,})\b)*")
-RUN_OPENS_RE = re.compile(r"(?:^|\*\(|\(|\*\*|[.;:,]\s|\s--\s|\s\u2014\s)$")
-RUN_DATE_RE = re.compile(r"[,:]?\s+(?:\(?[a-z]+\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b")
-
-
-def follows_status(body, end, depth=0):
-    """Whether what follows a status word at end is a status form: a
-    date, a pointer's preposition, or another status word that is itself
-    so followed. A run that never reaches one is a list naming the words
-    -- `DECLINED, DROPPED, FORWARDED and ROUTED, the four` -- and every
-    member of it once read as the record's status."""
-    m = CLAUSE_STATUS_FOLLOW_RE.match(body, end)
-    if not m:
-        return False
-    if m.group(0).startswith(',') and depth < 6:
-        return follows_status(body, m.end(), depth + 1)
-    return True
-
-
-def shouted_status(body, start, end):
-    """Whether the upper-case run holding the word at start..end opens a
-    clause and ends in a date or a closing `**`."""
-    back = RUN_BACK_RE.search(body[:start]).group(0)
-    if not RUN_OPENS_RE.search(body[:start - len(back)]):
-        return False
-    stop = RUN_FWD_RE.match(body, end).end()
-    return bool(RUN_DATE_RE.match(body, stop) or re.match(r"[.:]?[*][*]", body[stop:]))
-
-
-# A code span in a note quotes text -- output a run printed, a path, a
-# command -- and states nothing: a status word or a date inside one is
-# never the record's. A DONE note quoting what two builds printed,
-# `MOVED 2026-12-01` and `DONE 2026-12-01`, was dated from the quote,
-# and with the quotes in the other order condensed to MOVED. A commit
-# hash in a span is still read, since notes backtick their own commits
-# (`commit \`c4be377\``), as is a Decision span holding the ID alone.
-NOTE_SPAN_RE = re.compile(r"`[^`]*`")
-
-
-def code_spans(text):
-    """[(start, end)] of the code spans in text, backticks included."""
-    return [m.span() for m in NOTE_SPAN_RE.finditer(text)]
-
-
-def in_span(spans, at):
-    """Whether offset at falls inside one of spans."""
-    return any(s <= at < e for s, e in spans)
-
-
-def unquoted_dates(text, start=0, end=None):
-    """The DATE_RE matches in text[start:end] outside every code span."""
-    spans = code_spans(text)
-    end = len(text) if end is None else end
-    return [m for m in DATE_RE.finditer(text, start, end) if not in_span(spans, m.start())]
-
-
-def status_marks(body):
-    """(start, end, WORD, upper) for every status word in body USED as a
-    status: one that opens a clause, upper case or followed by a status
-    form; one anywhere followed by a status form; or an upper-case run
-    that opens a clause and ends in a date or `**`. Never a word in
-    prose, which an upper-case match anywhere once read -- `carry their
-    destination as SUPERSEDED and MOVED do` condensed a DONE note to
-    `MOVED`, `GitHub shows PR #21 MERGED` one to `MERGED` -- nor a word
-    opening an ID's gloss, nor one inside a code span (NOTE_SPAN_RE),
-    skipped by its offset so the text around it reads as written."""
-    seen = {}
-    spans = code_spans(body)
-    for m in CLAUSE_STATUS_RE.finditer(body):
-        word = m.group(1)
-        upper = word in STATUS_WORDS
-        if in_span(spans, m.start(1)) or GLOSS_BEFORE_RE.search(body[:m.start(1)]):
-            continue
-        if upper or follows_status(body, m.end(1)):
-            seen[m.start(1)] = (m.start(1), m.end(1), word.upper(), upper)
-    for m in STATUS_RE.finditer(body):
-        if m.start(1) in seen or in_span(spans, m.start(1)) or GLOSS_BEFORE_RE.search(body[:m.start(1)]):
-            continue
-        if follows_status(body, m.end(1)) or shouted_status(body, m.start(1), m.end(1)):
-            seen[m.start(1)] = (m.start(1), m.end(1), m.group(1), True)
-    return [seen[k] for k in sorted(seen)]
-
-
-def clause_end(text, start, limit=POINTER_MAX):
-    """The offset where the clause running from start ends: a `;` or
-    `,`, a full stop before whitespace, or a note's closing `)*`, at
-    parenthesis depth 0 and outside a code span; None when no end
-    falls within limit characters."""
-    depth = 0
-    code = False
-    i = start
-    while i < len(text) and i - start <= limit:
-        c = text[i]
-        if c == '`':
-            code = not code
-        elif not code:
-            if c == '(':
-                depth += 1
-            elif c == ')':
-                if depth == 0:
-                    return i
-                depth -= 1
-            elif depth == 0 and c in ';,':
-                return i
-            elif depth == 0 and c in '.!?' and (i + 1 == len(text) or text[i + 1].isspace()):
-                return i
-        i += 1
-    return len(text) if i == len(text) else None
-
-
-def pointer_of(note):
-    """(verb, phrase_after_verb_and_date, whole_phrase) for the LAST
-    closing pointer in note, or None. Its verb must itself be a status
-    mark -- a word used as a status, by status_marks -- so prose
-    that says `the rounds moved to another skill` is not read as where
-    the record went."""
-    found = None
-    starts = {m[0] for m in status_marks(note)}
-    for m in POINTER_RE.finditer(note):
-        if m.start(1) not in starts:
-            continue
-        end = clause_end(note, m.end())
-        if end is not None and end > m.end():
-            found = (m.group(1).upper(), note[m.end(1):end].strip(), note[m.start():end].strip())
-    return found
-
-
-def entry_line(ident, before, after, line):
-    """The per-entry report line every rewrite prints."""
-    return "%s %d->%d: %s" % (ident, before, after, line.strip()[:160])
-
-
-def status_and_date(body, dates, fallback=None):
-    """The record's LAST DATED status word and the date in that word's
-    own sentence (the record script's marker rule): after the word
-    first, else anywhere in the sentence. Never the block's last date,
-    which can belong to another sentence -- a record that ran VERIFIED,
-    DONE, CORRECTED condensed to the date of another project's commit
-    mentioned last. A later status word whose sentence carries no date
-    (`DONE 2026-09-22 at e0c1afb ... SUPERSEDED the same day by D12`)
-    does not displace the dated one; with no dated status word at all
-    the last upper-case one stands as n.d. With no status word, the
-    note is dated by the LAST of its sentences that opens with a date
-    (`2026-01-02 at abc1234: ...`) -- a note kept as several dated
-    paragraphs was dated by its first, which is the work's start rather
-    than its close -- and otherwise the record's own dated separator
-    (fallback) stands, then the block's last date, since nothing else
-    ties a date to the status: a note whose only status word was prose
-    was dated by `a 2026-07-13 snapshot` it mentioned over the
-    `(verified 2026-07-20)` its record carries. A date inside a code
-    span is never the status's (NOTE_SPAN_RE): a quoted file name's
-    `2026-08-04-post.md` had dated a note posted the next day."""
-    marks = status_marks(body)
-    for start, end, word, _upper in reversed(marks):
-        s, e = sentence_span(body, start)
-        after = unquoted_dates(body, end, e)
-        if after:
-            return word, after[0].group(1)
-        within = unquoted_dates(body, s, e)
-        if within:
-            return word, within[0].group(1)
-    upper = [m for m in marks if m[3]]
-    if upper:
-        return upper[-1][2], "n.d."
-    opened = [m.group(1) for m in (re.match(r"[\s*(]*(?:[Dd]one\s+)?(20[0-9]{2}-[0-9]{2}-[0-9]{2})\b", s)
-                                   for s in split_sentences(body)) if m]
-    if opened:
-        return "DONE", opened[-1]
-    return "DONE", (fallback or (dates[-1] if dates else "n.d."))
-
-
-# A Decision a record cites: the ID standing as its own token, never
-# part of a longer one (`pre-D26`, `D4/D8/D9`), and never one whose home
-# is another workstream. IDs written as a RUN -- `D2 and D4 in
-# feature/alpha`, `beta's D4, D8`, a gloss allowed after each -- share
-# the home written after the run's last ID or before its first: a
-# lookahead on each ID alone read `D2` in `D2 and D4 in feature/alpha`
-# as this file's, and a condensed record cited three local Decisions it
-# never named. A home is a workstream path, a tag, or the name of
-# another workstream in the project; this workstream's own is local.
-DEC_TOKEN_RE = re.compile(r"(?<![\w/-])D([0-9]+)(?![\w/-])")
-DEC_GLUE_RE = re.compile(r"^\s*(?:\([^()]*\))?\s*(?:,\s*(?:and\s+|or\s+)?|and\s+|or\s+|&\s*)$")
+# A home written after an ID: a workstream path or a rotation tag.
 HOME_PATH = r"(?:" + WS_TYPES + r"/[a-z0-9.-]*[a-z0-9]|ws/[\w.-]*\w)"
-
-
-class Context(object):
-    """What reading a note needs from outside it: the Decisions this
-    file defines, this workstream's own home and name, the project's
-    other workstream names, and the commit resolver."""
-
-    def __init__(self, present=frozenset(), own=None, others=(), resolve=None):
-        self.present = set(present)
-        self.own = own
-        self.own_name = own.split('/', 1)[1] if own and '/' in own else own
-        self.others = sorted(set(others) - {self.own_name}, key=len, reverse=True)
-        self.resolve = resolve
-        names = "|".join(re.escape(n) for n in self.others)
-        home = HOME_PATH + (("|(?:the\\s+)?(?:%s)(?:\\s+workstream)?" % names) if names else "")
-        # No `^`: the pattern is matched at an offset, where `^` never holds.
-        self.after_re = re.compile(r"\s*(?:\([^()]*\))?`?(?:'s)?\s+(?:in|at|of|from)\s+`?(" + home + r")(?![\w/-])")
-        self.before_re = re.compile(r"(?<![\w/-])(" + home + r")`?(?:'s)?\s*(?:\(\s*)?$")
-
-
-def home_is_foreign(home, ctx):
-    h = re.sub(r"^the\s+|\s+workstream$", "", home.strip())
-    return h not in (ctx.own, ctx.own_name)
-
-
-# A space-separated run of IDs is a sequence, not a citation -- a
-# fixture's order, `(D4 D3 D1 D2)`, credited a real D3 as a note's
-# reasoning -- and a code span quoting a label or a command (`D1 T4 H3`,
-# `--decisions D1,D4-D9`) names the ID as text. A span that is the
-# ID alone, `D4`, is a citation and is kept.
-DEC_SPACE_RUN_RE = re.compile(r"[ \t]+D[0-9]+(?![\w/-])")
-
-
-def named_not_cited(note, m):
-    """Whether the Decision token m is a mention that cites nothing."""
-    for span in re.finditer(r"`[^`]*`", note):
-        if span.start() < m.start() < span.end():
-            return span.group(0) != "`%s`" % m.group(0)
-    before = note[:m.start()]
-    return bool(re.search(r"(?<![\w/-])D[0-9]+[ \t]+$", before) or DEC_SPACE_RUN_RE.match(note, m.end()))
-
-
-def decisions_cited(note, ctx):
-    """(local, absent, foreign): the Decision IDs a note cites that this
-    file defines, numeric order; those it names that this file does not,
-    reported rather than cited, since a citation to nothing is the
-    pointer the rule calls a defect; and those whose home is another
-    workstream, reported and never credited here. Two kinds of mention
-    name no Decision and are skipped (named_not_cited): IDs in a run
-    separated only by spaces, and IDs inside a code span that holds more
-    than the ID alone."""
-    toks = [m for m in DEC_TOKEN_RE.finditer(note) if not named_not_cited(note, m)]
-    runs = []
-    for m in toks:
-        if runs and DEC_GLUE_RE.match(note[runs[-1][-1].end():m.start()]):
-            runs[-1].append(m)
-        else:
-            runs.append([m])
-    local, foreign = set(), set()
-    for run in runs:
-        nums = [int(m.group(1)) for m in run]
-        after = ctx.after_re.match(note, run[-1].end())
-        before = ctx.before_re.search(note[:run[0].start()])
-        home = (after.group(1) if after else None) or (before.group(1) if before else None)
-        if home and not is_home(home):
-            home = None  # a docs/ path, not a docs workstream
-        if home and home_is_foreign(home, ctx):
-            foreign.update(nums)
-        else:
-            local.update(nums)
-    local -= foreign
-    return (["D%d" % n for n in sorted(local) if n in ctx.present],
-            ["D%d" % n for n in sorted(local) if n not in ctx.present],
-            ["D%d" % n for n in sorted(foreign)])
-
-
-# Where a clause of a note ends, for keeping one verbatim: a `;`, a
-# `: `, ` -- ` or a sentence end, at parenthesis depth 0 and outside a
-# code span.
-def segments(text):
-    """[(start, end)] of the note's clauses."""
-    out = []
-    depth = 0
-    code = False
-    start = 0
-    i = 0
-    n = len(text)
-    while i < n:
-        c = text[i]
-        cut = 0
-        if c == '`':
-            code = not code
-        elif not code:
-            if c == '(':
-                depth += 1
-            elif c == ')' and depth:
-                depth -= 1
-            elif depth == 0:
-                if c == ';' or (c == ':' and i + 1 < n and text[i + 1] == ' '):
-                    cut = 1
-                elif c in '.!?' and (i + 1 == n or text[i + 1].isspace()):
-                    cut = 1
-                elif text.startswith(' -- ', i):
-                    cut = 4
-        if cut:
-            out.append((start, i))
-            start = i + cut
-            i += cut
-            continue
-        i += 1
-    if start < n:
-        out.append((start, n))
-    return [(s, e) for s, e in out if text[s:e].strip()]
-
-
-def carried_span(note, segs, k):
-    """(start, end) of clause k as kept: a clause ending at `: ` whose
-    sentence goes on to state a result -- a backticked command or a
-    count, `carries_evidence` -- is a lead-in to what it found, so it
-    runs on to the end of its sentence, the `;` items the colon
-    introduces included. Cut at the colon, a measurement kept where it
-    ran and dropped what it found (`On a scratchpad clone of X at
-    f27ff33, maintain/x.`). A colon followed by no result -- a listing,
-    the record's accreted detail -- still ends the clause."""
-    s, e = segs[k]
-    if not note.startswith(': ', e):
-        return s, e
-    end, j = e, k
-    while j + 1 < len(segs) and not (end >= len(note) or note[end] in '.!?'):
-        j += 1
-        end = segs[j][1]
-    return (s, end) if carries_evidence(note[e:end]) else (s, e)
-
-
-# A kept clause's opener the condensed note already carries: a status
-# word in any case with its date, a date alone, or an upper-case status
-# word alone -- never a lower-case verb that is the clause's own (`closed
-# issue 10 on the site`).
-SEGMENT_OPENER_RE = re.compile(
-    r"^[\s*(]*(?:(?:(?i:" + "|".join(CLAUSE_WORDS) + r")\s+)?(?:on\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b[\s:]*"
-    r"|(?:" + "|".join(STATUS_WORDS) + r"|Done)\b[\s:]*)")
-# What a trimmed opener leaves at the head of its clause: the separator
-# after its date -- a comma, semicolon, colon, closing parenthesis, a
-# dash standing alone, or a full stop before a space, a `*` or the end,
-# so a path's `.claude/` stays -- none of which opens a clause.
-SEGMENT_LEFTOVER_RE = re.compile(
-    r"^(?:\s|[,;:)]|\.(?=[\s*]|$)|[\u2013\u2014]|-+(?=\s))+")
-# An identifier a note can rest on when no commit leads it.
-IDENT_RE = re.compile(
-    r"\b(?:issue|issues|PR|pull request)\s+#?[0-9]+\b|https?://\S+|\b[\w.-]+/[\w.-]+#[0-9]+\b|\b[\w.-]+#[0-9]+\b")
-# A count a note's evidence states -- `reports 14 patterns`, `0 for this
-# file` -- and never a date, a time, a version, an ID or a hash part:
-# the digits stand alone, not after `-`, `.`, `:`, `/`, `#` or a letter.
-COUNT_RE = re.compile(r"(?<![\w#.:/-])[0-9]+(?![\w:/-]|\.[0-9])")
-
-
-def carries_evidence(text):
-    """True when a clause states a result the note rests on: a
-    backticked command or a count (hex words blanked first, so an
-    all-digit hash is not read as one)."""
-    return '`' in text or bool(COUNT_RE.search(SHA_RE.sub(' ', text)))
-
-
-AT_THE_FORM = "a note already at the completion-note form (one sentence: its date, its commit, its command or count)"
-
-
-def at_the_form(note):
-    """True for a note already in the rule's completion-note form: ONE
-    sentence, opening with its status word or date, that names its
-    commit and the command or count whose result is the evidence. The
-    condenser could only drop that result, for fewer bytes than its own
-    marker: `DONE 2026-10-03 at 9b6933f in <kit>: \\`self-check\\` reports
-    14 patterns OK` would have become `DONE 2026-10-03; at 9b6933f in
-    <kit>` to save 15."""
-    n = note.strip()
-    return (len(prose_sentences(n)) == 1 and bool(NOTE_START_RE.match(n)) and bool(SHA_RE.search(n))
-            and carries_evidence(n))
-
-
-def segment_text(note, s, e):
-    """A clause kept verbatim, its leading status word and date dropped
-    since the condensed note opens with them, together with what the
-    opener leaves behind: the separator after its date and the close of
-    the emphasis it opened. `DONE 2026-08-28, commit ...` was kept as
-    `DONE 2026-08-28; , commit ...`, and `**DONE 2026-10-02**, read ...`
-    as `; **, read ...`. A clause that opens on its own text -- `(`, a
-    backtick, a path's `.`, its own emphasis -- is kept as written."""
-    seg = note[s:e].strip()
-    m = SEGMENT_OPENER_RE.match(seg)
-    if not m:
-        return seg
-    lead = seg[:m.end()]
-    stars = lead.count("*")
-    rest = SEGMENT_LEFTOVER_RE.sub("", seg[m.end():], count=1)
-    if stars and rest.startswith("*" * stars):
-        rest = SEGMENT_LEFTOVER_RE.sub("", rest[stars:], count=1)
-    return rest.strip() or seg
-
-
-def batch_resolver(cwd):
-    """A function token -> full commit hash or None, answering from one
-    `git cat-file --batch-check` per run; None when cwd is not in a git
-    repository, so the caller can say the hashes went unchecked."""
-    rc, _ = git(['rev-parse', '--git-dir'], cwd)
-    if rc != 0:
-        return None
-    cache = {}
-
-    def resolve_all(tokens):
-        todo = [t for t in dict.fromkeys(tokens) if t not in cache]
-        if not todo:
-            return
-        try:
-            p = subprocess.run(['git', 'cat-file', '--batch-check'], cwd=cwd, capture_output=True, text=True,
-                               input=''.join(t + '^{commit}\n' for t in todo))
-            answers = p.stdout.splitlines()
-        except OSError:
-            answers = []
-        for t, a in zip(todo, answers + [''] * len(todo)):
-            parts = a.split()
-            cache[t] = parts[0] if len(parts) >= 2 and parts[1] == 'commit' else None
-
-    def resolve(token):
-        if token not in cache:
-            resolve_all([token])
-        return cache.get(token)
-
-    resolve.prime = resolve_all
-    return resolve
-
-
-# A verb of making directly before a hash, an `at`, `in` or `as`
-# allowed between: what says a commit IS the work rather than a point
-# the note measures from. The bare noun `commit` is not one -- `after the
-# capture commit 9910d4c` was listed as a record's evidence.
-MAKING_BEFORE_RE = re.compile(
-    r"\b(?:landed|built|shipped|fixed|committed|merged|released|pushed)(?:\s+(?:at|in|as))?\s+`?$", re.I)
-
-
-def note_evidence(note, ctx):
-    """(listed_commits, kept_clauses, unresolved, unmade): what a
-    condensed note keeps as its evidence.
-
-    Commits are hex words (`SHA_RE`) that resolve as commits in the
-    repository holding the file; one commit named short and full is
-    listed once, as first written. A hex word that does not resolve --
-    a gist ID, a data digest, a commit in another repository -- is
-    never listed as a commit: the clause it sits in is kept verbatim
-    instead, since a resolve-and-drop filter would lose the cross-
-    repository commits notes cite and the sentence saying what a digest
-    was. With no repository the words are listed as written, the
-    report saying so.
-
-    Commits that LEAD the note -- named in its first clause run, up to
-    the first `;` -- are listed. A commit named later is listed only
-    when a verb of making stands directly before it (`landed at`,
-    `committed as`, `fixed in`); any other keeps its clause verbatim
-    and is reported as unmade, since a provenance commit (`where a
-    deleted notes.md lived`) or a time reference (`started after the
-    capture commit X`) is not the work's own commit. With no commit
-    leading, an issue, PR or URL in that lead is the record's handle
-    and its clause is kept, and so is every lead clause carrying a
-    backticked command or a count: a note whose evidence was
-    `\\`bare-ids\\` reports 0 for this file` fell back to `evidence in the
-    record at the commit preceding` and lost the result."""
-    toks = list(dict.fromkeys(SHA_RE.findall(note)))
-    if ctx.resolve is None:
-        return toks, [], [], []
-    ctx.resolve.prime(toks)
-    first = split_sentences(note)[:1]
-    lead = (first[0].split(';', 1)[0] if first else '')
-    seen_commit = {}
-    lead_commits, other_commits, unresolved = [], [], []
-    for t in toks:
-        full = ctx.resolve(t)
-        if full is None:
-            unresolved.append(t)
-            continue
-        if full in seen_commit:
-            continue
-        seen_commit[full] = t
-        (lead_commits if re.search(r"(?<![0-9a-f])" + t + r"(?![0-9a-f])", lead) else other_commits).append(t)
-    kept = []
-    segs = segments(note)
-
-    def keep_clause(at):
-        for k, (s, e) in enumerate(segs):
-            if s <= at < e:
-                txt = segment_text(note, *carried_span(note, segs, k))
-                if any(txt in x for x in kept):
-                    return
-                kept[:] = [x for x in kept if x not in txt]
-                kept.append(txt)
-                return
-
-    for t in unresolved:
-        at = re.search(r"(?<![0-9a-f])" + t + r"(?![0-9a-f])", note)
-        if at:
-            keep_clause(at.start())
-    made, unmade = [], []
-    for t in other_commits:
-        hits = list(re.finditer(r"(?<![0-9a-f])" + t + r"(?![0-9a-f])", note))
-        if any(MAKING_BEFORE_RE.search(note[:h.start()]) for h in hits):
-            made.append(t)
-        else:
-            unmade.append(t)
-            if hits:
-                keep_clause(hits[0].start())
-    if lead_commits:
-        return lead_commits + made, kept, unresolved, unmade
-    handles = []
-    ident = IDENT_RE.search(lead)
-    if ident:
-        for k, (s, e) in enumerate(segs):
-            if s <= ident.start() < e:
-                handles.append(segment_text(note, *carried_span(note, segs, k)))
-                break
-    # A command or count is the evidence only when the lead IS the note
-    # -- opening with its status word or date -- and not a one-line
-    # record's description quoting a command.
-    off = note.find(lead) if lead.strip() else -1
-    if off >= 0 and NOTE_START_RE.match(lead.strip()):
-        for k, (s, e) in enumerate(segs):
-            if off <= s < off + len(lead) and carries_evidence(note[s:e]):
-                txt = segment_text(note, *carried_span(note, segs, k))
-                if not any(txt in x for x in handles):
-                    handles[:] = [x for x in handles if x not in txt]
-                    handles.append(txt)
-    # A clause carried past its colon can contain another kept clause;
-    # each is kept once, inside the longer.
-    both = handles + kept
-    out = [x for i, x in enumerate(both)
-           if x not in both[:i] and not any(x != y and x in y for y in both)]
-    return made, out, unresolved, unmade
-
-
-# A kept clause that is one item of an enumerated list -- `(1) ...`,
-# `(a) ...`, `2. ...`: kept alone, it reads as a list of one with its
-# lead-in and siblings gone (`FLAGGED for the as-built check: (1) ...;
-# (2) ...` condensed to `...; (1) ...`), so the record is left whole.
-ENUM_ITEM_RE = re.compile(r"^(?:\((?:[0-9]+|[a-z])\)|[0-9]+\.)\s")
-
-
-class SplitList(Exception):
-    """A record whose condensation would keep one item of a list."""
-
-
-def condensed_note(note, ctx, mark, fallback_date=None):
-    """(text, notes) -- the completion-note form for one note's text:
-    the status word and date of its own sentence, with the pointer its
-    closing verb carries; its Decision citations; the commits that lead
-    its evidence and the clauses kept verbatim; the dated marker; and
-    the report annotations for what it named and did not list.
-    Everything is read from the NOTE alone -- never from the
-    description beside it, whose asides and dates are not the record's
-    evidence. A dated record's `(<date>)` before the colon is its
-    fallback_date, used only when the note itself carries none."""
-    dates = [m.group(1) for m in unquoted_dates(note)]
-    decs, absent, foreign = decisions_cited(note, ctx)
-    shas, kept, unresolved, unmade = note_evidence(note, ctx)
-    for k in kept:
-        m = ENUM_ITEM_RE.match(k)
-        if m:
-            raise SplitList("a kept clause is one item of an enumerated list (`%s`), whose lead-in and "
-                            "siblings the condensation would drop -- condense by hand or leave it" % m.group(0).strip())
-    mark_word, date = status_and_date(note, dates, fallback_date)
-    if date == "n.d." and fallback_date:
-        date = fallback_date
-    head = "%s %s" % (mark_word, date)
-    ptr = pointer_of(note)
-    if ptr:
-        verb, after_verb, whole = ptr
-        if verb == mark_word:
-            # The record's own verb carries the pointer: `SUPERSEDED
-            # 2026-01-12 by #BD-12 (...)`, the date not repeated.
-            head += " " + re.sub(r"^(?:on\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b\s*", "", after_verb)
-        else:
-            head += ", " + whole
-    ev = []
-    if decs:
-        ev.append("reasoning in " + ", ".join(decs))
-    if shas:
-        ev.append("commits " + ", ".join(shas[:8]) + (" ..." if len(shas) > 8 else ""))
-    ev.extend(kept)
-    if ev:
-        text = "%s; %s. %s; full record in git before that commit." % (head, "; ".join(ev), mark)
-    elif ptr:
-        text = "%s. %s; full record in git before that commit." % (head, mark)
-    else:
-        text = "%s; evidence in the record at the commit preceding this condensation. %s; full record in git before that commit." % (head, mark)
-    notes = []
-    if absent:
-        notes.append("not cited, no such Decision here: %s" % ", ".join(absent))
-    if foreign:
-        notes.append("not cited, another workstream's: %s" % ", ".join(foreign))
-    if unresolved:
-        notes.append("not listed, no such commit here, kept in its clause: %s" % ", ".join(unresolved))
-    if unmade:
-        notes.append("not listed, no verb of making before it, kept in its clause: %s" % ", ".join(unmade))
-    if ctx.resolve is None and shas:
-        notes.append("hashes listed unchecked: not a git repository")
-    return text, notes
 
 
 # --- inbound citations: what live content cites a record's NOTE for ---------
@@ -1012,7 +273,7 @@ def condensed_note(note, ctx, mark, fallback_date=None):
 # `see #X completion note for the measurement`, `#Y in
 # maintain/x (...); its completion note has the number` -- or `see`
 # directly before it. A citation of the task itself (a Decision routing
-# work to it) survives condensation, since the ID and description stay.
+# work to it) survives elision, since the ID and the task line stay.
 NOTE_WORD_RE = re.compile(r"\b(?:completion\s+)?notes?\b|\bevidence\b|\bmeasurements?\b", re.I)
 SEE_BEFORE_RE = re.compile(r"\bsee\s+(?:the\s+)?$", re.I)
 NOTE_WINDOW = (40, 80)  # characters before and after the ID
@@ -1053,39 +314,33 @@ def block_owner(raw):
 def resolved_question(raw):
     """True for an Open Question resolved in place -- `- OQ-1:
     ~~question~~ RESOLVED <date> via #X: answer`, or the struck-ID
-    form carrying RESOLVED. live_blocks now drops both through
-    open_question; the condenser's own filter stays as a guard."""
+    form carrying RESOLVED. live_blocks drops both through
+    open_question; this filter stays as a guard."""
     if not re.match(r"^- (?:~~)?OQ-[0-9]+", raw[0]):
         return False
     return bool(marker_counts(blank_strikes(join_block(raw, 0)[0]), RESOLVED_MARK_RE))
 
 
-def note_citations(root, path, lines, ids, live=False, active_any=False):
+def note_citations(root, path, lines, ids):
     """{id: (where, sentence, kind)} for each of ids that some text
-    cites FOR ITS NOTE: anywhere in this file but the record's own
+    cites. FOR ITS NOTE, kind 'note', by the note words: anywhere in this file but the record's own
     block, ticked criteria and closed Decisions included, since a ticked
     criterion's `see #X completion note` lost its measurements to a run
     that never looked; and the live content of every other state file,
     where a bare ID counts only when its home is this workstream, IDs
     being per-workstream (ACTIVE.md is read whole, and its home-less
-    mentions belong to the workstream it points at). kind is 'note'
-    for a citation the note words found.
+    mentions belong to the workstream it points at).
 
-    With live, a citation from LIVE content -- this file's open tasks,
+    A citation from LIVE content -- this file's open tasks,
     gate lines, critical path, open criteria and unresolved Open
     Questions, or another workstream file's live content homed here --
     is found whatever its wording, kind 'live': an open task reading
     `the readings are in the #X record` named no note word, and the
-    record condensed to its fallback and lost readings that existed
-    nowhere else. Note words still decide for closed content, for an
+    record's note left with readings that existed nowhere else. Note words still decide for closed content, for an
     Open Question resolved in place (`~~question~~ RESOLVED <date> via
     #X`), which names where it was settled rather than pointing at a
     note, and for ACTIVE.md, whose session narrative (`Done: #X (...)`)
-    is rewritten every session.
-
-    With active_any, any homed mention in ACTIVE.md counts too, kind
-    'active': a Decision has no note words to match, and ACTIVE.md's
-    Next citing the list a Decision's dropped paragraph held was missed."""
+    is rewritten every session."""
     if not ids:
         return {}
     alt = "|".join(re.escape(i) for i in sorted(ids, key=len, reverse=True))
@@ -1119,11 +374,10 @@ def note_citations(root, path, lines, ids, live=False, active_any=False):
                     cur = l[3:].strip()
                 heads[n] = cur
             blocks = live_blocks(flines, True)
-            live_starts = {s for s, r in live_blocks(flines, False) if not resolved_question(r)} if live else set()
+            live_starts = {s for s, r in live_blocks(flines, False) if not resolved_question(r)}
         else:
             blocks = live_blocks(flines, is_active)
-            live_starts = ({s for s, r in blocks if not resolved_question(r)}
-                           if live and not is_active else set())
+            live_starts = set() if is_active else {s for s, r in blocks if not resolved_question(r)}
         for start, raw in blocks:
             owner = block_owner(raw)
             text, starts = join_block(raw, start)
@@ -1147,8 +401,6 @@ def note_citations(root, path, lines, ids, live=False, active_any=False):
                 window = blanked[max(lo, s):min(hi, e)]
                 if start in live_starts:
                     kind = 'live'
-                elif is_active and active_any:
-                    kind = 'active'
                 elif NOTE_WORD_RE.search(window) or SEE_BEFORE_RE.search(blanked[s:m.start()]):
                     kind = 'note'
                 else:
@@ -1161,71 +413,6 @@ def note_citations(root, path, lines, ids, live=False, active_any=False):
     return found
 
 
-def condense_context(path, lines, keep=()):
-    """The Context a records or learnings run reads notes with."""
-    p = os.path.abspath(path)
-    wsdir = os.path.dirname(p)
-    up = os.path.dirname(os.path.dirname(wsdir))
-    root = os.path.dirname(os.path.dirname(up)) if (os.path.basename(up) == 'workstreams'
-                                                     and os.path.basename(os.path.dirname(up)) == '.state') else None
-    present = set()
-    if section_bounds(lines, "Decisions"):
-        present = {n for n, _ in decision_blocks(lines)[3]}
-    own = workstream_id(p) if root else None
-    others = [os.path.basename(os.path.dirname(a)) for a, _r in find_workstreams(root)] if root else []
-    load_docs_homes(root)
-    ctx = Context(present, own, others, batch_resolver(wsdir))
-    ctx.root = root
-    ctx.path = p
-    ctx.keep = set(keep)
-    ctx.held = {}
-    return ctx
-
-
-def condense_records(lines, mark, ctx=None):
-    """Records under ## Backlog and, when the section exists, under
-    ## Archive: the extract skill's Move 3 condenses a record whether
-    or not its phase has moved, and four records moved before this
-    script existed sat verbatim under Archive at 14,000 bytes."""
-    bounds = section_bounds(lines, "Backlog")
-    if bounds is None:
-        raise Refusal("no ## Backlog section")
-    if ctx is None:
-        _s, _e, _pre, dblocks = decision_blocks(lines) if section_bounds(lines, "Decisions") else (0, 0, [], [])
-        ctx = Context({n for n, _ in dblocks})
-        ctx.keep, ctx.held = set(), {}
-    condensed = 0
-    saved = 0
-    entries = []
-    report = []
-    skipped = 0
-    kept = 0
-    orphaned = 0
-    already = 0
-    archive = section_bounds(lines, "Archive")
-    ranges = [("backlog", bounds)] + ([("archive", archive)] if archive else [])
-    # Rebuild from the end so earlier offsets stay valid.
-    for name, (start, end) in sorted(ranges, key=lambda r: -r[1][0]):
-        out, c, s, ents, k, o, kp, al = condense_range(lines, start, end, mark, ctx)
-        already += al
-        condensed += c
-        saved += s
-        skipped += k
-        orphaned += o
-        kept += kp
-        entries = ents + entries
-        report.insert(0, "%s_lines %d->%d" % (name, end - start, len(out)))
-        lines = lines[:start] + out + lines[end:]
-    report.insert(0, "condensed=%d bytes_saved=%d" % (condensed, saved))
-    report.append("skipped=%d" % skipped)
-    report.append("kept=%d" % kept)
-    report.append("orphaned_note_lines=%d" % orphaned)
-    report.append("already_condensed=%d" % already)
-    return lines, " ".join(report), entries
-
-
-RECORD_MIN = 400  # bytes of the whole BLOCK, never of its first line
-NOTE_BULLET_RE = re.compile(r"^(\s+)[-*] ")
 DATE_PAT = r"20[0-9]{2}-[0-9]{2}-[0-9]{2}\b"
 # Where a completion note begins: a status word or a date, after an
 # opening `*(`, `**` or `*` -- `DONE 2026-01-02 at abc1234: ...`,
@@ -1245,8 +432,8 @@ def note_starts(prev, line, first=False):
     opener does wherever it falls; an undated one only after a line
     that ends a sentence, since a wrap can put a status word at the head
     of a line mid-sentence -- `(18 marked APPLIED or` then `MOVED, one
-    marked RESOLVED).` -- and the description's tail was condensed as the
-    note, under that word. The line after the task line is a boundary
+    marked RESOLVED).` -- and the description's tail was taken for the
+    note. The line after the task line is a boundary
     (first): the task line is one line and ends without a full stop."""
     text = line.strip()
     if not NOTE_START_RE.match(text):
@@ -1256,421 +443,10 @@ def note_starts(prev, line, first=False):
     return bool(re.search(r"[.:;!?)*`]$", prev.rstrip()))
 
 
-def first_sentence(body):
-    """The description's first sentence, found on a copy with code spans
-    blanked inside their backticks: a description quoting a sentence
-    (`Done. Commit the new files ...`) was cut at the quoted full stop,
-    leaving a head that ended `-- \\`Done.`. Never cut mid-sentence: a
-    head cut at a byte budget with `...` lost the description it was
-    meant to keep."""
-    spans = re.sub(r"`[^`]*`", lambda mm: "`" + " " * (len(mm.group(0)) - 2) + "`", body)
-    split = re.search(r"(?<=[.!?])\s+(?=[A-Z`(#])", spans)
-    return body[:split.start()] if split else body
-
-
-# --- fail closed: structural invariants on every condensed entry -------------
-#
-# A condensation is checked against its input before it is written, and an
-# entry that breaks any invariant is skipped and reported rather than
-# written. The checks guard a CLASS rather than a case: every earlier fix
-# answered one prose shape a census had read, and a shape no census had read
-# corrupted a record silently -- a description cut mid-sentence where its
-# wrap put a date at the head of a line, its note re-opened on a later
-# clause's verb, and the run reported only its byte figure.
-#
-# INVARIANTS is 'enforce' in every run; a census sets 'record' to tally
-# what would fire without changing any output (INVARIANT_LOG).
-INVARIANTS = 'enforce'
-INVARIANT_LOG = []
-SENTENCE_END_RE = re.compile(r"[.?!][)\]*_`\"'~]*$")
-# A note opener no wrapped description runs on into: a shouted word
-# (`DONE`, `POSTED 2026-03-02`, `**DONE**:`, `PROGRESS <date>`) or a
-# closing word in title case (`Done --`, `Retired <date> by`).
-BOUNDARY_OPENER_RE = re.compile(
-    r"^[\s*(_]*(?:[A-Z]{3,}\b|(?:" + "|".join(w.title() for w in CLAUSE_WORDS) + r")\b)")
 # A last word that a sentence never ends on: the description was cut.
 DANGLING_RE = re.compile(
     r"(?:^|\s)(?:[A-Z]{3,}|on|of|at|by|in|to|from|since|until|before|after|as|the|its|their|his|her|a|an|"
     r"and|or|but|with|for|than|that|which|was|were|is|are)[*_`]*$")
-LEAD_STATUS_RE = re.compile(r"^[\s*(]*((?i:" + "|".join(CLAUSE_WORDS) + r"))\b(?=[\s:,*]*(?:on\s+)?20[0-9]{2}-)")
-WORD_END_RE = re.compile(r"[\w`*\"'/]$")
-FIXED_TAIL_RE = re.compile(r"\s*Condensed \S+ at extract; full (?:record|text) in git before that commit\.\s*$")
-FALLBACK_PHRASE = "evidence in the record at the commit preceding this condensation"
-
-
-def flat(text):
-    return ' '.join(text.split())
-
-
-def invariant_breach(desc_in, desc_out, note_in, note_out, extra=""):
-    """The first invariant a condensed record breaks, as a reason, or
-    None. desc_* are the description text before and after (the task
-    line's body and any description continuations), note_* the note
-    before (with its blank-separated tail) and the condensed note, and
-    extra the rest of what the record carries (its dated separator).
-
-    A description that does not end a sentence passes only where the
-    boundary is unambiguous: it closes a parenthetical, or the note
-    opens on a dated status word (`DONE 2026-01-02`). A note opening on
-    a bare date after it is the shape that cut real descriptions --
-    `... Opened` / `<date> from a question`, `(queued` /
-    `<date>, ...)` -- in 129 of 2,023 condensations measured
-    over the census corpus, and the same shape also writes a complete
-    task line above a `<date>: approved.` note, which the check
-    cannot tell apart; the reason says how to make it unambiguous."""
-    d_in, d_out = flat(desc_in), flat(desc_out)
-    if not d_in.startswith(d_out):
-        return "the kept description is not the original's opening"
-    lead = LEAD_STATUS_RE.match(note_in)
-    if (d_out and not SENTENCE_END_RE.search(d_out) and not d_out.endswith(')')
-            and (DANGLING_RE.search(d_out) or not WORD_END_RE.search(d_out)
-                 or not BOUNDARY_OPENER_RE.match(note_in))):
-        return ("the kept description does not end a sentence (...%s) and the note opens on no status "
-                "word, so the split may cut a sentence -- end the description with a full stop, or open "
-                "the note `DONE <date>`, and re-run" % d_out[-40:])
-    word = note_out.split(None, 1)[0] if note_out.strip() else ''
-    # An `Unblocked <date>` lead is an interim state, and the later
-    # status the condenser picks is the record's close; a word from the
-    # lead's own sentence (`Closed 2026-01-12, superseded by #X`) is that
-    # sentence's verb. Any other lead the condensed note does not open on
-    # was displaced by a later sentence's word -- `DONE 2026-08-31 ...
-    # MERGED 2026-08-31 in <hash>` read as MERGED -- which changes what
-    # the record says it is.
-    if (lead and lead.group(1).upper() != 'UNBLOCKED' and word.upper() != lead.group(1).upper()
-            and word.upper() not in re.findall(r"[A-Z]+", note_in[slice(*sentence_span(note_in, lead.start(1)))].upper())):
-        return ("the condensed note would open on %s, a later clause's word, not on the note's own lead %s "
-                "-- condense it by hand" % (word, lead.group(1)))
-    novel = novel_fragment(" ".join((note_in, desc_in, extra)), note_out)
-    if novel:
-        return "the condensed note holds words the record does not (%s)" % novel[:60]
-    return None
-
-
-def novel_fragment(source, note_out):
-    """A fragment of the condensed note that is not in the source, or
-    None: every fragment between the condenser's own fixed phrases --
-    its status-and-date head, `reasoning in`, `commits`, the marker and
-    the fallback -- must be text the record carried."""
-    src = flat(source)
-    low = src.lower()
-    text = FIXED_TAIL_RE.sub('', flat(note_out))
-    for frag in re.split(r";\s+|\.\s+(?=[A-Z(`#*])", text):
-        frag = frag.strip().rstrip('.;,').strip()
-        if not frag or frag == FALLBACK_PHRASE or frag == '...':
-            continue
-        if frag.startswith('reasoning in '):
-            have = {int(n) for n in re.findall(r"(?<![\w/-])D([0-9]+)", src)}
-            if any(int(n) not in have for n in re.findall(r"D([0-9]+)", frag)):
-                return frag
-            continue
-        if frag.startswith('commits '):
-            if any(h not in src for h in re.findall(r"[0-9a-f]{7,40}", frag)):
-                return frag
-            continue
-        m = re.match(r"(\w+) (20[0-9]{2}-[0-9]{2}-[0-9]{2}|n\.d\.?)(?:,? (.*))?$", frag)
-        if m and m.group(1).upper() in CLAUSE_WORDS + ('DONE',):
-            if not m.group(2).startswith('n.d') and m.group(2) not in src:
-                return frag
-            rest = (m.group(3) or '').strip().rstrip('.;,').strip()
-            if rest and rest.lower() not in low:
-                return frag
-            continue
-        if frag.lower() not in low:
-            return frag
-    return None
-
-
-def checked(tid, new, changed, absent, desc_in, desc_out, note_in, note_out, extra=""):
-    """condense_record's success return, through the invariants."""
-    why = invariant_breach(desc_in, desc_out, note_in, note_out, extra)
-    if why and INVARIANTS == 'record':
-        INVARIANT_LOG.append((tid, why, flat(desc_in)[-80:], flat(note_in)[:100], flat(note_out)[:100]))
-        why = None
-    if why:
-        return None, None, "fails a structural check, left whole: " + why
-    return new, changed, absent
-
-
-def condense_record(raw, mark, ctx, tail=""):
-    """(new_raw, changed_line, absent_decisions) for one completed
-    record's block, or (None, None, reason) when the block is left as it
-    is. A record is a BLOCK -- the task line plus its continuations --
-    and only its NOTE is condensed; the description is never touched.
-    Three shapes:
-
-      leading note   `- [x] #ID: *(<note>)* <description>`, the note
-                     free to wrap until its `)*` and the description to
-                     run on after it: the note condenses onto the task
-                     line, its `)*` re-emitted, and whatever followed
-                     the `)*` stays as it was.
-      note below     the description (one line, as the rule keeps it,
-                     or wrapped) with the completion note on the
-                     indented lines beneath it, its first line opening
-                     with a status word or a date (`  DONE 2026-01-02
-                     at abc1234: ...`, `*Done 2026-08-07 (D4): ...*`):
-                     the description lines stay byte-identical and the
-                     note lines become one, keeping an enclosing `*`.
-      one line       note and description on one line with no
-                     delimiter between them: the description's first
-                     sentence is kept whole and the rest condenses.
-
-    A multi-line block in none of these shapes cannot be split into a
-    description and a note without guessing, and is skipped with a
-    reason the report prints. A one-line record carrying neither a
-    status word nor a date has no note to condense and is skipped the
-    same way.
-
-    tail is the text of the record's own note paragraphs that follow it
-    after a blank line; it is read as part of the note and leaves with
-    it, since a run that condensed the first paragraph alone left the
-    rest verbatim under the condensed line, attributed to nothing."""
-    m = DONE_RE.match(raw[0])
-    prefix, tid, sep, body = m.groups()
-    sep_date = (DATE_RE.findall(sep) or [None])[-1]
-    cont = raw[1:]
-    more = (" " + tail) if tail else ""
-    if body.startswith("*("):
-        segs = [body[2:]] + cont
-        close = next(((k, sg.find(")*")) for k, sg in enumerate(segs) if ")*" in sg), None)
-        if close is None:
-            return None, None, "a leading note that never closes"
-        k, at = close
-        note = " ".join([sg.strip() for sg in segs[:k]] + [segs[k][:at].strip()]).strip()
-        rest = segs[k][at + 2:]
-        if k > 0:
-            rest = rest.lstrip()
-            rest = (" " + rest) if rest else ""
-        if not more and at_the_form(note):
-            return None, None, AT_THE_FORM
-        note_text, absent = condensed_note(note + more, ctx, mark, sep_date)
-        first = "%s%s%s*(%s)*%s" % (prefix, tid, sep, note_text, rest)
-        new = [first] + cont[k:]
-        if rest.strip() not in first or cont[k:] != new[1:]:
-            return None, None, "the description would not survive the condensation"
-        desc = " ".join([rest] + cont[k:])
-        return checked(tid, new, first, absent, desc, desc, note + more, note_text, sep)
-    if cont:
-        k = next((k for k, c in enumerate(cont)
-                  if c[:1].isspace() and note_starts(raw[k], c, k == 0)), None)
-        if k is None:
-            return None, None, "continuation lines that are neither a note nor recognisably the description"
-        desc, note_lines = raw[:k + 1], cont[k:]
-        if any("*(" in d for d in desc[1:]):
-            return None, None, "a note that opens in what reads as the description"
-        note = " ".join(c.strip() for c in note_lines)
-        wrap_open, wrap_close = "", ""
-        if note.startswith("*("):
-            # A whole note in `*( ... )*` below the description: condensed
-            # inside its delimiters, or not at all.
-            close = note.rfind(")*")
-            if close < 0 or note[close + 2:].strip():
-                return None, None, "a note below the description whose `*(` does not close at its end"
-            note = note[2:close]
-            wrap_open, wrap_close = "*(", ")*"
-        elif note.startswith("*") and not note.startswith("**") and note.endswith("*"):
-            note = note[1:-1]
-            wrap_open, wrap_close = "*", "*"
-        indent = note_lines[0][:len(note_lines[0]) - len(note_lines[0].lstrip())]
-        if not more and at_the_form(note):
-            return None, None, AT_THE_FORM
-        note_text, absent = condensed_note(note + more, ctx, mark, sep_date)
-        line = indent + wrap_open + note_text + wrap_close
-        dtext = " ".join([body] + desc[1:])
-        return checked(tid, desc + [line], line, absent, dtext, dtext, note + more, note_text, sep)
-    if not (STATUS_RE.search(body) or DATE_RE.search(body)):
-        # Read in the body alone: a dated record's parenthetical can be
-        # its whole note (`(done <date>, site <hash>)`), and a date there
-        # would license cutting a body that is all description.
-        return None, None, "a one-line record with no status word or date to condense"
-    head = first_sentence(body)
-    note_text, absent = condensed_note(body + more, ctx, mark, sep_date)
-    # The separator is carried verbatim: a dated record's `(<date>)` is
-    # part of it, and a rebuilt `: ` dropped the date.
-    line = "%s%s%s %s %s" % (prefix, tid, sep.rstrip(), head, note_text)
-    if head not in line:
-        return None, None, "the description's first sentence would not survive the condensation"
-    return checked(tid, [line], line, absent, body, head, body[len(head):] + more, note_text, sep)
-
-
-def condense_range(lines, start, end, mark, ctx):
-    """Fold the range into blocks and condense each completed record
-    whose BLOCK runs past RECORD_MIN bytes. A per-line loop once fired
-    only on first lines over 400 characters: a record whose note and
-    description shared that line lost its description's opening clause
-    with its continuations left orphaned mid-sentence, and a long
-    record with a short first line was passed over entirely.
-
-    A record is also every INDENTED paragraph after it that only blank
-    lines separate from it, up to the next checkbox, heading or
-    flush-left line: `fold_blocks` ends a block at a blank line, and a
-    run that condensed the first paragraph alone left 159 note lines
-    verbatim under 19 condensed records with nothing in the report.
-    Such paragraphs under a record an EARLIER run condensed are counted
-    as orphaned_note_lines and left for the operator, since a second
-    run must stay a no-op."""
-    region = lines[start:end]
-    out = []
-    condensed = 0
-    saved = 0
-    skipped = 0
-    kept = 0
-    orphaned = 0
-    entries = []
-    consumed = 0
-    already = 0
-    blocks = fold_blocks(region)
-    i = 0
-    while i < len(blocks):
-        bstart, kind, text, raw = blocks[i]
-        i += 1
-        idx = bstart - 1
-        if idx < consumed:
-            continue  # absorbed into the record before it
-        out.extend(region[consumed:idx])
-        consumed = idx + len(raw)
-        bullet = None
-        if (kind == 'item' and DONE_RE.match(raw[0]) and len(raw) == 1 and i < len(blocks)
-                and blocks[i][0] - 1 == consumed and blocks[i][1] == 'item'
-                and NOTE_BULLET_RE.match(blocks[i][3][0]) and not CHECKBOX_RE.match(blocks[i][3][0])):
-            nb = blocks[i]
-            after = blocks[i + 1] if i + 1 < len(blocks) else None
-            several = (after is not None and after[0] - 1 == consumed + len(nb[3]) and after[1] == 'item'
-                       and after[3][0][:1].isspace() and not CHECKBOX_RE.match(after[3][0]))
-            if not several:
-                # One indented bullet is the note: the rule's "indented
-                # block below the task line" read as allowing it, and 22
-                # of one consumer's 53 skipped records were in this form.
-                bullet = NOTE_BULLET_RE.match(nb[3][0])
-            else:
-                # Several: carried with the record, so its size counts
-                # them and the skip names it; measured on the task line
-                # alone, it was passed over as short and never reported.
-                bullet = False
-            while True:
-                raw = raw + nb[3]
-                text = text + ' ' + nb[2]
-                consumed += len(nb[3])
-                i += 1
-                if bullet is not False or i >= len(blocks):
-                    break
-                nb = blocks[i]
-                if not (nb[0] - 1 == consumed and nb[1] == 'item' and nb[3][0][:1].isspace()
-                        and not CHECKBOX_RE.match(nb[3][0])):
-                    break
-        if kind != 'item' or not DONE_RE.match(raw[0]):
-            if kind == 'item' and DONE_LINE_RE.match(raw[0]):
-                # Done to the record script, unreadable here: a report
-                # that skipped it in silence read clean.
-                m = re.match(r"^ *- \[[xX]\] (#[^\s:(]+)", raw[0])
-                entries.append("SKIPPED %s: unrecognised record form" % (m.group(1) if m else raw[0].strip()[:40]))
-                skipped += 1
-            out.extend(raw)
-            continue
-        # The record's blank-separated tail.
-        tail_blocks = []
-        stop = consumed
-        j = i
-        while j < len(blocks):
-            nb = blocks[j]
-            gap = region[stop:nb[0] - 1]
-            if (not gap or any(g.strip() for g in gap) or nb[1] == 'heading'
-                    or not nb[3][0][:1].isspace() or CHECKBOX_RE.match(nb[3][0])):
-                break
-            tail_blocks.append(nb)
-            stop = nb[0] - 1 + len(nb[3])
-            j += 1
-        whole = region[idx:stop]
-        tid = DONE_RE.match(raw[0]).group(2)
-        if already_condensed(text):
-            already += 1
-            orphaned += sum(1 for l in region[consumed:stop] if l.strip())
-            out.extend(whole)
-            consumed = stop
-            i = j
-            continue
-        size = len('\n'.join(whole))
-        if size <= RECORD_MIN:
-            out.extend(whole)
-            consumed = stop
-            i = j
-            continue
-        nxt = region[consumed] if consumed < len(region) else ''
-        if tid in ctx.keep:
-            entries.append("KEPT %s: --keep" % tid)
-            kept += 1
-            out.extend(whole)
-            consumed = stop
-            i = j
-            continue
-        if tid in ctx.held:
-            where, sentence, how = ctx.held[tid]
-            new, changed, why = None, None, ("%s %s: %s -- re-point that citation, or condense by hand keeping "
-                                             "what it cites" % ("cited by live content at" if how == 'live'
-                                                                else "cited as its note by", where, sentence))
-        elif bullet is False or (len(raw) == 1 and nxt[:1].isspace() and LIST_ITEM_RE.match(nxt)
-                                 and not CHECKBOX_RE.match(nxt)):
-            # A note written as an indented bullet folds as its own item,
-            # which would leave the task line looking like a one-line
-            # record and condense its description.
-            new, changed, why = None, None, ("a completion note written as several indented list items, "
-                                             "which condense to no one note -- condense it by hand")
-        elif any(b[1] == 'item' for b in tail_blocks):
-            new, changed, why = None, None, "a note with indented list items after a blank line"
-        else:
-            try:
-                if bullet:
-                    # Read as the note-below shape with the bullet marker
-                    # taken off, then written back as one bullet.
-                    ind = bullet.group(1)
-                    plain = [raw[0], ind + "  " + raw[1][len(bullet.group(0)):]] + raw[2:]
-                    new, changed, why = condense_record(plain, mark, ctx, " ".join(b[2] for b in tail_blocks))
-                    if new is not None:
-                        changed = ind + "- " + new[-1].lstrip()
-                        new = new[:-1] + [changed]
-                else:
-                    new, changed, why = condense_record(raw, mark, ctx, " ".join(b[2] for b in tail_blocks))
-            except SplitList as e:
-                new, changed, why = None, None, str(e)
-        consumed = stop
-        i = j
-        if new is None:
-            entries.append("SKIPPED %s: %s" % (tid, why))
-            skipped += 1
-            out.extend(whole)
-            continue
-        after = len('\n'.join(new))
-        if after >= size:
-            # What it keeps -- a clause carried to its finding, most often
-            # -- leaves it no shorter; said, since a record left whole in
-            # silence reads as condensed.
-            entries.append("SKIPPED %s: its condensed form is no shorter (%d->%d bytes); left whole" % (tid, size, after))
-            skipped += 1
-            out.extend(whole)
-            continue
-        out.extend(new)
-        condensed += 1
-        saved += size - after
-        entry = entry_line(tid, size, after, changed)
-        if tail_blocks:
-            entry += " [with %d note line(s) after a blank line]" % sum(len(b[3]) for b in tail_blocks)
-        for w in why or ():
-            entry += " [%s]" % w
-        entries.append(entry)
-    out.extend(region[consumed:])
-    return out, condensed, saved, entries, skipped, orphaned, kept, already
-
-
-def parse_decisions(spec):
-    wanted = set()
-    for part in spec.split(","):
-        part = part.strip()
-        m = re.fullmatch(r"D?([0-9]+)(?:-D?([0-9]+))?", part)
-        if not m:
-            usage("--decisions entry %r is not D<n> or D<n>-D<m>" % part)
-        lo = int(m.group(1))
-        hi = int(m.group(2)) if m.group(2) else lo
-        wanted.update(range(lo, hi + 1))
-    return wanted
 
 
 def decision_blocks(lines):
@@ -1699,638 +475,6 @@ def strip_blank(ls):
     while ls and ls[-1].strip() == "":
         ls = ls[:-1]
     return ls
-
-
-def repository_name(cwd):
-    """The name a condensed line gives a repository: its origin URL's
-    last part without `.git`, else its top-level directory's name -- a
-    worktree checkout's directory is often a branch name, so the URL
-    comes first."""
-    rc, out = git(['config', '--get', 'remote.origin.url'], cwd)
-    url = out.strip().rstrip('/') if rc == 0 else ''
-    if url:
-        name = re.split(r'[/:]', url)[-1]
-        if name.endswith('.git'):
-            name = name[:-4]
-        if name:
-            return name
-    rc, out = git(['rev-parse', '--show-toplevel'], cwd)
-    return os.path.basename(out.strip()) if rc == 0 and out.strip() else os.path.basename(cwd)
-
-
-def resolve_release(path, value, repo=None):
-    """('tag' | 'commit', value) for a --release the repository holding
-    path resolves -- or, with repo, the repository at that path, the
-    value then naming it (`v0.11.0 in claude-workstream-kit`); a Refusal
-    otherwise. A tag that did not exist once passed unchecked into a
-    line reading `Shipped in`, and a project workstream's Decisions land
-    in commits rather than releases, so the line is worded by kind:
-    `Shipped in <tag>`, `Landed at <sha>`. A workstream stewarding
-    another repository ships its Decisions in THAT repository's tags,
-    which the guard refused, so the only line it could write was a
-    true and misleading `Landed at` an install commit."""
-    cwd = os.path.abspath(repo) if repo else os.path.dirname(os.path.abspath(path))
-    where = "%s at %s" % ("the --release-repo", repo) if repo else "this repository"
-    if repo and not os.path.isdir(cwd):
-        raise Refusal("--release-repo %s is not a directory" % repo)
-    rc, out = git(['tag', '-l', '--', value], cwd)
-    if rc != 0:
-        raise Refusal("--release %s cannot be checked: %s is not a git repository" % (value, where))
-    suffix = " in %s" % repository_name(cwd) if repo else ""
-    if out.strip() == value:
-        return 'tag', value + suffix
-    rc, out = git(['rev-parse', '--verify', '--quiet', value + '^{commit}'], cwd)
-    if rc == 0 and out.strip():
-        return 'commit', value + suffix
-    raise Refusal("--release %s is neither a tag nor a commit %s resolves" % (value, where))
-
-
-# A later paragraph that corrects or qualifies the Decision: the kept
-# first paragraph alone would read as current where this one says it is
-# not: a dropped `OVERTAKEN <date>` paragraph left the kept one naming a
-# commit range it had said was no longer the public one.
-CORRECTION_RE = re.compile(
-    r"^[*_(~\s]*(?:THIS\s+)?(?:OVERTAKEN|SUPERSEDED|SUPERSEDES|AMENDED|AMENDS|REVISED|CORRECTED|CORRECTION|"
-    r"RESULT|REVERSED|WITHDRAWN|RETRACTED|OVERRIDDEN|REOPENED|RESOLVED|EXTENDED)\b")
-SUB_HEADING_RE = re.compile(r"^#{1,6}\s")
-
-
-def paragraphs(ls):
-    """The non-blank runs of ls, in order."""
-    out, cur = [], []
-    for l in ls:
-        if l.strip():
-            cur.append(l)
-        elif cur:
-            out.append(cur)
-            cur = []
-    if cur:
-        out.append(cur)
-    return out
-
-
-def decision_skip(bl):
-    """Why a Decision block must be left whole, or None: it holds a
-    sub-heading, which the condensed form would drop and the structure
-    check then refused the WHOLE run over (`structure changed`); a later
-    paragraph opens on a correction marker; or its first paragraph does
-    not end a sentence."""
-    subs = [l.strip() for l in bl[1:] if SUB_HEADING_RE.match(l)]
-    if subs:
-        return "holds sub-headings (%s); condense it by hand" % subs[0][:50]
-    paras = paragraphs(bl[1:])
-    for dp in paras[1:]:
-        t = flat(' '.join(dp))
-        if CORRECTION_RE.match(t):
-            return ("a later paragraph corrects or qualifies the one the condensation keeps (%s); condense "
-                    "it by hand or --keep it" % t[:60])
-    if len(paras) > 1:
-        first = flat(' '.join(paras[0]))
-        if not (SENTENCE_END_RE.search(first) or first.endswith((':', ')', '~~'))):
-            return "its first paragraph does not end a sentence (...%s)" % first[-40:]
-    return None
-
-
-def condense_decisions(lines, wanted, release, mark, kind='tag', held=None, keep=()):
-    """Condense each wanted Decision. One that LIVE content cites -- an
-    open task, gate line, the critical path, an open criterion or an
-    unresolved Open Question in this file, or another workstream file's
-    live content homed here -- is left whole and reported, as `records`
-    leaves a record: a drain named 31 Decisions shipped by its build
-    tag, and 12 of them were still cited by open work, some by open
-    gates, whose reader would have had to fetch the tag for the detail.
-    `--keep D<n>` leaves any Decision whole."""
-    start, end, preamble, blocks = decision_blocks(lines)
-    held = held or {}
-    present = {n for n, _ in blocks}
-    missing = sorted(wanted - present)
-    condensed = 0
-    saved = 0
-    skipped = 0
-    kept = 0
-    entries = []
-    # One absent number is that entry's problem, not the run's: a range
-    # named one Decision that was not there and nothing else condensed.
-    for n in missing:
-        entries.append("SKIPPED D%d: no Decision heading with this number" % n)
-        skipped += 1
-    new_blocks = []
-    for n, bl in blocks:
-        bl = strip_blank(bl)
-        did = "D%d" % n
-        if n in wanted and did in keep:
-            entries.append("KEPT %s: --keep" % did)
-            kept += 1
-        elif n in wanted and did in held and not already_condensed(" ".join(bl)):
-            where, sentence, _how = held[did]
-            entries.append("SKIPPED %s: cited by live content at %s: %s -- re-point that citation, or "
-                           "--keep it" % (did, where, sentence))
-            skipped += 1
-        elif n in wanted and not already_condensed(" ".join(bl)) and decision_skip(bl):
-            entries.append("SKIPPED %s: %s" % (did, decision_skip(bl)))
-            skipped += 1
-        elif n in wanted and not already_condensed(" ".join(bl)):
-            head = bl[0]
-            rest = bl[1:]
-            while rest and rest[0].strip() == "":
-                rest = rest[1:]
-            para = []
-            for l in rest:
-                if l.strip() == "":
-                    break
-                para.append(l)
-            if not any(l.strip() for l in rest[len(para):]):
-                # One paragraph only: already at or under the condensed
-                # form. Adding the release line would GROW it (four
-                # such Decisions gained 114 bytes each on a dry run).
-                # Reported, as `records` reports a note already at its
-                # form: a run naming seven Decisions that reported five
-                # did not account for the two it passed over.
-                entries.append("SKIPPED %s: one paragraph, already at the condensed form; left whole" % did)
-                skipped += 1
-                new_blocks.append((n, bl))
-                continue
-            verb = "Shipped in" if kind == 'tag' else "Landed at"
-            tail = "%s %s. %s; full text in git before that commit." % (verb, release, mark)
-            cond = [head] + para + [tail]
-            before_b = sum(len(l) + 1 for l in bl)
-            after_b = sum(len(l) + 1 for l in cond)
-            saved += before_b - after_b
-            condensed += 1
-            line = entry_line("D%d" % n, before_b, after_b, head)
-            # Every paragraph the condensation drops is named, as
-            # `learnings` names a dropped follow-on: a run that dropped
-            # a correction printed only the byte figure.
-            for dp in paragraphs(rest[len(para):]):
-                line += " [drops paragraph: %s]" % flat(' '.join(dp))[:60]
-            entries.append(line)
-            bl = cond
-        elif n in wanted:
-            entries.append("SKIPPED %s: already condensed (its marker); left whole" % did)
-            skipped += 1
-        new_blocks.append((n, bl))
-    # Restored to numeric order in the section's OWN direction, and only
-    # by a run that condensed something: a run that condensed nothing
-    # moved a newest-first section of 1,238 lines into ascending order,
-    # reported only as `reordered=yes`. The direction is the majority of
-    # adjacent pairs, ties ascending.
-    order_before = [n for n, _ in new_blocks]
-    pairs = list(zip(order_before, order_before[1:]))
-    newest_first = sum(a > b for a, b in pairs) > sum(a < b for a, b in pairs)
-    if condensed:
-        new_blocks.sort(key=lambda t: t[0], reverse=newest_first)
-    reordered = order_before != [n for n, _ in new_blocks]
-    rebuilt = strip_blank(preamble)
-    for _n, bl in new_blocks:
-        if rebuilt:
-            rebuilt.append("")
-        rebuilt.extend(bl)
-    rebuilt.append("")
-    report = "decisions_condensed=%d bytes_saved=%d reordered=%s order=%s skipped=%d kept=%d" % (
-        condensed, saved, "yes" if reordered else "no", "newest-first" if newest_first else "ascending",
-        skipped, kept)
-    return lines[:start + 1] + rebuilt + lines[end:], report, entries
-
-
-def run_condense(path, do_tasks, decisions, release, date, dry, keep=(), release_repo=None):
-    """The shipped script's whole run, kept for the forwarding shim:
-    records unless --no-tasks, then the named Decisions, one report."""
-    text = load(path)
-    lines = text.split("\n")
-    mark = "Condensed %s at extract" % date
-    report = []
-    entries = []
-    try:
-        if do_tasks:
-            ctx = condense_context(path, lines, keep)
-            done = {m.group(2) for m in (DONE_RE.match(l) for l in lines) if m}
-            ctx.held = note_citations(ctx.root, ctx.path, lines, done - ctx.keep, live=True)
-            for k in sorted(ctx.keep - done):
-                entries.append("KEPT %s: no completed record with this ID, nothing to keep" % k)
-            # A record held only by another record's note loses its hold
-            # when this run condenses that note, so a second run used to
-            # condense what the first held, and a reviewer of the first
-            # dry run approved less than the drain wrote. Narrow the held
-            # set to what the condensed output still cites, and condense
-            # the input again, until it stops changing: the first run
-            # writes what a second would.
-            first = dict(ctx.held)
-            for _round in range(10):
-                out, r, ents = condense_records(lines, mark, ctx)
-                still = note_citations(ctx.root, ctx.path, out, set(ctx.held), live=True)
-                narrowed = {k: v for k, v in ctx.held.items() if k in still}
-                if len(narrowed) == len(ctx.held):
-                    break
-                ctx.held = narrowed
-            for k in sorted(set(first) - set(ctx.held)):
-                where, sentence, _how = first[k]
-                entries.append("RELEASED %s: held only by %s, a note this run condenses: %s" % (k, where, sentence[:120]))
-            lines = out
-            report.append(r)
-            entries.extend(ents)
-        if decisions is not None:
-            kind, release = resolve_release(path, release, release_repo)
-            wanted = parse_decisions(decisions)
-            dkeep = {k for k in keep if re.fullmatch(r"D[0-9]+", k)}
-            dctx = condense_context(path, lines)
-            cited = note_citations(dctx.root, dctx.path, lines, {"D%d" % n for n in wanted} - dkeep, live=True,
-                                   active_any=True)
-            held = {k: v for k, v in cited.items() if v[2] in ('live', 'active')}
-            for k in sorted(dkeep - {"D%d" % n for n in wanted}):
-                entries.append("KEPT %s: not among --decisions, nothing to keep" % k)
-            lines, r, ents = condense_decisions(lines, wanted, release, mark, kind, held, dkeep)
-            report.append(r)
-            entries.extend(ents)
-    except Refusal as e:
-        sys.stderr.write("%s: %s in %s\n" % (PROG, e, path))
-        return 1
-    return finish(path, text, "\n".join(lines), dry, report, entries)
-
-
-def cmd_records(args):
-    rest, o = parse_options(args, flags=('--write',), values=('--date',), multi=('--keep',))
-    if len(rest) != 1:
-        usage("records takes exactly one workstream.md")
-    for k in o['--keep']:
-        if not re.fullmatch(r"#(?:" + TASK_ID_FORM + "|" + GATE_ID_FORM + ")", k):
-            usage("--keep %r is not a task ID (#XX-N)" % k)
-    return run_condense(rest[0], True, None, None, o['--date'] or datetime.date.today().isoformat(),
-                        not o['--write'], o['--keep'])
-
-
-def cmd_decisions(args):
-    rest, o = parse_options(args, flags=('--write',), values=('--date', '--decisions', '--release', '--release-repo'),
-                            multi=('--keep',))
-    if len(rest) != 1:
-        usage("decisions takes exactly one workstream.md")
-    if o['--decisions'] is None or o['--release'] is None:
-        usage("decisions needs --decisions and --release")
-    for k in o['--keep']:
-        if not re.fullmatch(r"D[0-9]+", k):
-            usage("--keep %r is not a Decision ID (D<n>)" % k)
-    return run_condense(rest[0], False, o['--decisions'], o['--release'],
-                        o['--date'] or datetime.date.today().isoformat(), not o['--write'], o['--keep'],
-                        o['--release-repo'])
-
-
-# --- learnings: terminal entries condense to statement plus disposition -----
-
-LEARNING_PREFIX_RE = re.compile(r'^- (L[0-9]+ \([^)]*\):)\s*(.*)$', re.S)
-
-
-# A leading sentence that says where the entry came from rather than
-# what it found: `Carried from tag ws/<name>.` Taken as the statement,
-# it condensed an entry to its provenance and dropped the insight.
-# An integration target where an author writes one: the rule's form,
-# `integration target: <where>` (plural and emphasised alike), a
-# sentence opening on the phrase, or the phrase with its pointer straight
-# after it (`integration target #QX-4`, `` integration target `docs/x` ``).
-# A passing mention -- `(an integration target named and never acted
-# on)`, `its integration target is writable` -- is no target: kept as
-# one, it refused the entry over a sentence the author could not find.
-TARGET_RE = re.compile(
-    r"integration\s+targets?\b\**\s*:|^[-*_ (]*integration\s+targets?\b"
-    r"|integration\s+targets?\s+(?:is\s+|was\s+)?(?:#[A-Z]|`|(?:" + WS_TYPES + r")/)", re.I)
-PROVENANCE_RE = re.compile(
-    r'^(?:Carried|Moved|Lifted|Copied|Received|Imported|Ported|Brought)\b.*\b(?:from|at|in)\b', re.I)
-
-
-def prose_spans(text):
-    """[(start, end)] of text's sentences. A sentence ends at `.`, `!`
-    or `?` before whitespace -- never inside a code span, and never when
-    the next word starts lower case: the shared splitter cut a kept
-    sentence at an unquoted `%G? ` and at `e.g. `, and a condensed
-    Learning ended mid-sentence."""
-    spans = []
-    code = False
-    start = 0
-    i = 0
-    n = len(text)
-    while i < n:
-        c = text[i]
-        if c == '`':
-            code = not code
-        elif not code and c in '.!?' and i + 1 < n and text[i + 1].isspace():
-            j = i + 1
-            while j < n and text[j].isspace():
-                j += 1
-            if j < n and not text[j].islower():
-                spans.append((start, i + 1))
-                start = j
-                i = j
-                continue
-        i += 1
-    if start < n:
-        spans.append((start, n))
-    return [(s, e) for s, e in spans if text[s:e].strip()]
-
-
-def prose_sentences(text):
-    text = text.strip()
-    return [text[s:e].strip() for s, e in prose_spans(text)]
-
-
-def prose_span(text, offset):
-    for s, e in prose_spans(text):
-        if s <= offset < e:
-            return s, e
-    return 0, len(text)
-
-
-# A kept sentence that points BACK -- `Integration target: that task.`,
-# `received there` -- names nothing once the sentence before it is
-# dropped, and still reads as a routing. The nouns are a list and not
-# `that` before any word: over every consumer's Learnings on 2026-11-29
-# the list with the parts of a document added (`that sentence`, `that
-# section`, `this check`) newly flagged 7 entries, each a real pointer,
-# while `that` before any word flagged 57, nearly all a relative
-# `that` (`a task that has`) or `this session`.
-BACKREF_RE = re.compile(
-    r"\b(?:that|this|the same|the above)\s+(?:task|item|file|commit|workstream|project|handoff|entry|"
-    r"decision|gate|issue|rule|skill|one|place|destination|target|repository|repo|"
-    r"sentence|paragraph|line|clause|note|section|passage|text|wording|change|fix|finding|check|test|"
-    r"step|move|report|question|point|case|bullet|phrase|marker|learning|record)s?\b"
-    r"|\bthere\b(?!\s+(?:is|are|was|were|will|would|has|have|had|being|be)\b)|\babove\b", re.I)
-# `it` points back only as a kept sentence's SUBJECT -- opening it, or
-# right after its marker and date (`VERIFIED 2026-01-04: it does;`) --
-# whose antecedent sat in the sentence before; `it` as an object (`the
-# task line now names it`) refers inside its own sentence.
-IT_SUBJECT_RE = re.compile(
-    r"^[*_]*(?:(?:" + "|".join(re.escape(m) for m in TERMINAL_MARKERS + DEFERRED_MARKERS + ADDENDUM_MARKERS)
-    + r")[*_]*(?:\s+(?:on\s+)?20[0-9]{2}-[0-9]{2}-[0-9]{2}\b)?[*_]*[:,]?\s+)?(it(?:'s)?)\b", re.I)
-# A kept sentence whose predecessor is dropped stands alone only when it
-# opens on what it is kept FOR -- a disposition marker or an integration
-# target. A word list of anaphors kept missing the next one: a count
-# (`all three`), a connective (`And`), a distributive subject (`Each
-# was caught`) each condensed with `skipped=0`, so the test is inverted.
-KEPT_OPENER_RE = re.compile(
-    r"^[-*_ (]*(?:(?:" + "|".join(re.escape(m) for m in TERMINAL_MARKERS + DEFERRED_MARKERS + ADDENDUM_MARKERS)
-    + r")\b|(?:integration\s+)?targets?\b)", re.I)
-# A count that refers back names its members only in the dropped text,
-# even inside a sentence the opener test lets stand.
-COUNT_BACKREF_RE = re.compile(
-    r"\b(?:all (?:two|three|four|five|six|seven|eight|nine|ten)|both|the (?:two|three|four|five)"
-    r"|each of (?:them|these|those)|either|neither|the former|the latter|the rest|the others?)\b", re.I)
-# Where a finding lives: a file -- a name with an extension, or a
-# backticked directory ending in `/` -- a commit-shaped hash (a digit
-# and a letter), a URL. When the kept sentences name none and a dropped
-# one does, that sentence was the only record of where the insight
-# went: `... recorded as V8 in `reference/x.md`.` condensed away with
-# skipped=0. A branch, a workstream name or a slash command is not one.
-LOCATION_RE = re.compile(
-    r"`[^`\s]+/`"
-    r"|(?<![\w/.-])[\w./~-]*[\w-]\.(?:md|py|sh|json|txt|ya?ml|toml|html|js|ts|css|csv)\b"
-    r"|\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b|https?://\S+")
-# `this workstream` and `this project` name the file's own home, not a
-# sentence before: an integration target reading `this workstream, at
-# #G-XX` routes somewhere real.
-SELF_REF_RE = re.compile(r"\bthis\s+(?:workstream|project|repository|repo)\b", re.I)
-
-
-def condense_learning(text):
-    """The condensed joined text of one Learning block, or None; the
-    reading is condense_learning_why's."""
-    return condense_learning_why(text)[0]
-
-
-def sentence_index(spans, offset):
-    """The index of the span holding offset, or None."""
-    for i, (s, e) in enumerate(spans):
-        if s <= offset < e:
-            return i
-    return None
-
-
-def marker_sentences(body, spans):
-    """The indices of the sentences carrying a disposition marker,
-    terminal or deferred, in order."""
-    blanked = blank_strikes(body)
-    found = {sentence_index(spans, m.start())
-             for m in marker_counts(blanked, TERMINAL_RE) + marker_counts(blanked, DEFERRED_RE)}
-    return sorted(i for i in found if i is not None)
-
-
-def condense_learning_why(text):
-    """(condensed, None) for one Learning block; (None, reason) when it
-    must stay whole and the report says why; (None, None) when the
-    entry is not terminal, is struck, or is already that short. The
-    statement is the first sentence, or the first two when the first is
-    provenance; the disposition is the sentence of EVERY disposition
-    marker the entry carries, terminal or deferred, in its place -- an
-    entry that ran QUEUED, APPLIED, VERIFIED once condensed to its
-    VERIFIED sentence alone, and kept a target sentence the dropped
-    APPLIED sentence had corrected. An EXTENDED written after the last
-    terminal marker is new matter the disposition does not carry, and
-    the entry is left whole. Every sentence naming an integration
-    target is kept too, in its place: a real entry's disposition read
-    `APPLIED 2026-09-22.` alone, and the target sentence -- which in
-    another entry was also the insight itself -- was the only record of
-    where it went. A kept sentence after a dropped one must open on a
-    disposition marker or an integration target, and one that points
-    back (`that task`, `there`, `all three`) at a sentence the condensation would drop
-    leaves the entry whole: a target reading `Integration target: that
-    task.` routed to nothing."""
-    if disposition(text) != 'terminal':
-        return None, None
-    m = LEARNING_PREFIX_RE.match(text)
-    if not m:
-        return None, None
-    prefix, body = m.group(1), m.group(2).strip()
-    spans = prose_spans(body)
-    sentences = [body[s:e].strip() for s, e in spans]
-    if len(sentences) <= 1:
-        return None, None
-    blanked = blank_strikes(body)
-    marks = marker_counts(blanked, TERMINAL_RE)
-    if not marks:
-        return None, None
-    last = marks[-1]
-    if any(a.start() > last.start() for a in marker_counts(blanked, ADDENDUM_RE)):
-        return None, None
-    markers = set(marker_sentences(body, spans))
-    lead = set(range(2 if PROVENANCE_RE.match(sentences[0]) else 1))
-    keep = set(lead)
-    keep.update(i for i, x in enumerate(sentences) if TARGET_RE.search(x) and not ADDENDUM_RE.match(x))
-    keep |= markers
-    for i in sorted(keep):
-        if i in lead or i == 0 or (i - 1) in keep:
-            continue
-        x = sentences[i]
-        ref = (BACKREF_RE.search(SELF_REF_RE.sub('', x)) or IT_SUBJECT_RE.match(x)
-               or COUNT_BACKREF_RE.search(x))
-        if ref:
-            word = ref.group(ref.lastindex or 0)
-            return None, ("a kept sentence points back (%r) at one the condensation drops: %s"
-                          % (word, x[:80]))
-        if not KEPT_OPENER_RE.match(x):
-            why = ("it names the integration target (%s)" % TARGET_RE.search(x).group(0).strip()
-                   if TARGET_RE.search(x) and i not in markers else "it carries a disposition marker")
-            return None, ("a kept sentence after a dropped one opens on neither a disposition marker"
-                          " nor an integration target (kept because %s): %s" % (why, x[:80]))
-    condensed = ' '.join(sentences[i] for i in sorted(keep))
-    if condensed == body or len(condensed) >= len(body):
-        return None, None
-    if not LOCATION_RE.search(condensed):
-        for i, x in enumerate(sentences):
-            loc = None if i in keep else LOCATION_RE.search(x)
-            if loc:
-                return None, ("a dropped sentence names where the finding lives (%s) and no kept one"
-                              " names a file or commit: %s" % (loc.group(0)[:60], x[:80]))
-    return '- ' + prefix + ' ' + condensed, None
-
-
-def learning_loss(before, after):
-    """What a condensed Learning lost that it must keep, or None: its
-    statement (the first sentence that is not provenance, whole), every
-    sentence naming its integration target, and the whole sentence of
-    every disposition marker it carries. The structure fingerprint sees
-    headings and checkboxes only, so a condensation that kept the wrong
-    sentences passed it."""
-    m = LEARNING_PREFIX_RE.match(before)
-    body = m.group(2).strip() if m else before
-    spans = prose_spans(body)
-    sentences = [body[s:e].strip() for s, e in spans]
-    stmt = next((x for x in sentences if not PROVENANCE_RE.match(x)), None)
-    if stmt and not ADDENDUM_RE.match(stmt):
-        if stmt not in after:
-            return "its statement (%s ...)" % ' '.join(stmt.split()[:6])
-    for x in sentences:
-        if TARGET_RE.search(x) and not ADDENDUM_RE.match(x) and x not in after:
-            return "its integration target (%s ...)" % ' '.join(x.split()[:6])
-    for i in marker_sentences(body, spans):
-        if sentences[i] not in after:
-            return "its disposition (%s)" % sentences[i][:60]
-    return None
-
-
-FENCE_RE = re.compile(r'^\s*(?:```|~~~|\|)')
-# Another Learning's number in an entry's follow-on paragraph: the
-# paragraph may be a note about the SECTION -- `(L18 is skipped in this
-# file: ...)` -- that the fold reads as the entry's, so condensing the
-# entry dropped the only record of why the number is unused and the
-# next author minted it.
-OTHER_LEARNING_RE = re.compile(r'(?<![\w#./-])L([0-9]+)\b')
-
-
-def dropped_follow_ons(lid, tail, new):
-    """([(paragraph opening, other Learning numbers)]) for each follow-on
-    paragraph of a condensed entry whose opening the condensed text no
-    longer carries."""
-    out = []
-    flat = ' '.join(new.split())
-    for t in tail:
-        para = ' '.join(t[2].split())
-        if para[:40] in flat:
-            continue
-        others = sorted({int(n) for n in OTHER_LEARNING_RE.findall(para)} - {int(lid[1:])})
-        out.append((para, ["L%d" % n for n in others]))
-    return out
-
-
-def condense_learnings(lines, keep=(), held=None):
-    bounds = section_bounds(lines, "Learnings")
-    if bounds is None:
-        raise Refusal("no ## Learnings section")
-    held = held or {}
-    start, end = bounds
-    section = lines[start + 1:end]
-    out = []
-    condensed = 0
-    saved = 0
-    skipped = 0
-    kept = 0
-    follow_on = 0
-    entries = []
-    blocks = fold_blocks(section)
-    consumed = 0
-    i = 0
-    while i < len(blocks):
-        bstart, kind, text, raw = blocks[i]
-        i += 1
-        idx = bstart - 1
-        out.extend(section[consumed:idx])
-        consumed = idx + len(raw)
-        if kind == 'item' and LEARNING_RE.match(raw[0]):
-            lid = "L" + LEARNING_RE.match(raw[0]).group(1)
-            tail, stop, i = learning_tail(section, blocks, i, consumed)
-            if tail:
-                raw = section[idx:stop]
-                consumed = stop
-                text = ' '.join([text] + [t[2] for t in tail])
-            if tail and any(FENCE_RE.match(l) for t in tail for l in t[3]):
-                new, why = None, None
-                if disposition(text) == 'terminal':
-                    why = "a follow-on paragraph holds a code block or table, which a re-wrap would break"
-            else:
-                new, why = condense_learning_why(text)
-            drops = dropped_follow_ons(lid, tail, new) if (tail and new is not None) else []
-            section_notes = [(p, o) for p, o in drops if o]
-            if section_notes:
-                p, o = section_notes[0]
-                why = ("a follow-on paragraph names %s, another Learning's number, and may be a note about "
-                       "the section that condensing would drop: %s" % (", ".join(o), p[:80]))
-                new = None
-            if new is not None and lid in keep:
-                entries.append("KEPT %s: --keep" % lid)
-                kept += 1
-                new = None
-            elif new is not None and lid in held:
-                why = "cited as its note by %s: %s" % held[lid][:2]
-                new = None
-            if why:
-                entries.append("SKIPPED %s: %s" % (lid, why))
-                skipped += 1
-            if new is not None:
-                lost = learning_loss(text, new)
-                if lost:
-                    entries.append("SKIPPED %s: fails a structural check, left whole: the condensation would "
-                                   "lose %s" % (lid, lost))
-                    skipped += 1
-                    out.extend(raw)
-                    continue
-                wrapped = wrap(new, 70, indent='  ')
-                before_b = sum(len(l) + 1 for l in raw)
-                after_b = sum(len(l) + 1 for l in wrapped)
-                saved += before_b - after_b
-                condensed += 1
-                follow_on += len(tail)
-                lm = LEARNING_RE.match(raw[0])
-                line = entry_line("L" + lm.group(1), before_b, after_b, wrapped[0])
-                for p, _o in drops:
-                    line += " [drops follow-on paragraph: %s]" % p[:60]
-                entries.append(line)
-                out.extend(wrapped)
-                continue
-        out.extend(raw)
-    out.extend(section[consumed:])
-    before = sum(1 for l in section if LEARNING_RE.match(l))
-    after = sum(1 for l in out if LEARNING_RE.match(l))
-    if before != after:
-        raise Refusal("Learnings count changed %d->%d" % (before, after))
-    report = "learnings_condensed=%d bytes_saved=%d learnings=%d skipped=%d kept=%d follow_on_paragraphs=%d" % (
-        condensed, saved, after, skipped, kept, follow_on)
-    return lines[:start + 1] + out + lines[end:], report, entries
-
-
-def cmd_learnings(args):
-    rest, o = parse_options(args, flags=('--write',), values=('--date',), multi=('--keep',))
-    if len(rest) != 1:
-        usage("learnings takes exactly one workstream.md")
-    for k in o['--keep']:
-        if not re.fullmatch(r"L[0-9]+", k):
-            usage("--keep %r is not a Learning ID (L<n>)" % k)
-    path = rest[0]
-    text = load(path)
-    try:
-        lines = text.split("\n")
-        ctx = condense_context(path, lines, o['--keep'])
-        lids = {"L" + m.group(1) for m in (LEARNING_RE.match(l) for l in lines) if m}
-        held = note_citations(ctx.root, ctx.path, lines, lids - ctx.keep)
-        lines, report, entries = condense_learnings(lines, ctx.keep, held)
-    except Refusal as e:
-        sys.stderr.write("%s: %s in %s\n" % (PROG, e, path))
-        return 1
-    return finish(path, text, "\n".join(lines), not o['--write'], [report], entries)
 
 
 # --- elide: a completion note leaves; a pointer to the commit stays ---------
@@ -2555,11 +699,11 @@ def cmd_elide(args):
     p = os.path.abspath(path)
     root = state_root(p)
     load_docs_homes(root)
-    first = note_citations(root, p, lines, {f[0] for f in found}, live=True)
+    first = note_citations(root, p, lines, {f[0] for f in found})
     held = dict(first)
     while True:
         new, cuts = elided(held)
-        still = note_citations(root, p, new, set(held), live=True)
+        still = note_citations(root, p, new, set(held))
         if len(still) == len(held):
             break
         held = {k: v for k, v in held.items() if k in still}
@@ -3549,13 +1693,22 @@ def cmd_reflow(args):
 # --- dispatch ---------------------------------------------------------------
 
 COMMANDS = {
-    'records': cmd_records,
-    'decisions': cmd_decisions,
-    'learnings': cmd_learnings,
     'elide': cmd_elide,
     'rotate': cmd_rotate,
     'archive': cmd_archive,
     'reflow': cmd_reflow,
+}
+# Sub-commands this script once had. Each wrote a new entry from sentences
+# it selected, and every reading of the results found entries that said
+# something the original did not. The old name stops, exit 2, and names
+# the move to use, since a project's own notes may still call it.
+RETIRED = {
+    'records': "use `elide <workstream.md>`, which replaces a completion note with a pointer to "
+               "the commit holding it, or `rotate`, which moves finished records whole to a tag",
+    'decisions': "use `rotate <workstream.md> --tag ws/<name>-<date>`, which moves a Decision nothing "
+                 "live cites whole to a tag",
+    'learnings': "use `rotate <workstream.md> --tag ws/<name>-<date>`, which moves a finished Learning "
+                 "whole to a tag",
 }
 
 
@@ -3564,6 +1717,9 @@ def main():
     if argv and argv[0] in ('-h', '--help'):
         sys.stdout.write(__doc__)
         sys.exit(0)
+    if argv and argv[0] in RETIRED:
+        sys.stderr.write("%s: `%s` is retired, nothing written: %s\n" % (PROG, argv[0], RETIRED[argv[0]]))
+        sys.exit(2)
     if not argv or argv[0] not in COMMANDS:
         usage("sub-command required: %s" % ", ".join(COMMANDS))
     sys.exit(COMMANDS[argv[0]](argv[1:]))

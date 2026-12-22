@@ -3,7 +3,9 @@
 # and no longer does is removed by a real install, its hook registrations go
 # with it while foreign registrations on the same events survive, a locally
 # modified copy is refused without --force and removed with it, and a target
-# that never carried the file sees no retired line at all.
+# that never carried the file sees no retired line at all. The condensers'
+# forwarding script, retired later, is held to the same from its oldest and
+# its newest shipped copy.
 #
 # Every negative check asserts the fixture state it assumes before it fires and
 # matches the specific diagnostic it expects, not any failure.
@@ -177,6 +179,37 @@ check "the dry run warns, naming the count and the tag" \
 sh "$KC/install.sh" "$F" > "$T/f-install.txt" 2>&1
 check "the real install warns too, and still installs" \
   "grep -q '1 commit(s) past its last release tag v9.9.9-fixture' \"\$T/f-install.txt\" && [ -f \"\$F/.claude/workstream-kit.version\" ]"
+
+echo "== E: the condensers' forwarding script"
+SHIM=.claude/scripts/condense-completed-records.py
+# Every version the kit shipped, oldest and newest: a project upgrades
+# from any release, and each copy is unmodified by its own release.
+git -C "$KIT_DIR" log --format=%H --diff-filter=AM -- "$SHIM" > "$T/shim-commits"
+NEWEST=$(head -n1 "$T/shim-commits"); OLDEST=$(tail -n1 "$T/shim-commits")
+check "fixture: the forwarding script has shipped in two versions or more, and this kit ships none" \
+  "[ \"\$NEWEST\" != \"\$OLDEST\" ] && [ ! -e \"\$KIT_DIR/\$SHIM\" ]"
+mk_shim() { # <dir> <commit> -- a project holding that commit's copy
+  mkdir -p "$1/.claude/scripts"
+  git -C "$KIT_DIR" show "$2:$SHIM" > "$1/$SHIM"
+  (cd "$1" && git init -q -b main && git config user.name t && git config user.email t@example.invalid \
+     && git config commit.gpgsign false && git add -A && git commit -q -m fixture)
+}
+for v in "newest $NEWEST" "oldest $OLDEST"; do
+  n=${v% *}; E="$T/e-$n"; mk_shim "$E" "${v#* }"
+  set +e; DRYE=$(sh "$KIT_DIR/install.sh" --dry-run "$E" 2>&1); set -e
+  check "$n copy: the dry run says a real run removes it, and leaves it" \
+    "printf '%s' \"\$DRYE\" | grep -q -- '- $SHIM  (retired -- would be removed; instance-behind' && [ -f \"\$E/\$SHIM\" ]"
+  sh "$KIT_DIR/install.sh" "$E" > "$T/e-install.txt" 2>&1
+  check "$n copy: the install removes it, says so, and leaves the rewrite script in place" \
+    "[ ! -e \"\$E/\$SHIM\" ] && grep -q 'removed retired $SHIM' \"\$T/e-install.txt\" && [ -f \"\$E/.claude/scripts/workstream-rewrite.py\" ]"
+done
+F="$T/f"; mk_shim "$F" "$NEWEST"
+echo "# local edit" >> "$F/$SHIM"
+set +e; OUTF=$(sh "$KIT_DIR/install.sh" "$F" 2>&1); RCF=$?; set -e
+check "an edited copy is refused by name without --force, and still there" \
+  "[ \"\$RCF\" -eq 1 ] && printf '%s' \"\$OUTF\" | grep -q -- '$SHIM  (RETIRED in this kit and locally modified' && [ -f \"\$F/\$SHIM\" ]"
+sh "$KIT_DIR/install.sh" --force "$F" > "$T/f-force.txt" 2>&1
+check "--force removes the edited copy of the forwarding script" "[ ! -e \"\$F/\$SHIM\" ] && grep -q 'removed retired $SHIM' \"\$T/f-force.txt\""
 
 echo
 if [ "$RESULT" -eq 0 ]; then

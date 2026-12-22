@@ -160,7 +160,7 @@ OLD_BI_CMD='"$CLAUDE_PROJECT_DIR"/.claude/hooks/bare-id-guard.py'
 RETIRED_HOOK_CMD='"$CLAUDE_PROJECT_DIR"/.claude/hooks/capture-nudge.sh'
 # Retired payload paths, space-separated: present in a target, a real run removes
 # each one (refusing a locally modified copy without --force, like any payload).
-RETIRED_PAYLOAD='.claude/hooks/capture-nudge.sh'
+RETIRED_PAYLOAD='.claude/hooks/capture-nudge.sh .claude/scripts/condense-completed-records.py'
 HOOK_MERGE_JQ='
   (if (.env | type) == "object" then (.env |= del(.WORKSTREAM_KIT_DIR)) | (if .env == {} then del(.env) else . end) else . end)
   | .hooks //= {}

@@ -100,9 +100,7 @@ echo "== review: resume triggers are read against the named task"
 check "Move 2 reads each resume trigger and Unblocks-when line against the named task's current state" \
   'grep -q "^- Resume triggers have no event either" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md" && grep -q "against the named task.s CURRENT state, its continuation notes included" "$KIT_DIR/.claude/skills/workstream-review/SKILL.md"'
 
-echo "== extract: condenser requests, kept clauses, and cites on what it writes"
-check "a requested condenser run is reported upstream as a gap is" \
-  'grep -q "When the user does ask for a run, report the request upstream as well" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"'
+echo "== extract: kept clauses, and cites on what it writes"
 check "a hand condensation checks each kept clause stating another record's state" \
   'grep -q "Check each KEPT clause that states another record.s state" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"'
 check "a hand condensation takes the open line and its continuation block together" \
@@ -282,13 +280,6 @@ check "review checks a re-pointed gate's marker in the re-pointing commit" \
 echo "== Upgrade: an unplaced installed source stops the upgrade"
 check "the upgrade skill stops on an unplaced source and names when --force is right" \
   'grep -q "An \*\*installed source unplaced\*\* line, or any file marked \*\*instance-unplaced\*\* -- STOP" "$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md" && grep -q "only when the checkout is current and holds that build.s rewritten replacement" "$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md"'
-
-echo "== Extract: the prose rewrites fail closed, entry by entry"
-EXTRACT="$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"
-check "extract says a failing entry is left whole and the run goes on" \
-  'grep -q "left whole as \`SKIPPED <ID>: fails a structural check\`, the reason saying what to change; one entry.s skip never stops the rest of the run" "$EXTRACT"'
-check "extract says decisions skips a sub-headed or corrected Decision and names what it drops" \
-  'grep -q "a Decision holding a sub-heading or a later paragraph that corrects the one it keeps" "$EXTRACT" && grep -q "the report names every paragraph a condensed Decision drops" "$EXTRACT"'
 
 echo "== Rule: a superseded Decision archived at a tag is named by the tag"
 RULE="$KIT_DIR/.claude/rules/workstreams-rule.md"
