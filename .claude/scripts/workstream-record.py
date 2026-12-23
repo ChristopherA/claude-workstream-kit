@@ -44,7 +44,8 @@ a wrap still matches, each hit with its file, line, section, the
 Backlog ID whose block it sits in, whether it is inside a strike, and
 the hold before it in the sentence, one written around it (`until #X
 closes`) included. A needle shaped like an ID
-matches on word boundaries only, so #BD-1 does not match #BD-10. Case
+matches on word boundaries only, so #BD-1 does not match #BD-10; a whole
+family of IDs is swept with `rg --hidden --no-ignore` beside it. Case
 is FOLDED by default -- `seven items` finds `Seven items` -- since a
 sweep that missed a capitalised instance read as clean; --exact matches
 case as written. The output names the mode (`case`) and each needle's

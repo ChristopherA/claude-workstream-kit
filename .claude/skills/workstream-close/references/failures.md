@@ -16,7 +16,7 @@ The opposite case is a closure that does not look like one. A workstream ABSORBE
 
 ## Move 2 — Narrative summary
 
-What remains open after archive and where each open item goes — as a task-level map, a list with one open task per line, each named against the successor task that now holds it or dropped by name, never a container-level statement that the scope moved: an absorbed workstream's tasks vanish from the working tree the moment its directory is removed, so a task the map missed is unrecoverable by reading.
+What remains open after archive and where each open item goes — as a task-level map, a list with one open task per line, each named against the successor task that now holds it or dropped by name, never a container-level statement that the scope moved: an absorbed workstream's tasks vanish from the working tree the moment its directory is removed, so a task the map missed is unrecoverable by reading. The map is made of task lines, so it can be empty, correct, and still miss work: one closure's map had no open task while a Decision approved a direction whose steps nobody had written as tasks, and a choice waiting on the user sat only in ACTIVE.md, which the archive step resets. Both were found because the closing session happened to read the Decisions and ACTIVE.md by hand, so the move now asks for both.
 
 ## Move 3 — Extraction (delegated)
 

@@ -151,6 +151,16 @@ check "Move 3b decides the rotation before elide and archive, and runs them only
 check "Move 3b names --not-cited for a sentence that only repeats a leaving block's opening words" \
   'case "$M3B" in *"only repeats a leaving block"*"--not-cited <phrase>"*"never an ID match"*) true ;; *) false ;; esac'
 
+echo "== close and extract: what a map of task lines cannot hold"
+check "close lists each Decision that commits to work and each choice ACTIVE.md holds, beside the map" \
+  'M2=$(awk "/^## Move 2 /{on=1;next} /^## /{on=0} on" "$KIT_DIR/.claude/skills/workstream-close/SKILL.md"); case "$M2" in *"list the commitments no task line holds"*"each Decision whose text commits to ongoing or future work"*"given a task in the workstream that will do it"*"each choice waiting on the user"*"with the live file it moves to"*"An empty map does not clear either"*) true ;; *) false ;; esac'
+check "extract carries a routed Learning's text into a live file before marking it" \
+  'M1=$(awk "/^## Move 1 /{on=1;next} /^## /{on=0} on" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md"); case "$M1" in *"takes its TEXT along: copy it verbatim into an indented note under that task, opening \`ROUTED <date> from"*"before marking it ROUTED here"*) true ;; *) false ;; esac'
+check "Move 3b says --keep never holds a record already archived" \
+  'awk "/^## Move 3b /{on=1;next} /^## /{on=0} on" "$KIT_DIR/.claude/skills/workstream-extract/SKILL.md" | grep -qF "(never a record already under \`## Archive\`, which a rotation drops whole, so its citation is re-pointed)"'
+check "the cites help sends a family of IDs to rg, hidden directories included" \
+  'python3 "$KIT_DIR/.claude/scripts/workstream-record.py" --help 2>&1 | tr "\n" " " | grep -qF "family of IDs is swept with \`rg --hidden --no-ignore\`"'
+
 echo "== the rewrites the text names are the ones the script has"
 M3=$(awk '/^## Move 3 /{on=1; next} on && /^## /{exit} on' "$EXTRACT")
 check "Move 3 is found" '[ -n "$M3" ]'
@@ -300,8 +310,8 @@ RULE="$KIT_DIR/.claude/rules/workstreams-rule.md"
 check "the supersession sentence names an archived Decision by its tag" \
   'grep -q "so a stale decision never reads as current; one archived at a tag is named by it there (.D12 in ws/<name>.)\." "$RULE"'
 
-check "the supersession sweep reaches the docs and rules the project governs, and a rule a decision overturns" \
-  'grep -q "greps the state tree, and the docs and rules the project governs, for that artifact or the rule it overturns in the same commit" "$RULE"'
+check "the supersession sweep reaches the docs, rules and code the project governs, and a rule a decision overturns" \
+  'grep -q "greps the state tree, and the docs, rules and code the project governs, for that artifact or the rule it overturns in the same commit" "$RULE"'
 
 check "the Task IDs convention puts a new phase code into the project's task-ID sweep in the same commit" \
   'grep -q "heading under Backlog -- a new code joins any task-ID sweep the project runs in that commit -- and every task" "$RULE"'
