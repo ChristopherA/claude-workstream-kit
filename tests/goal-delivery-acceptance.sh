@@ -60,8 +60,21 @@ for f in "$SKILL" "$FAIL"; do
     'grep -i "gate.s telling named as the pass state" "$f" | grep -qF "committed and ready to present"'
   check "$n's escape clause says what a checkpoint stop writes" \
     'grep -F "Always include" "$f" | grep -qF "noting on each unfinished task'"'"'s line where it stopped"'
+  # Listed after "if blocked", the context bound was read as needing a
+  # blocker, and nothing in the loop made a session look at its own size.
+  check "$n's escape clause bounds turns alone" \
+    'grep -F "Always include" "$f" | grep -qF "or, if blocked or not converging after ~N turns, checkpoint state" && ! grep -qF "or the context budget nears its threshold" "$f"'
+  check "$n's context stop is its own sentence, names its reading and needs no blocker" \
+    'grep -F "Always include" "$f" | grep -qF "status-line.sh --glance \"\$PWD\"\`; once its zone line reads past <N>k tokens" && grep -F "Always include" "$f" | grep -qF "That stop needs no blocker and no further word from the user."'
   check "$n no longer phrases a gate as presented at #G-XX" '! grep -qF "presented at #G-XX" "$f"'
 done
+
+check "the context stop carries one number and is left out where there is no reading" \
+  'grep -F "Always include" "$SKILL" | grep -qF "Give it ONE number" && grep -F "Always include" "$SKILL" | grep -qF "Leave the sentence out where the command prints no token count (\`no reading\`, or \`zone: off\`)"'
+check "the command it names is one the status line has" \
+  'grep -qF "if [ \"\${1:-}\" = \"--glance\" ]" "$KIT_DIR/.claude/scripts/status-line.sh" && grep -q "no reading" "$KIT_DIR/.claude/scripts/status-line.sh" && grep -q "echo \"zone:     off" "$KIT_DIR/.claude/scripts/status-line.sh"'
+check "a refused context stop is ended by /goal clear, like the other two exits" \
+  'grep -F "Always include" "$SKILL" | grep -qF "Once the end state, the blocked exit or the context stop is recorded and the hook still refuses, tell the user \`/goal clear\`"'
 
 echo "== The gate and user-close templates carry a floor"
 # A gate condition with no floor looped the hook once the user decided in
