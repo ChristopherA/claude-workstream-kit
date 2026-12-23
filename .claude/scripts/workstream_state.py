@@ -1023,10 +1023,28 @@ def fingerprint(lines):
 
 # --- wrapping ------------------------------------------------------------
 
+# A backticked span, closed by a run of as many backticks as opened it; and
+# a word, with any span in it whole: `git stash push -u` is one.
+SPAN_RE = re.compile(r'(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)')
+SPAN_WORD_RE = re.compile(r'(?:' + SPAN_RE.pattern + r'|\S)+')
+
+
+def wrap_words(text):
+    """The words a wrap may break between. A code span is one word, its own
+    spaces kept as written: a search for it misses a span split across two
+    lines, and two spaces inside one may be what it means. Text with a
+    backtick that pairs with nothing has no reliable spans and splits at
+    every space."""
+    if '`' in SPAN_RE.sub('', text):
+        return text.split()
+    return [m.group() for m in SPAN_WORD_RE.finditer(text)]
+
+
 def wrap(text, width=70, indent='  ', first_indent=''):
-    """Hard-wrap prose at roughly width columns, never splitting a token.
+    """Hard-wrap prose at roughly width columns, never splitting a token
+    or a backticked span; one longer than the width has a line to itself.
     Continuations take indent; the first line takes first_indent."""
-    words = text.split()
+    words = wrap_words(text)
     lines = []
     current = first_indent
     for w in words:

@@ -105,19 +105,23 @@ or stays as one.
 
 `reflow`: rewrap ONE paragraph of hard-wrapped state prose at 70
 columns, so an edit of wrapped text is never re-wrapped by hand: edit
-the one line, then reflow its paragraph. The paragraph is the run of
-lines holding --line <n> (1-based), or the one run whose text holds
---at <phrase> with whitespace ignored (a phrase that straddles a
-break; refused unless exactly one run holds it), bounded by blank
-lines and headings. Each list item in it wraps alone with a hanging
-indent, an indented paragraph keeps its indent, and a break that
+the one line, then reflow its paragraph. A run of lines is bounded by
+blank lines and headings; the paragraph is the list item in it, with
+its continuations, or the lines before its first item, that holds
+--line <n> (1-based) or --at <phrase> with whitespace ignored (a
+phrase that straddles a break; refused unless exactly one holds it, a
+phrase running across two items included). The run's other items are
+not touched. An item takes a hanging indent, an indented paragraph
+keeps its indent, and a backticked span is one word, never split and
+its own spaces kept, unless some backtick in the paragraph pairs with
+nothing; one longer than the line has a line to itself. A break that
 would open a continuation on `-`, `*`, `+` or `1.` moves back a word.
 Refused, nothing written: a run holding a checkbox line, a fence or a
 table row; a run inside a fence or the frontmatter; and an indented
 note under ## Backlog or ## Deletion Criteria, which stay one line
-each. Asserted before writing: every line outside the run
+each. Asserted before writing: every line outside the paragraph
 byte-identical; the task, Learning, heading, section and list-item
-counts identical; the run's text identical with whitespace collapsed;
+counts identical; its text identical with whitespace collapsed;
 and a second reflow of the result changing nothing. A dry run prints
 the rewrapped paragraph.
 
@@ -170,7 +174,7 @@ from workstream_state import (  # noqa: E402
     GATE_LINE_RE, LEARNING_RE, PHASE_HEADING_RE, TOTAL_OPEN_RE,
     blank_strikes, disposition, extract_section, find_workstreams, fingerprint, fold_blocks,
     git, join_block, line_at, marker_counts, read_lines, section_bounds, sentence_span,
-    split_sentences, strip_frontmatter, wrap, TASK_ID_FORM, GATE_ID_FORM,
+    split_sentences, strip_frontmatter, wrap, wrap_words, SPAN_RE, TASK_ID_FORM, GATE_ID_FORM,
     CROSS_REF_WS_RE, workstream_id, open_question, RESOLVED_MARK_RE,
     with_learning_tails, open_item_wraps, attach_item_notes,
     WS_TYPES, HomeRE, load_docs_homes, HTML_COMMENT_RE,
@@ -1591,17 +1595,34 @@ def reflow_runs(lines):
     return out
 
 
-def reflow_wrap(block):
-    """The run rewrapped: each list item alone with a hanging indent,
-    other lines joined under the indent of the first."""
+def reflow_groups(block):
+    """The run's lines by the unit that wraps alone: each list item with
+    its continuations, and any lines before the first item."""
     groups = []
     for l in block:
         if REFLOW_ITEM_RE.match(l) or not groups:
             groups.append([l])
         else:
             groups[-1].append(l)
+    return groups
+
+
+def reflow_spans(runs, lines):
+    """[(start, end, run)] of every such unit in the runs, end exclusive."""
     out = []
-    for g in groups:
+    for r in runs:
+        at = r[0]
+        for g in reflow_groups(lines[r[0]:r[1]]):
+            out.append((at, at + len(g), r))
+            at += len(g)
+    return out
+
+
+def reflow_wrap(block):
+    """The run rewrapped: each list item alone with a hanging indent,
+    other lines joined under the indent of the first."""
+    out = []
+    for g in reflow_groups(block):
         m = REFLOW_ITEM_RE.match(g[0])
         if m:
             indent, marker = m.group(1), m.group(2)
@@ -1615,18 +1636,33 @@ def reflow_wrap(block):
         # wrap() joins a non-blank first indent to the first word with a
         # space of its own, so the marker goes in without its trailing one.
         wrapped = wrap(text, REFLOW_WIDTH, indent=cont, first_indent=first.rstrip() if first.strip() else first) or [g[0]]
-        # A continuation opening on a list marker reads as a new item:
-        # move the break back a word.
-        for i in range(1, len(wrapped)):
+        # A first word longer than the line left the marker alone on its
+        # own, which a second reflow reads as an empty item: they share it.
+        if first.strip() and len(wrapped) > 1 and wrapped[0].strip() == first.strip():
+            wrapped[:2] = [first + wrapped[1][len(cont):]]
+        # A continuation opening on a list marker reads as a new item: move
+        # the break back a word, or, where the line above is one word, let
+        # it run past the width and take the marker.
+        i = 0
+        while i + 1 < len(wrapped):
+            i += 1
             for _ in range(40):
                 head = wrapped[i][len(cont):].split(' ', 1)[0]
                 if not REFLOW_ITEM_RE.match(head + ' '):
                     break
-                prev = wrapped[i - 1].rstrip().split(' ')
-                if len(prev) <= 1 or not ''.join(prev[:-1]).strip():
-                    break
-                wrapped[i - 1] = ' '.join(prev[:-1])
-                wrapped[i] = cont + prev[-1] + ' ' + wrapped[i][len(cont):]
+                prev = wrapped[i - 1].rstrip()
+                last = wrap_words(prev)[-1]
+                kept = prev[:-len(last)].rstrip()
+                if not prev.endswith(last) or kept.strip() in ('', first.strip()):
+                    wrapped[i - 1] = prev + ' ' + head
+                    rest = wrapped[i][len(cont) + len(head):].lstrip()
+                    wrapped[i:i + 1] = [cont + rest] if rest else []
+                    if not rest:
+                        i -= 1
+                        break
+                    continue
+                wrapped[i - 1] = kept
+                wrapped[i] = cont + last + ' ' + wrapped[i][len(cont):]
         out.extend(wrapped)
     return out
 
@@ -1651,34 +1687,41 @@ def cmd_reflow(args):
     path = os.path.abspath(rest[0])
     text = load(path)
     lines = text.split('\n')
-    runs = reflow_runs(lines)
+    spans = reflow_spans(reflow_runs(lines), lines)
     if o['--line'] is not None:
         if not re.fullmatch(r'[0-9]+', o['--line']):
             usage("--line %r is not a line number" % o['--line'])
         k = int(o['--line']) - 1
-        hit = [r for r in runs if r[0] <= k < r[1]]
+        hit = [g for g in spans if g[0] <= k < g[1]]
         if not hit:
             sys.stderr.write("%s: line %s is blank, a heading, the frontmatter or past the end; no paragraph to reflow\n"
                              % (PROG, o['--line']))
             return 1
     else:
         needle = ' '.join(o['--at'].split())
-        hit = [r for r in runs if needle in ' '.join(' '.join(lines[r[0]:r[1]]).split())]
+
+        def holds(s, e):
+            return needle in ' '.join(' '.join(lines[s:e]).split())
+        hit = [g for g in spans if holds(g[0], g[1])]
         if len(hit) != 1:
-            sys.stderr.write("%s: --at %r is held by %d paragraph(s)%s; name one with --line\n" % (
-                PROG, o['--at'], len(hit), (": lines " + ", ".join("%d-%d" % (s + 1, e) for s, e, _f in hit)) if hit else ""))
+            across = [] if hit else sorted({r[:2] for _s, _e, r in spans if holds(r[0], r[1])})
+            sys.stderr.write("%s: --at %r is held by %d paragraph(s) or list item(s)%s%s; name one with --line\n" % (
+                PROG, o['--at'], len(hit),
+                (": lines " + ", ".join("%d-%d" % (s + 1, e) for s, e, _r in hit)) if hit else "",
+                (", and runs across two list items in lines " + ", ".join("%d-%d" % (s + 1, e) for s, e in across)) if across else ""))
             return 1
-    s, e, fenced = hit[0]
+    s, e, (run_start, run_end, fenced) = hit[0]
     block = lines[s:e]
+    run = lines[run_start:run_end]
     where = "lines %d-%d" % (s + 1, e)
     why = None
     if fenced:
         why = "it is or holds a fenced block"
-    elif any(REFLOW_BOX_RE.match(l) for l in block):
+    elif any(REFLOW_BOX_RE.match(l) for l in run):
         why = "it holds a checkbox line, which stays one line"
-    elif any(l.lstrip().startswith('|') for l in block):
+    elif any(l.lstrip().startswith('|') for l in run):
         why = "it holds a table row"
-    elif section_of(lines, s) in ('Backlog', 'Deletion Criteria') and block[0][:1].isspace():
+    elif section_of(lines, s) in ('Backlog', 'Deletion Criteria') and run[0][:1].isspace():
         why = "an indented note under ## %s stays one line" % section_of(lines, s)
     if why:
         sys.stderr.write("%s: refusing to reflow %s: %s\n" % (PROG, where, why))
@@ -1690,6 +1733,10 @@ def cmd_reflow(args):
         checks.append("counts changed: %s -> %s" % (reflow_counts(lines), reflow_counts(new_lines)))
     if ' '.join(' '.join(block).split()) != ' '.join(' '.join(new_block).split()):
         checks.append("the paragraph's text changed")
+    joined = ' '.join(l.strip() for l in block)
+    if [m.group() for m in SPAN_RE.finditer(joined)] != [m.group() for m in SPAN_RE.finditer(' '.join(l.strip() for l in new_block))] \
+            and wrap_words(joined) != joined.split():
+        checks.append("a code span's text changed")
     if reflow_wrap(new_block) != new_block:
         checks.append("a second reflow changes the result")
     if checks:

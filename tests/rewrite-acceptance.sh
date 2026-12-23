@@ -130,6 +130,87 @@ check "a Learning reflows with a hanging indent and keeps its marker; the Learni
 rc=0; python3 "$SCRIPT" reflow "$RW" --line "$((L1 + 3))" --write >"$T/rf.txt" 2>&1 || rc=$?
 check "the follow-on paragraph is its own paragraph and keeps its two-space indent" \
   "[ \"\$rc\" -eq 0 ] && grep -qx '  A follow-on paragraph keeps its own indent when its entry is' \"$RW\" && grep -qx '  reflowed with it, and stays its own paragraph\.' \"$RW\" && grep -q '^- L2 ' \"$RW\""
+# A list with no blank line between its items is one run of lines, and a
+# one-word edit to one entry once rewrapped every entry in it.
+RL="$T/reflow-list.md"
+cat > "$RL" <<'FIX'
+## Learnings
+- L1 (2026-01-01): the first entry is short
+  and wraps early.
+- L2 (2026-01-01): the second entry also
+  wraps early and holds a phrase
+  of its own.
+- L3 (2026-01-01): the third entry is short
+  and wraps early.
+FIX
+cp "$RL" "$T/reflow-list-original.md"
+others() { sed '/^- L2 /,/^- L3 /{/^- L3 /!d;}' "$1"; }
+for how in "--at 'holds a phrase of its own'" "--line 5"; do
+  cp "$T/reflow-list-original.md" "$RL"
+  rc=0; eval "python3 \"\$SCRIPT\" reflow \"\$RL\" $how --write" >"$T/rf.txt" 2>&1 || rc=$?
+  check "reflow $how in a list rewraps that item alone and reports its lines" \
+    "[ \"\$rc\" -eq 0 ] && grep -q '^reflow: lines 4-6, 3 line(s) -> 2;' \"\$T/rf.txt\" && grep -qx '  phrase of its own\.' \"\$RL\" && [ \"\$(others \"\$RL\")\" = \"\$(others \"\$T/reflow-list-original.md\")\" ]"
+done
+cp "$T/reflow-list-original.md" "$RL"
+rc=0; python3 "$SCRIPT" reflow "$RL" --at "wraps early. - L2 (2026-01-01)" --write >/dev/null 2>"$T/rf-e.txt" || rc=$?
+check "a phrase running across two items is refused (exit 1) and says so" \
+  "[ \"\$rc\" -eq 1 ] && grep -q 'runs across two list items in lines 2-8' \"\$T/rf-e.txt\" && cmp -s \"\$RL\" \"\$T/reflow-list-original.md\""
+rc=0; python3 "$SCRIPT" reflow "$RL" --at "and wraps early." --write >/dev/null 2>"$T/rf-e.txt" || rc=$?
+check "a phrase two items of one list hold is refused (exit 1), each item's lines named" \
+  "[ \"\$rc\" -eq 1 ] && grep -q 'held by 2 paragraph(s) or list item(s): lines 2-3, 7-8;' \"\$T/rf-e.txt\" && cmp -s \"\$RL\" \"\$T/reflow-list-original.md\""
+
+# A code span split across two lines is missed by a search for it.
+RS="$T/reflow-span.md"
+LONGSPAN='`sh scripts/check.sh --range origin/main..HEAD --report out.txt --quiet --strict`'
+cat > "$RS" <<FIX
+## Decisions
+The command to run before anything else in this step is \`git stash
+push -u\`, and it is run once.
+
+Then a longer one: $LONGSPAN, on a line to itself.
+
+An odd \` mark leaves no span to trust, so this text breaks at any space it \`needs to\` as before.
+
+$A30 aaaaaaaaaaaaaaaaaaaaaa \`x yyyyyyyyyyyy\` - a dash after a span at the line end.
+
+- $LONGSPAN opens this item, so the marker shares its line.
+
+- $LONGSPAN - a dash after a span that fills the line.
+
+Run $LONGSPAN 2. and a number after one.
+
+A search for \`grep '^    four'\` keeps the four spaces it is looking for, whatever the wrap does.
+
+A span holding a backtick, as in the four words of \`\`one \` two three\`\`, is closed by as many as opened it.
+FIX
+span() { rc=0; python3 "$SCRIPT" reflow "$RS" --at "$1" --write >"$T/rf.txt" 2>&1 || rc=$?; }
+span "The command to run"
+check "a code span split across two lines is joined, and lands whole on one" \
+  "[ \"\$rc\" -eq 0 ] && grep -qF '\`git stash push -u\`' \"\$RS\""
+cp "$RS" "$T/reflow-span-1.md"; span "The command to run"
+check "... and a second run changes nothing" "[ \"\$rc\" -eq 0 ] && grep -qx 'NO CHANGE' \"\$T/rf.txt\" && cmp -s \"\$RS\" \"\$T/reflow-span-1.md\""
+span "Then a longer one"
+check "a span longer than the line has a line to itself" "[ \"\$rc\" -eq 0 ] && grep -qxF -- \"\$LONGSPAN,\" \"\$RS\""
+span "leaves no span to trust"
+check "text with an odd count of backticks breaks at every space, none past 70 columns" \
+  "[ \"\$rc\" -eq 0 ] && [ \"\$(sed -n '/^An odd/,/^\$/p' \"\$RS\" | awk 'length > 70' | wc -l)\" -eq 0 ]"
+span "after a span at the line end"
+check "a break moved back off a dash takes the whole span with it" \
+  "[ \"\$rc\" -eq 0 ] && grep -q '^\`x yyyyyyyyyyyy\` - a dash' \"\$RS\" && ! grep -q '^- a dash' \"\$RS\""
+span "so the marker shares its line"
+check "an item opening on a span longer than the line keeps its marker beside it" \
+  "[ \"\$rc\" -eq 0 ] && grep -qxF -- \"- \$LONGSPAN\" \"\$RS\""
+span "a dash after a span that fills"
+check "a dash after a span that fills the line stays on that line, not refused" \
+  "[ \"\$rc\" -eq 0 ] && grep -qxF -- \"- \$LONGSPAN -\" \"\$RS\" && grep -qx '  a dash after a span that fills the line\.' \"\$RS\""
+span "and a number after one"
+check "... and so does a number that would read as a list marker" \
+  "[ \"\$rc\" -eq 0 ] && grep -qxF -- \"\$LONGSPAN 2.\" \"\$RS\""
+span "keeps the four spaces"
+check "the spaces inside a code span are kept as written" "[ \"\$rc\" -eq 0 ] && grep -qF \"'^    four'\" \"\$RS\""
+span "is closed by as many as opened it"
+check "a double-backtick span holding a backtick lands whole on one line" "[ \"\$rc\" -eq 0 ] && grep -qF '\`\`one \` two three\`\`' \"\$RS\""
+
 cp "$RW" "$T/reflow-before-refusals.md"
 RF1=$(grep -n '^- \[ \] #RF-1' "$RW" | cut -d: -f1)
 rc=0; python3 "$SCRIPT" reflow "$RW" --line "$RF1" --write >/dev/null 2>"$T/rf-e.txt" || rc=$?
