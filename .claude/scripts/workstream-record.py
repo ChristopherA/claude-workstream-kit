@@ -2009,7 +2009,8 @@ def review_dates(log, name):
     `<date>\\t<title>` lines, newest first, of the commits touching its
     file. A title counts for the workstreams it names before its colon, or
     with no colon for the one it opens on, so a second one named in what
-    the review changed is not credited. One giving no type/name is
+    the review changed is not credited; with no colon that second one may
+    have been reviewed too, so its file is given the title. One giving no type/name is
     reported with its title rather than credited or dropped, while it is
     newer than the review that is credited: every such title, since the
     newest may be another workstream's by its bare name and hide this
@@ -2020,11 +2021,11 @@ def review_dates(log, name):
         if not title.startswith('Review '):
             continue
         what, colon, _changed = title[len('Review '):].partition(': ')
-        named = [m.group(0) for m in REVIEW_HOME_RE.finditer(what)
-                 if is_home(m.group(0)) and (colon or not what[:m.start()].strip('`'))]
+        homes = [m for m in REVIEW_HOME_RE.finditer(what) if is_home(m.group(0))]
+        named = [m.group(0) for m in homes if colon or not what[:m.start()].strip('`')]
         if name in named:
             return date, loose
-        if not named:
+        if not named or name in [m.group(0) for m in homes]:
             loose.append({"date": date, "title": title})
     return None, loose
 

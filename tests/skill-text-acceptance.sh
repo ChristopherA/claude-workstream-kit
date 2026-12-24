@@ -201,6 +201,8 @@ check "no text calls the retired forwarding script" \
 echo "== workstream-upgrade: notes the release may have made false"
 UPGRADE="$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md"
 M8=$(awk '/^## Move 8/{on=1; next} on && /^## /{exit} on' "$UPGRADE")
+check "a kit block that cannot be read is repaired in a commit, since Move 5 would stash the repair" \
+  'grep "^- A \*\*kit block cannot be read\*\* line" "$UPGRADE" | grep -q "commit that repair, since Move 5 stashes what is uncommitted"'
 check "Move 8 is found" '[ -n "$M8" ]'
 check "it searches .state/ for the workaround vocabulary with context" \
   'printf "%s" "$M8" | grep -qF "rg -n -i -U -C1 '"'"'kit\s+(defect|fix|change)|false\s+positive|until\s+the\s+kit|workaround|fix\s+routed|unconfirmed\s+until\s+a\s+receiver'"'"' .state/"'
@@ -325,7 +327,7 @@ check "a moved Decision keeps its number, its citations carry a home, and each f
 
 echo "== create and close: ACTIVE.md keeps its standing caveats when its pointer moves"
 check "create changes the pointer, Now and Next of a file that holds state, and keeps the rest" \
-  'grep -q "where the file already holds state, change its pointer, Now and Next, and keep its standing caveats and any Blocker still open, .*with one line under Next saying where the workstream it leaves resumes" "$KIT_DIR/.claude/skills/workstream-create/SKILL.md"'
+  'grep -q "where the file already holds state, change its pointer, Now and Next, and keep its standing caveats and any Blocker still open, .*where the workstream it leaves resumes goes into that workstream.s own file" "$KIT_DIR/.claude/skills/workstream-create/SKILL.md"'
 check "close resets the pointer and keeps every caveat not about the closed workstream" \
   'grep "^5\. Reset" "$KIT_DIR/.claude/skills/workstream-close/SKILL.md" | grep -q "its standing caveats and any Blocker still open kept: only one about the closed workstream itself goes with it"'
 

@@ -130,7 +130,7 @@ rvc 2026-01-05 "Review the r backlog: a bare name"
 check "every newer unattributed title is listed, so a later one hides none before it" \
   'rvu n | grep -q "Review the r backlog: a bare name|2026-01-05 .*Review cycle 3: queue hygiene$"'
 rvc 2026-01-05 "Review feature/r, two tasks move to feature/n"
-check "with no colon only the workstream the title opens on is dated" 'rvq r | grep -q "^2026-01-05 " && [ "$(rvq n)" = "null" ]'
+check "with no colon only the workstream the title opens on is dated, and the other is given the title" 'rvq r | grep -q "^2026-01-05 " && [ "$(rvq n)" = "null" ] && rvu n | grep -q "Review feature/r, two tasks move to feature/n"'
 rvc 2026-01-05 "Review docs/sources.md and old/feature/n: wording"
 check "a docs path, and a type/name inside a longer path, name no workstream" 'rvu n | grep -q "Review docs/sources.md" && [ "$(rvq n)" = "null" ]'
 rvc 2026-01-06 "Review feature/r and feature/n: one path for both"
