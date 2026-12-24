@@ -196,6 +196,15 @@ printf '%s\n' "$MB" 'old text' "$ME " '## My rules' "$ME" >"$CM"; refused "an al
 printf '%s\n' 'old text' "$ME" '## My rules' >"$CM"; refused "an end marker with no begin" "marker on line 2 is altered or has no partner"
 printf '%s\n' '<!-- workstream-kit:begin-->' 'old text' "$ME" '## My rules' >"$CM"; refused "a begin marker with changed spacing" "marker on line 1 is altered or has no partner"
 printf '%s\n' "$MB" 'old text' "$ME" '## My rules' "$MB" 'old text' "$ME" >"$CM"; refused "two complete blocks" "a second kit block ends on line 7"
+printf '%s\n' "$MB" 'old text' '<!-- workstream-kit: end -->' '## My rules' "$ME" >"$CM"; refused "a respaced end marker before an exact one" "line 3, inside the block opened on line 1"
+printf '%s\n' "$MB do not edit" 'old text' "$ME do not edit" '## My rules' >"$CM"; refused "both markers followed by text" "marker on line 1 is altered or has no partner"
+printf '%s\n' "> $MB" '> old text' "> $ME" '## My rules' >"$CM"; refused "a block quoted line by line" "marker on line 1 is altered or has no partner"
+printf '%s\n' "$MB" 'old text' '## My rules' >"$CM"; printf 'caf\351\n' >>"$CM"
+LC_ALL=en_US.UTF-8; export LC_ALL; refused "a byte that is not UTF-8, with no end marker" "opened on line 1 has no line"
+printf '%s\n' "$MB" 'old text' "$ME" '## My rules' >"$CM"; printf 'caf\351\n' >>"$CM"
+"$KIT_DIR/install.sh" "$PROJ" >"$WORK/real" 2>&1; unset LC_ALL
+check "S8 control: that byte beside a readable block is merged around and kept" \
+  "grep -q 'updated kit block' \"$WORK/real\" && [ \"\$(LC_ALL=C tail -n 1 \"$CM\" | od -An -tx1 | tr -d ' \n')\" = 636166e90a ]"
 printf '%s\n' "The $MB line opens the kit block." '## My rules' >"$CM"
 "$KIT_DIR/install.sh" "$PROJ" >"$WORK/real" 2>&1
 check "S8 control: a marker only mentioned in prose is no block, so the block is appended once" \
