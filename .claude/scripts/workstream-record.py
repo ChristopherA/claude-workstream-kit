@@ -158,9 +158,9 @@ state file, and per workstream.md its last review (the newest commit
 touching it titled `Review <type/name>: ...` with its own type/name,
 the review skill's Move 6 commit; null when none, since a review that
 leaves notes in a second workstream did not review that one) and
-`unattributed_review`, the date and title of a newer `Review ` commit
-touching it whose title names no workstream, for the reader to place
-(null when none), commits ahead of the upstream or the named
+`unattributed_reviews`, the date and title of each newer `Review `
+commit touching it whose title gives no type/name, for the reader to
+place, commits ahead of the upstream or the named
 remote branch, uncommitted state under .state/ -- and, with --tags, the closure reads:
 for every ws/* tag whether its commit is contained in a remote branch,
 how many commits the tag would carry that the remote branch lacks, and
@@ -2005,22 +2005,27 @@ REVIEW_HOME_RE = re.compile(r'(?<![\w./-])' + WS_TYPES + r'/[a-z0-9-]+(?:\.[a-z0
 
 
 def review_dates(log, name):
-    """(last_review, unattributed_review) of the workstream `name` from the
+    """(last_review, unattributed_reviews) of the workstream `name` from the
     `<date>\\t<title>` lines, newest first, of the commits touching its
-    file. A title counts for the workstreams it names before its colon, so
-    a second one named in what the review changed is not credited. One
-    naming none is reported with its title rather than credited or
-    dropped, and only while it is newer than the review that is credited."""
-    loose = None
+    file. A title counts for the workstreams it names before its colon, or
+    with no colon for the one it opens on, so a second one named in what
+    the review changed is not credited. One giving no type/name is
+    reported with its title rather than credited or dropped, while it is
+    newer than the review that is credited: every such title, since the
+    newest may be another workstream's by its bare name and hide this
+    one's own."""
+    loose = []
     for line in log.splitlines():
         date, _tab, title = line.partition('\t')
         if not title.startswith('Review '):
             continue
-        named = REVIEW_HOME_RE.findall(title.split(': ', 1)[0])
+        what, colon, _changed = title[len('Review '):].partition(': ')
+        named = [m.group(0) for m in REVIEW_HOME_RE.finditer(what)
+                 if is_home(m.group(0)) and (colon or not what[:m.start()].strip('`'))]
         if name in named:
             return date, loose
-        if not named and loose is None:
-            loose = {"date": date, "title": title}
+        if not named:
+            loose.append({"date": date, "title": title})
     return None, loose
 
 
@@ -2041,7 +2046,7 @@ def git_reads(root, remote=None, tags=False):
         rc, log = git(['log', '--format=%ci%x09%s', '--', rel], root)
         last, loose = review_dates(log, '/'.join(rel.split(os.sep)[-3:-1]))
         files.append({"path": rel, "last_commit": out.strip() or None,
-                      "last_review": last, "unattributed_review": loose})
+                      "last_review": last, "unattributed_reviews": loose})
     active = os.path.join(root, '.state', 'ACTIVE.md')
     if os.path.isfile(active):
         rel = os.path.relpath(active, root)

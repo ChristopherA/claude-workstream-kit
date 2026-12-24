@@ -321,7 +321,7 @@ check "the Gates clause says what state committed before the message records" \
 
 echo "== review: a Decision moved by a split"
 check "a moved Decision keeps its number, its citations carry a home, and each file lists what it does not define" \
-  'grep "^- Split an over-grown workstream" "$REVIEW" | grep -q "A Decision the split moves keeps its number, every live citation of it from the other file carries its home .*, and each of the two files lists the IDs it uses and does not define"'
+  'grep "^- Split an over-grown workstream" "$REVIEW" | grep -q "A Decision the split moves keeps its number, every live citation of it from the other file carries its home .*, and each of the two files lists in its Purpose, each with its home and gloss, the IDs it uses and only the other defines"'
 
 echo "== create and close: ACTIVE.md keeps its standing caveats when its pointer moves"
 check "create changes the pointer, Now and Next of a file that holds state, and keeps the rest" \
