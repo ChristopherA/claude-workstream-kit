@@ -165,8 +165,9 @@ def standing_unestablished(text):
 # with one had it as the subject, each read as a hold.
 _HOLD_EVENT = r'(?:lands|closes|resolves|ships|(?:is|are) (?:done|decided|closed|resolved|merged|shipped))'
 _HOLD_ID_AHEAD = r'(?=[^.;:]{0,80}#(?:[A-Z][A-Z0-9]*-[0-9]|G-[A-Z]))'
-_HOLD_DECIDES = (r'(?:[^\s.;:,]+ ){0,6}?#(?:[A-Z][A-Z0-9]*-[0-9]+[a-z]?|G-[A-Z0-9]+)(?: \([^()]{0,160}\))?'
-                 r'(?: (?:in|at) [^\s,;()]+(?: [^\s,;()]+)?(?: \([^()]{0,160}\))?)?'
+_HOLD_GLOSS = r'(?: \((?:[^()]|\([^()]*\)){0,200}\))?'
+_HOLD_DECIDES = (r'(?:[^\s.;:,]+ ){0,6}?`?#(?:[A-Z][A-Z0-9]*-[0-9]+[a-z]?|G-[A-Z0-9]+)`?' + _HOLD_GLOSS +
+                 r'(?: (?:in|at) [^\s,;()]+(?: [^\s,;()]+)?' + _HOLD_GLOSS + r')?'
                  r' (?:decides|rules|settles|approves)')
 HOLD_RE = re.compile(
     r'(?<![\w-])(?:held (?:by|behind|until|pending|for|on|back)|'
