@@ -38,7 +38,7 @@ A version file does not by itself make the target a consumer. Stop and ask when 
 
 - The payload under `.claude/` exists but git does not track it (`git ls-files .claude/scripts` prints nothing): a stray copy, and the upgrade commit would add dozens of files rather than the few a release changes.
 - `.claude/CLAUDE.md` has no `<!-- workstream-kit:begin -->` block but agent rules of its own: the project may govern its sessions some other way.
-- The checkout does not hold its remote's tip (`git ls-remote origin HEAD`, then `git merge-base --is-ancestor <tip> HEAD`): an upgrade committed here lands on history the project's other checkouts have moved past.
+- The checkout does not hold its remote's tip (`git ls-remote origin HEAD`, then `git merge-base --is-ancestor <tip> HEAD`): an upgrade committed here lands on history the project's other checkouts have moved past. A target with no `origin` (`git remote` prints nothing) skips this check: its checkout is the only copy.
 
 ## Move 4 — Preview, writing nothing
 
