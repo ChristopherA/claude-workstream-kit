@@ -189,9 +189,17 @@ refused() { # <name> <text the reason holds>: both runs refuse and the file is u
     "[ $r1 = y ] && [ $rc = 1 ] && grep -qF 'kit block cannot be read: ' \"$WORK/out\" && grep -q '^Kit block unreadable: ' \"$WORK/out\" && grep -F 'refusing to install: the kit block' \"$WORK/real\" | grep -qF \"$2\" && cmp -s \"$WORK/cm.was\" \"$CM\" && cmp -s \"$WORK/tree.was\" \"$WORK/tree.now\""
 }
 printf '%s\n' '# Mine' "$MB" 'old text' '## My rules' >"$CM"; refused "no end marker" "opened on line 2 has no line"
-printf '%s\n' "$MB" 'old text' "$ME " '## My rules' >"$CM"; refused "a trailing space on the end marker" "opened on line 1 has no line"
+printf '%s\n' "$MB" 'old text' "$ME " '## My rules' >"$CM"; refused "a trailing space on the end marker" "line 3, inside the block opened on line 1"
 printf '%s\n' "$MB" 'old text' '## My rules' "$MB" 'old text' "$ME" >"$CM"; refused "a second begin marker" "second begin marker on line 4"
-printf '%s\r\n' "$MB" 'old text' "$ME" '## My rules' >"$CM"; refused "Windows line ends" "line 1 holds the begin marker beside"
+printf '%s\r\n' "$MB" 'old text' "$ME" '## My rules' >"$CM"; refused "Windows line ends" "marker on line 1 is altered or has no partner"
+printf '%s\n' "$MB" 'old text' "$ME " '## My rules' "$ME" >"$CM"; refused "an altered end marker before an exact one" "line 3, inside the block opened on line 1"
+printf '%s\n' 'old text' "$ME" '## My rules' >"$CM"; refused "an end marker with no begin" "marker on line 2 is altered or has no partner"
+printf '%s\n' '<!-- workstream-kit:begin-->' 'old text' "$ME" '## My rules' >"$CM"; refused "a begin marker with changed spacing" "marker on line 1 is altered or has no partner"
+printf '%s\n' "$MB" 'old text' "$ME" '## My rules' "$MB" 'old text' "$ME" >"$CM"; refused "two complete blocks" "a second kit block ends on line 7"
+printf '%s\n' "The $MB line opens the kit block." '## My rules' >"$CM"
+"$KIT_DIR/install.sh" "$PROJ" >"$WORK/real" 2>&1
+check "S8 control: a marker only mentioned in prose is no block, so the block is appended once" \
+  "grep -q 'appended kit block' \"$WORK/real\" && [ \"\$(grep -cxF '$MB' \"$CM\")\" = 1 ] && grep -qx '## My rules' \"$CM\" && [ \"\$(run_dry)\" = 0 ]"
 printf '%s\n' "The $MB line opens the kit block." "$MB" 'old text' "$ME" '## My rules' >"$CM"
 "$KIT_DIR/install.sh" "$PROJ" >"$WORK/real" 2>&1
 check "S8 control: a marker quoted in prose beside a readable block is no fault, and the project's lines stay" \

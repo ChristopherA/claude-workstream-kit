@@ -256,19 +256,27 @@ version_cmp() {
 
 # Prints why the kit block in the target's CLAUDE.md cannot be told from the
 # project's own lines, true when it cannot. The merge matches a marker as a
-# whole line, so a marker with a trailing space is no marker to it; a marker
-# quoted in prose beside a readable block is left alone.
+# whole line, so one with a trailing space, a Windows line end or changed
+# spacing is no marker to it: alone it is refused, as is a marker with no
+# partner, since the merge would append a second block beside the old text,
+# and inside an open block it may be where the kit's text really ended. A
+# marker mentioned within a line of prose is prose.
 BLOCK_WHY=""
 block_unreadable() {
   [ -f "$TARGET/.claude/CLAUDE.md" ] || return 1
   awk -v b="$MARKER_BEGIN" -v e="$MARKER_END" '
     $0 == b { if (open) { why = "a second begin marker on line " NR " before the block opened on line " open " ends"; exit }
-              open = NR; seen = 1; next }
-    $0 == e { open = 0; next }
-    index($0, b) && !loose { loose = NR }
+              open = NR; next }
+    $0 == e { if (!open) { if (!stray) stray = NR; next }
+              open = 0
+              if (++blocks == 2) { why = "a second kit block ends on line " NR; exit }
+              next }
+    /^[ \t]*<!--[ \t]*workstream-kit:(begin|end)[ \t]*-->[ \t\r]*$/ {
+              if (open) { why = "line " NR ", inside the block opened on line " open ", holds an altered marker"; exit }
+              if (!stray) stray = NR }
     END {
       if (why == "" && open) why = "the block opened on line " open " has no line holding exactly " e
-      if (why == "" && !seen && loose) why = "line " loose " holds the begin marker beside other text, a trailing space or a Windows line end"
+      if (why == "" && !blocks && stray) why = "the marker on line " stray " is altered or has no partner"
       if (why == "") exit 1
       print why
     }' "$TARGET/.claude/CLAUDE.md"
@@ -502,7 +510,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
   elif BLOCK_WHY=$(block_unreadable); then
     echo "  ! .claude/CLAUDE.md  kit block cannot be read: $BLOCK_WHY"
     drift=1
-  elif grep -q "$MARKER_BEGIN" "$tcm"; then
+  elif grep -qxF "$MARKER_BEGIN" "$tcm"; then
     mb=$(mktemp)
     awk -v b="$MARKER_BEGIN" -v e="$MARKER_END" '$0==b{f=1;next} $0==e{f=0} f' "$tcm" > "$mb"
     if cmp -s "$mb" "$KIT_DIR/.claude/CLAUDE.md"; then
@@ -774,7 +782,7 @@ if [ ! -f "$TARGET/.claude/CLAUDE.md" ]; then
     echo "$MARKER_END"
   } > "$TARGET/.claude/CLAUDE.md"
   echo "  wrote .claude/CLAUDE.md"
-elif grep -q "$MARKER_BEGIN" "$TARGET/.claude/CLAUDE.md"; then
+elif grep -qxF "$MARKER_BEGIN" "$TARGET/.claude/CLAUDE.md"; then
   # Replace the marker block with the current version (POSIX awk).
   awk -v begin="$MARKER_BEGIN" -v end="$MARKER_END" -v src="$KIT_DIR/.claude/CLAUDE.md" '
     $0 == begin { print; while ((getline line < src) > 0) print line; close(src); skip=1; next }
