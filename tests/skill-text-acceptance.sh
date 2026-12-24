@@ -323,6 +323,12 @@ echo "== review: a Decision moved by a split"
 check "a moved Decision keeps its number, its citations carry a home, and each file lists what it does not define" \
   'grep "^- Split an over-grown workstream" "$REVIEW" | grep -q "A Decision the split moves keeps its number, every live citation of it from the other file carries its home .*, and each of the two files lists the IDs it uses and does not define"'
 
+echo "== create and close: ACTIVE.md keeps its standing caveats when its pointer moves"
+check "create changes the pointer, Now and Next of a file that holds state, and keeps the rest" \
+  'grep -q "where the file already holds state, change its pointer, Now and Next, and keep its standing caveats, any Blocker still open and the resume point of the workstream it leaves" "$KIT_DIR/.claude/skills/workstream-create/SKILL.md"'
+check "close resets the pointer and keeps every caveat not about the closed workstream" \
+  'grep "^5\. Reset" "$KIT_DIR/.claude/skills/workstream-close/SKILL.md" | grep -q "its standing caveats kept: only one about the closed workstream itself goes with it"'
+
 echo "== The rule and review: a re-pointed gate re-opens its criterion"
 check "the Gates clause says re-pointing a gate takes its marker down or re-dates it" \
   'grep -q "Re-pointing a gate at newer work re-opens its criterion, so the commit that re-points it takes the marker down or re-dates it" "$KIT_DIR/.claude/rules/workstreams-rule.md"'
