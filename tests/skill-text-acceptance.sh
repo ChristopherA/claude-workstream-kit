@@ -325,9 +325,9 @@ check "a moved Decision keeps its number, its citations carry a home, and each f
 
 echo "== create and close: ACTIVE.md keeps its standing caveats when its pointer moves"
 check "create changes the pointer, Now and Next of a file that holds state, and keeps the rest" \
-  'grep -q "where the file already holds state, change its pointer, Now and Next, and keep its standing caveats, any Blocker still open and the resume point of the workstream it leaves" "$KIT_DIR/.claude/skills/workstream-create/SKILL.md"'
+  'grep -q "where the file already holds state, change its pointer, Now and Next, and keep its standing caveats and any Blocker still open, .*with one line under Next saying where the workstream it leaves resumes" "$KIT_DIR/.claude/skills/workstream-create/SKILL.md"'
 check "close resets the pointer and keeps every caveat not about the closed workstream" \
-  'grep "^5\. Reset" "$KIT_DIR/.claude/skills/workstream-close/SKILL.md" | grep -q "its standing caveats kept: only one about the closed workstream itself goes with it"'
+  'grep "^5\. Reset" "$KIT_DIR/.claude/skills/workstream-close/SKILL.md" | grep -q "its standing caveats and any Blocker still open kept: only one about the closed workstream itself goes with it"'
 
 echo "== The rule and review: a re-pointed gate re-opens its criterion"
 check "the Gates clause says re-pointing a gate takes its marker down or re-dates it" \

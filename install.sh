@@ -792,7 +792,7 @@ elif command -v jq >/dev/null 2>&1; then
     echo "  recorded the kit path $RECORD_KIT_DIR in settings.local.json"
   fi
   if git -C "$TARGET" ls-files --error-unmatch .claude/settings.local.json >/dev/null 2>&1; then
-    echo "  WARNING: .claude/settings.local.json is TRACKED in this project, so the machine path just recorded will be committed; untrack it with git rm --cached .claude/settings.local.json" >&2
+    echo "  WARNING: .claude/settings.local.json is TRACKED in this project, so the machine path in it will be committed; untrack it with git rm --cached .claude/settings.local.json" >&2
   fi
 else
   echo "  ACTION REQUIRED: edit .claude/settings.json by hand:"
