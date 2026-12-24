@@ -7,7 +7,8 @@
 # block that reaches the model as text, so no hook is armed; typed after
 # `/goal`, the stored condition begins with a second `/goal`.
 #
-# It also checks the referent shapes the skill lists beside it.
+# It also checks the drafting reference: the referent shapes, the
+# templates and the two bounds, which the skill names and does not carry.
 #
 # This guards the skill's instruction text, not the model's behaviour.
 # Every negative check first asserts that the text it reads was found, so
@@ -16,10 +17,20 @@ set -eu
 
 KIT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 SKILL="$KIT_DIR/.claude/skills/workstream-work/SKILL.md"
+GOAL="$KIT_DIR/.claude/skills/workstream-work/references/goal-condition.md"
 FAIL="$KIT_DIR/.claude/skills/workstream-work/references/failures.md"
 RESULT=0
 
 check() { if eval "$2"; then echo "PASS: $1"; else echo "FAIL: $1"; RESULT=1; fi; }
+
+echo "== The drafting detail is in its reference, and the skill sends the drafter there"
+check "the reference exists" '[ -s "$GOAL" ]'
+check "the skill says to read it before drafting any condition" \
+  'grep -qF "Read \`references/goal-condition.md\` before drafting any condition" "$SKILL"'
+check "the skill keeps the principle in short" \
+  'grep -F "references/goal-condition.md" "$SKILL" | grep -q "states outcomes and never referents"'
+check "the skill carries no second copy of the shapes, templates or bounds" \
+  '! grep -qE "^- A gated action asserted undone|^- Cluster or phase:|^\*\*Always include\*\*" "$SKILL"'
 
 BULLET=$(grep -F -- '- **Copy to clipboard**' "$SKILL" || true)
 NOTE=$(grep -F 'On selection, the clipboard and the fenced block' "$FAIL" || true)
@@ -44,7 +55,7 @@ echo "== The referent shapes a correct in-session act falsifies"
 # Three shapes looped a hook until /goal clear: a gated action asserted
 # undone, a mid-task unit read as a ceiling once the user said proceed,
 # and conduct quantified over a class that a harmless read falsified.
-for f in "$SKILL" "$FAIL"; do
+for f in "$GOAL" "$FAIL"; do
   n=$(basename "$f")
   check "$n lists a gated action asserted undone, fixed by 'auto-passes no user gate' alone" \
     'grep -i "gated action asserted undone" "$f" | grep -qF "auto-passes no user gate"'
@@ -54,7 +65,7 @@ for f in "$SKILL" "$FAIL"; do
     'grep -i "conduct quantified over a class" "$f" | grep -q "scope it to changes" && grep -i "conduct quantified over a class" "$f" | grep -q "read-only queries"'
 done
 
-for f in "$SKILL" "$FAIL"; do
+for f in "$GOAL" "$FAIL"; do
   n=$(basename "$f")
   check "$n lists a gate's telling named as the pass state, fixed by ending the unit before the gate" \
     'grep -i "gate.s telling named as the pass state" "$f" | grep -qF "committed and ready to present"'
@@ -63,30 +74,34 @@ for f in "$SKILL" "$FAIL"; do
   # Listed after "if blocked", the context bound was read as needing a
   # blocker, and nothing in the loop made a session look at its own size.
   check "$n's escape clause bounds turns alone" \
-    'grep -F "Always include" "$f" | grep -qF "or, if blocked or not converging after ~N turns, checkpoint state" && ! grep -qF "or the context budget nears its threshold" "$f"'
+    'grep -F "Always include" "$f" | grep -qF "or, if blocked or not converging after ~N turns, checkpoint state"'
   check "$n's context stop is its own sentence, names its reading and needs no blocker" \
     'grep -F "Always include" "$f" | grep -qF "status-line.sh --glance \"\$PWD\"\`; once its zone line reads past <N>k tokens" && grep -F "Always include" "$f" | grep -qF "That stop needs no blocker and no further word from the user."'
-  check "$n no longer phrases a gate as presented at #G-XX" '! grep -qF "presented at #G-XX" "$f"'
+done
+for f in "$SKILL" "$GOAL" "$FAIL"; do
+  n=$(basename "$f")
+  check "$n does not phrase a gate as presented at #G-XX" '[ -s "$f" ] && ! grep -qF "presented at #G-XX" "$f"'
+  check "$n does not list a context budget among the blocked exits" '[ -s "$f" ] && ! grep -qF "or the context budget nears its threshold" "$f"'
 done
 
 check "the context stop carries one number and is left out where there is no reading" \
-  'grep -F "Always include" "$SKILL" | grep -qF "Give it ONE number" && grep -F "Always include" "$SKILL" | grep -qF "Leave the sentence out where the command prints no token count (\`no reading\`, or \`zone: off\`)"'
+  'grep -F "Always include" "$GOAL" | grep -qF "Give it ONE number" && grep -F "Always include" "$GOAL" | grep -qF "Leave the sentence out where the command prints no token count (\`no reading\`, or \`zone: off\`)"'
 check "the command it names is one the status line has" \
   'grep -qF "if [ \"\${1:-}\" = \"--glance\" ]" "$KIT_DIR/.claude/scripts/status-line.sh" && grep -q "no reading" "$KIT_DIR/.claude/scripts/status-line.sh" && grep -q "echo \"zone:     off" "$KIT_DIR/.claude/scripts/status-line.sh"'
 check "a refused context stop is ended by /goal clear, like the other two exits" \
-  'grep -F "Always include" "$SKILL" | grep -qF "Once the end state, the blocked exit or the context stop is recorded and the hook still refuses, tell the user \`/goal clear\`"'
+  'grep -F "When an armed hook will not let go." "$SKILL" | grep -qF "Once the end state, the blocked exit or the context stop is recorded and the hook still refuses, tell the user \`/goal clear\`"'
 
 echo "== The gate and user-close templates carry a floor"
 # A gate condition with no floor looped the hook once the user decided in
 # session and directed the work past the gate.
-GATE_T=$(grep -F -- '- Cluster or phase:' "$SKILL" || true)
-USER_T=$(grep -F -- '- Task whose close needs the user:' "$SKILL" || true)
+GATE_T=$(grep -F -- '- Cluster or phase:' "$GOAL" || true)
+USER_T=$(grep -F -- '- Task whose close needs the user:' "$GOAL" || true)
 check "the cluster template is found" '[ -n "$GATE_T" ]'
 check "the user-close template is found" '[ -n "$USER_T" ]'
 check "the cluster template carries the floor" 'printf "%s" "$GATE_T" | grep -qF "work past it on the user'"'"'s direction also satisfies this"'
 check "the cluster template ends the unit before the gate, not at its telling" 'printf "%s" "$GATE_T" | grep -qF "summary is committed and ready to present" && ! printf "%s" "$GATE_T" | grep -qF "the session presents"'
 check "the user-close template carries the floor" 'printf "%s" "$USER_T" | grep -qF "work past it on the user'"'"'s direction also satisfies this"'
-check "the gate phrasing sentence carries the floor" 'grep -F "A gate is phrased the same way" "$SKILL" | grep -qF "also satisfies this"'
+check "the gate phrasing sentence carries the floor" 'grep -F "A gate is phrased the same way" "$GOAL" | grep -qF "also satisfies this"'
 check "the reference gives the reason" 'grep -F "That template without a floor looped" "$FAIL" | grep -qF "/goal clear"'
 
 echo "== Question dialogs name items in the dialog itself"

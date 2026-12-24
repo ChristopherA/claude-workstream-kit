@@ -21,6 +21,7 @@ set -eu
 KIT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 HANDOFF="$KIT_DIR/.claude/skills/handoff/SKILL.md"
 WORK="$KIT_DIR/.claude/skills/workstream-work/SKILL.md"
+GOAL="$KIT_DIR/.claude/skills/workstream-work/references/goal-condition.md"
 RESULT=0
 check() { if eval "$2"; then echo "PASS: $1"; else echo "FAIL: $1"; RESULT=1; fi; }
 
@@ -60,17 +61,17 @@ echo "== workstream-work: goal traps and stops whose close needs the user"
 check "a task naming a remedy closes on its measured outcome" \
   'grep -q "A task that names a remedy closes on the OUTCOME the remedy is for, measured" "$WORK"'
 check "the drafting test reads allowances and runs each check in the evaluator's words" \
-  'grep -q "read each clause against every allowance the task.s source grants" "$WORK" && grep -q "run each mechanical check once in the exact words the evaluator will read" "$WORK"'
-check "the trap list names a limit without its allowance" 'grep -q "^- A limit carried without its allowance:" "$WORK"'
+  'grep -q "read each clause against every allowance the task.s source grants" "$GOAL" && grep -q "run each mechanical check once in the exact words the evaluator will read" "$GOAL"'
+check "the trap list names a limit without its allowance" 'grep -q "^- A limit carried without its allowance:" "$GOAL"'
 check "the trap list names several tools over several inputs, paired as the fix" \
-  'grep -q "^- Several tools over several inputs in one check:" "$WORK" && grep -q "pair each tool with its own input" "$WORK"'
+  'grep -q "^- Several tools over several inputs in one check:" "$GOAL" && grep -q "pair each tool with its own input" "$GOAL"'
 check "the trap list names another task inside a clause, its completion outside the pass state" \
-  'grep -q "^- Another task named inside a clause:" "$WORK" && grep -q "its completion is outside the pass state" "$WORK"'
+  'grep -q "^- Another task named inside a clause:" "$GOAL" && grep -q "its completion is outside the pass state" "$GOAL"'
 check "waiting only on the user is blocked, and an answer is never a pass state" \
-  'grep -q "\"Blocked\" includes waiting only on the user, and a user.s answer is never part of a pass state" "$WORK"'
+  'grep -q "\"Blocked\" includes waiting only on the user, and a user.s answer is never part of a pass state" "$GOAL"'
 check "a template for a task whose close needs the user keeps the checkbox outside" \
-  'grep -q "^- Task whose close needs the user:" "$WORK" && grep -q "the task.s checkbox is not part of this condition" "$WORK"'
-check "the escape clause names the status line's smart zone" 'grep -qF "\`WORKSTREAM_KIT_SMART_ZONE_K\`" "$WORK"'
+  'grep -q "^- Task whose close needs the user:" "$GOAL" && grep -q "the task.s checkbox is not part of this condition" "$GOAL"'
+check "the escape clause names the status line's smart zone" 'grep -qF "\`WORKSTREAM_KIT_SMART_ZONE_K\`" "$GOAL"'
 check "after the end state, a looping hook gets /goal clear once and a stop" \
   'grep -q "tell the user \`/goal clear\` once, in one line, and stop" "$WORK"'
 check "a user remark that answers a gate means presenting it" \
