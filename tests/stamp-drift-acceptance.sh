@@ -197,6 +197,13 @@ printf '%s\n' 'old text' "$ME" '## My rules' >"$CM"; refused "an end marker with
 printf '%s\n' '<!-- workstream-kit:begin-->' 'old text' "$ME" '## My rules' >"$CM"; refused "a begin marker with changed spacing" "marker on line 1 is altered or has no partner"
 printf '%s\n' "$MB" 'old text' "$ME" '## My rules' "$MB" 'old text' "$ME" >"$CM"; refused "two complete blocks" "a second kit block ends on line 7"
 printf '%s\n' "$MB" 'old text' '<!-- workstream-kit: end -->' '## My rules' "$ME" >"$CM"; refused "a respaced end marker before an exact one" "line 3, inside the block opened on line 1"
+printf '%s\n' "$MB" 'old text' "- $ME" '## My rules' "$ME" >"$CM"; refused "an end marker later in a line of the open block" "line 3, inside the block opened on line 1"
+printf '%s\n' "$MB" 'old text' '<!-- workstream-kit:END -->' '## My rules' "$ME" >"$CM"; refused "an end marker in capitals" "line 3, inside the block opened on line 1"
+printf '\357\273\277%s\n' "$MB" >"$CM"; printf '%s\n' 'old text' "$ME" '## My rules' >>"$CM"; refused "a byte-order mark before the begin marker" "invisible byte-order mark stands before the marker on line 1"
+printf '%s\n' "$MB" 'old text' "$ME" >"$CM"; printf 'a rule\000 cut here\n' >>"$CM"; refused "a NUL byte" "holds a NUL byte"
+mkdir -p "$WORK/bin"; printf '#!/bin/sh\nfor a in "$@"; do case "$a" in b=*) exit 3;; esac; done\nexec /usr/bin/awk "$@"\n' >"$WORK/bin/awk"; chmod +x "$WORK/bin/awk"
+printf '%s\n' "$MB" 'old text' "$ME" '## My rules' >"$CM"
+OLDPATH=$PATH; PATH="$WORK/bin:$PATH"; refused "an awk that fails" "awk could not read the file (exit 3)"; PATH=$OLDPATH
 printf '%s\n' "$MB do not edit" 'old text' "$ME do not edit" '## My rules' >"$CM"; refused "both markers followed by text" "marker on line 1 is altered or has no partner"
 printf '%s\n' "> $MB" '> old text' "> $ME" '## My rules' >"$CM"; refused "a block quoted line by line" "marker on line 1 is altered or has no partner"
 printf '%s\n' "$MB" 'old text' '## My rules' >"$CM"; printf 'caf\351\n' >>"$CM"

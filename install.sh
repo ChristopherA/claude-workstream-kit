@@ -260,14 +260,20 @@ version_cmp() {
 # text, a Windows line end, changed spacing, a quote mark or a byte-order
 # mark before it -- is altered, and no marker to the merge. With no block to
 # go by, it is refused, as is a marker with no partner, since the merge would
-# append a second block beside the old text; inside an open block it may be
-# where the kit's text really ended. A marker later in a line is prose.
+# append a second block beside the old text. A marker later in a line is
+# prose, except inside an open block, where only the kit's text belongs and
+# it may be where that text really ended.
 # Bytes, not characters: macOS awk dies on a byte that is not UTF-8, so the
 # locale is C here and in the merge, and any other failure is a refusal,
-# never a file found readable.
+# never a file found readable. A NUL ends a line for awk, so a UTF-16 file
+# lost every line it had: a file that holds one is refused.
 BLOCK_WHY=""
 block_unreadable() {
   [ -f "$TARGET/.claude/CLAUDE.md" ] || return 1
+  if ! LC_ALL=C tr -d '\000' <"$TARGET/.claude/CLAUDE.md" | cmp -s - "$TARGET/.claude/CLAUDE.md"; then
+    echo "the file holds a NUL byte, as a UTF-16 file does, or cannot be read; save it as UTF-8"
+    return 0
+  fi
   bu_rc=0
   bu_why=$(LC_ALL=C awk -v b="$MARKER_BEGIN" -v e="$MARKER_END" '
     $0 == b { if (open) { why = "a second begin marker on line " NR " before the block opened on line " open " ends"; exit }
@@ -276,9 +282,11 @@ block_unreadable() {
               open = 0
               if (++blocks == 2) { why = "a second kit block ends on line " NR; exit }
               next }
-    { l = $0; sub(/^\357\273\277/, "", l); sub(/^[ \t>]+/, "", l) }
+    { l = tolower($0); bom = sub(/^\357\273\277/, "", l); sub(/^[ \t>]+/, "", l) }
+    open && l ~ /<!--[ \t]*workstream-kit:[ \t]*(begin|end)/ {
+              why = "line " NR ", inside the block opened on line " open ", holds an altered marker"; exit }
     l ~ /^<!--[ \t]*workstream-kit:[ \t]*(begin|end)/ {
-              if (open) { why = "line " NR ", inside the block opened on line " open ", holds an altered marker"; exit }
+              if (bom) { why = "an invisible byte-order mark stands before the marker on line " NR "; save the file without one"; exit }
               if (!stray) stray = NR }
     END {
       if (why == "" && open) why = "the block opened on line " open " has no line holding exactly " e

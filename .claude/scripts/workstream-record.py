@@ -159,8 +159,8 @@ touching it titled `Review <type/name>: ...` with its own type/name,
 the review skill's Move 6 commit; null when none, since a review that
 leaves notes in a second workstream did not review that one) and
 `unattributed_reviews`, the date and title of each newer `Review `
-commit touching it whose title gives no type/name, or no colon and this
-one's after another's, for the reader to place, commits ahead of the upstream or the named
+commit touching it whose title does not settle which workstream it
+reviewed, for the reader to place, commits ahead of the upstream or the named
 remote branch, uncommitted state under .state/ -- and, with --tags, the closure reads:
 for every ws/* tag whether its commit is contained in a remote branch,
 how many commits the tag would carry that the remote branch lacks, and
