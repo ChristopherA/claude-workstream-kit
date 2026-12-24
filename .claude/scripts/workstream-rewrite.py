@@ -1551,6 +1551,11 @@ def cmd_archive(args):
 
 REFLOW_WIDTH = 70
 REFLOW_ITEM_RE = re.compile(r'^(\s*)([-*+] |[0-9]+\. )')
+# What a rewrap may not OPEN a continuation on. `1) ` is an item to a
+# Markdown renderer and not to the kit's readers, so it is refused here and
+# left out of the item pattern: all nine lines opening on one in 186 real
+# state files (2026-12-24) were a wrapped `(step 1)`, none a list.
+REFLOW_BREAK_RE = re.compile(r'^(?:[-*+]|[0-9]+[.)]) ')
 REFLOW_BOX_RE = re.compile(r'^ *- \[[ xX]\]')
 REFLOW_HEAD_RE = re.compile(r'^#{1,6} ')
 REFLOW_FENCE_RE = re.compile(r'^\s*(?:```|~~~)')
@@ -1648,7 +1653,7 @@ def reflow_wrap(block):
             i += 1
             for _ in range(40):
                 head = wrapped[i][len(cont):].split(' ', 1)[0]
-                if not REFLOW_ITEM_RE.match(head + ' '):
+                if not REFLOW_BREAK_RE.match(head + ' '):
                     break
                 prev = wrapped[i - 1].rstrip()
                 last = wrap_words(prev)[-1]

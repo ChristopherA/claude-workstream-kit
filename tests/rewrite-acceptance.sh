@@ -232,6 +232,15 @@ HASH=$(grep -n "^$A30 $B38 #" "$RW" | cut -d: -f1)
 rc=0; python3 "$SCRIPT" reflow "$RW" --line "$HASH" --write >/dev/null 2>"$T/rf-e.txt" || rc=$?
 check "a rewrap that would open a line on '# ' changes the heading count: refused (exit 1), file unchanged" \
   "[ \"\$rc\" -eq 1 ] && grep -q 'counts changed' \"\$T/rf-e.txt\" && cmp -s \"\$RW\" \"\$T/reflow-hash.md\""
+# A number and a closing parenthesis opens a list item to a renderer, so a
+# wrapped `(step 1)` may not put `1) ` at the head of a line.
+RP="$T/reflow-paren.md"
+printf '%s\n' '## Now' '' "The plan reads the first file and then notes that belong with it (step" '1) and then the second one, which is short.' > "$RP"
+rc=0; python3 "$SCRIPT" reflow "$RP" --at "The plan reads" --write >"$T/rf.txt" 2>&1 || rc=$?
+check "a rewrap opens no continuation line on 1) and moves the break back a word" \
+  '[ "$rc" -eq 0 ] && ! grep -qE "^[0-9]+[)] " "$RP" && grep -qxF "(step 1) and then the second one, which is short." "$RP"'
+cp "$RP" "$T/reflow-paren-1.md"; python3 "$SCRIPT" reflow "$RP" --at "The plan reads" --write >"$T/rf.txt" 2>&1
+check "... and a second run changes nothing" 'grep -qx "NO CHANGE" "$T/rf.txt" && cmp -s "$RP" "$T/reflow-paren-1.md"'
 rc=0; python3 "$SCRIPT" reflow "$RW" >/dev/null 2>&1 || rc=$?
 rc2=0; python3 "$SCRIPT" reflow "$RW" --line 7 --at x >/dev/null 2>&1 || rc2=$?
 check "reflow with neither --line nor --at, or with both: exit 2" '[ "$rc" -eq 2 ] && [ "$rc2" -eq 2 ]'
