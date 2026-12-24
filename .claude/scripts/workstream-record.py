@@ -155,8 +155,12 @@ a line whose ID the task grammar cannot parse is listed in
 
 `git` is the status skill's three git reads -- last-commit date per
 state file, and per workstream.md its last review (the newest commit
-touching it whose title opens `Review `, the review skill's Move 6
-commit; null when none), commits ahead of the upstream or the named
+touching it titled `Review <type/name>: ...` with its own type/name,
+the review skill's Move 6 commit; null when none, since a review that
+leaves notes in a second workstream did not review that one) and
+`unattributed_review`, the date and title of a newer `Review ` commit
+touching it whose title names no workstream, for the reader to place
+(null when none), commits ahead of the upstream or the named
 remote branch, uncommitted state under .state/ -- and, with --tags, the closure reads:
 for every ws/* tag whether its commit is contained in a remote branch,
 how many commits the tag would carry that the remote branch lacks, and
@@ -1997,6 +2001,29 @@ def cmd_decay(args):
 
 # --- git: the status and closure reads ---------------------------------------
 
+REVIEW_HOME_RE = re.compile(r'(?<![\w./-])' + WS_TYPES + r'/[a-z0-9-]+(?:\.[a-z0-9-]+)*')
+
+
+def review_dates(log, name):
+    """(last_review, unattributed_review) of the workstream `name` from the
+    `<date>\\t<title>` lines, newest first, of the commits touching its
+    file. A title counts for the workstreams it names before its colon, so
+    a second one named in what the review changed is not credited. One
+    naming none is reported with its title rather than credited or
+    dropped, and only while it is newer than the review that is credited."""
+    loose = None
+    for line in log.splitlines():
+        date, _tab, title = line.partition('\t')
+        if not title.startswith('Review '):
+            continue
+        named = REVIEW_HOME_RE.findall(title.split(': ', 1)[0])
+        if name in named:
+            return date, loose
+        if not named and loose is None:
+            loose = {"date": date, "title": title}
+    return None, loose
+
+
 def git_reads(root, remote=None, tags=False):
     rc, top = git(['rev-parse', '--show-toplevel'], root)
     if rc != 0:
@@ -2007,14 +2034,14 @@ def git_reads(root, remote=None, tags=False):
         rc, out = git(['log', '-1', '--format=%ci', '--', rel], root)
         # The review skill's Move 6 commit is titled `Review <type/name>:`,
         # so a workstream's last review is the newest commit touching it
-        # with that title; the bare review needs it and nothing else
-        # records it.
+        # with that title AND its own name; the bare review needs it and
+        # nothing else records it. Unread, the name let one review date
+        # every workstream it left a note in.
         # The TITLE is read, not the message: `--grep` matches a body line.
         rc, log = git(['log', '--format=%ci%x09%s', '--', rel], root)
-        rev = next((l.split('\t', 1)[0] for l in log.splitlines()
-                    if '\t' in l and l.split('\t', 1)[1].startswith('Review ')), None)
+        last, loose = review_dates(log, '/'.join(rel.split(os.sep)[-3:-1]))
         files.append({"path": rel, "last_commit": out.strip() or None,
-                      "last_review": rev})
+                      "last_review": last, "unattributed_review": loose})
     active = os.path.join(root, '.state', 'ACTIVE.md')
     if os.path.isfile(active):
         rel = os.path.relpath(active, root)

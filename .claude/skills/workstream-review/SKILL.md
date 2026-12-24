@@ -24,7 +24,7 @@ Drift signals, not a schedule: the session-start hook reports staleness; the bac
 
 Those are signals that the PLAN has drifted. A workstream whose RECORD has not been drained — `python3 .claude/scripts/workstream-record.py fires <project root> <type/name>` names the symptoms — is `/workstream-extract`'s case; the two are independent, either can fire alone, and when both do, run both. Do not restructure a backlog to relieve a file that is merely undrained — moving live tasks around does not touch the accumulation.
 
-Takes an optional `type/name`. Invoked bare, review the ACTIVE workstream; where that one was reviewed this session or the last (`workstream-record.py git <project root>` gives each workstream's `last_review`), present the candidates instead — each workstream with the signal it shows — and let the user pick.
+Takes an optional `type/name`. Invoked bare, review the ACTIVE workstream; where that one was reviewed this session or the last (`workstream-record.py git <project root>` gives each workstream's `last_review`, and in `unattributed_review` a newer review commit whose title names no workstream: read that title to place it), present the candidates instead — each workstream with the signal it shows — and let the user pick.
 
 ## Move 1 — Drift scan
 
@@ -80,4 +80,4 @@ When the workstream's deliverable is a multi-document set headed to an approval 
 
 ## Move 6 — Record
 
-Commit the restructured state, titled `Review <type/name>: <what changed>` -- the prefix is how `workstream-record.py git` reports the workstream's `last_review`, which the bare invocation reads. Update ACTIVE.md with what the review changed and the next action. Name every reference that crosses a workstream or project boundary with a few words saying what it is (workstreams-rule, Task IDs), in ACTIVE.md and in what you say to the user alike. Route any cross-workstream work this surfaced before finishing — capture should not wait for the user to ask.
+Commit the restructured state, titled `Review <type/name>: <what changed>` -- the prefix, with the type and name in full, is how `workstream-record.py git` reports the workstream's `last_review`, which the bare invocation reads. Update ACTIVE.md with what the review changed and the next action. Name every reference that crosses a workstream or project boundary with a few words saying what it is (workstreams-rule, Task IDs), in ACTIVE.md and in what you say to the user alike. Route any cross-workstream work this surfaced before finishing — capture should not wait for the user to ask.

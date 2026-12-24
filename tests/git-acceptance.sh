@@ -113,6 +113,24 @@ git add -A && GIT_COMMITTER_DATE='2026-01-03T00:00:00+0000' git commit -q -m "Ca
 rvq() { python3 "$SCRIPT" git "$T/rv" | jq -r ".files[] | select(.path == \".state/workstreams/feature/$1/workstream.md\") | .last_review"; }
 check "a workstream's last_review is its newest commit titled Review, not its newest commit" 'rvq r | grep -q "^2026-01-02 "'
 check "a workstream never reviewed has last_review null: a title merely mentioning a review, and a body line opening Review, not counted" '[ "$(rvq n)" = "null" ]'
+# One review leaves a note in a second workstream; the title names one.
+rvu() { python3 "$SCRIPT" git "$T/rv" | jq -r ".files[] | select(.path == \".state/workstreams/feature/$1/workstream.md\") | .unattributed_review | if . == null then \"null\" else \"\(.date) \(.title)\" end"; }
+rvc() { # <date> <title>: a commit touching both workstreams
+  for w in r n; do printf -- '- [ ] #RV-9: %s\n' "$1" >> ".state/workstreams/feature/$w/workstream.md"; done
+  git add -A && GIT_COMMITTER_DATE="$1T00:00:00+0000" git commit -q -m "$2"
+}
+rvc 2026-01-04 "Review feature/r: two tasks move to feature/n"
+check "a review titled for one workstream dates that one" 'rvq r | grep -q "^2026-01-04 "'
+check "the second workstream the same review touched stays null, named after the colon though it is" '[ "$(rvq n)" = "null" ]'
+check "a review naming another workstream is not reported as unattributed" '[ "$(rvu n)" = "null" ]'
+rvc 2026-01-05 "Review cycle 3: queue hygiene"
+check "a review title naming no workstream is reported with its date and title, credited to neither" \
+  'rvu n | grep -q "^2026-01-05 .*Review cycle 3: queue hygiene$" && rvu r | grep -q "^2026-01-05 " && [ "$(rvq n)" = "null" ] && rvq r | grep -q "^2026-01-04 "'
+rvc 2026-01-06 "Review feature/r and feature/n: one path for both"
+check "a title naming both before its colon dates both, and an older unattributed one is no longer reported" \
+  'rvq r | grep -q "^2026-01-06 " && rvq n | grep -q "^2026-01-06 " && [ "$(rvu r)$(rvu n)" = "nullnull" ]'
+rvc 2026-01-07 "Review feature/r-two: a longer name"
+check "a longer name holding this one is another workstream" 'rvq r | grep -q "^2026-01-06 "'
 cd "$T/work"
 
 echo "== Exit codes and a non-repository"
