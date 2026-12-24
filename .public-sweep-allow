@@ -24,8 +24,6 @@
 ^\.claude/rules/workstreams-rule\.md:[0-9]+:.*#MG-2\b
 # The rotate script's home-matching comment quotes the rule's own example.
 ^\.claude/scripts/workstream-rewrite\.py:[0-9]+:.*#MG-2\b
-# The condenser's pointer comments quote the condenser suite's fixture.
-^\.claude/scripts/workstream-rewrite\.py:[0-9]+:.*#BD-12\b
 
 # The workstream template ships the Completion phase as literal tasks, and a
 # commit message describing a fixture or a change to that phase names the same
@@ -55,10 +53,6 @@
 ^tests/record-acceptance\.sh:[0-9]+:.*#(G-(DR|DN|BD|QK|HW)|(DR|DN|BD|PX|QK|HW|MV|DF|ZZ|V|C)-[0-9]+)\b
 ^tests/record-acceptance\.sh:[0-9]+:.*\$T/(varied/|comp/)?\.state/workstreams/
 
-# The condensation script's test: one long and one short completed record, an
-# open task and a gate, and the checks that grep for them.
-^tests/condense-acceptance\.sh:[0-9]+:.*#(BD-[123]|G-BD)\b
-
 # The sub-command suites of the record and rewrite scripts build their
 # fixture workstreams as heredocs under a temp directory, one fixture
 # phase code set per suite, pinned here so a real ID still reports.
@@ -72,15 +66,12 @@
 ^tests/git-acceptance\.sh:[0-9]+:.*\.state/workstreams/feature/a\b
 ^tests/fires-acceptance\.sh:[0-9]+:.*#(G-DN|(LV|DN|CL)-[0-9]+)\b
 ^tests/fires-acceptance\.sh:[0-9]+:.*\$T/\.state/workstreams/
-^tests/learnings-acceptance\.sh:[0-9]+:.*#(BD|BT)-[0-9]+[a-z]?\b
 ^tests/rewrite-acceptance\.sh:[0-9]+:.*#(G-BD|BD-[0-9]+[a-z]?)\b
 ^tests/rotate-acceptance\.sh:[0-9]+:.*#(G-QG|(QG|DP|OT|OB)-[0-9]+)\b
 ^tests/rotate-acceptance\.sh:[0-9]+:.*\.state/workstreams/(maintain/kit|feature/other)\b
 ^tests/archive-acceptance\.sh:[0-9]+:.*#(G-QA|(QA|QB|QC|P8)-([0-9]+[a-z]?|V))\b
 ^tests/self-check-acceptance\.sh:[0-9]+:.*#(G-BD|BD-[0-9]+[a-z]?)\b
-^tests/damage-acceptance\.sh:[0-9]+:.*#(G-BD|BD-[0-9]+[a-z]?)\b
-^tests/condenser-acceptance\.sh:[0-9]+:.*#(G-(BD|DT)|(BD|NX|XY|DT)-[0-9]+)\b
-^tests/(cites|refs|paths|decay|git|fires|learnings|rewrite|rotate|archive|record|damage|condenser|session-start|fail-closed)-acceptance\.sh:[0-9]+:.*(\$T/)?([a-z]+/)?\.state/workstreams/(feature|project|maintain)/[a-z]+\b
+^tests/(cites|refs|paths|decay|git|fires|rewrite|rotate|archive|record|session-start)-acceptance\.sh:[0-9]+:.*(\$T/)?([a-z]+/)?\.state/workstreams/(feature|project|maintain)/[a-z]+\b
 ^tests/cites-acceptance\.sh:[0-9]+:.*#G-QG\b
 # The session-start suite's paused-comment fixture first built its two
 # paths from a loop variable, kept in the range's history.
