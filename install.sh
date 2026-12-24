@@ -740,8 +740,16 @@ elif grep -q "$MARKER_BEGIN" "$TARGET/.claude/CLAUDE.md"; then
     $0 == end   { skip=0 }
     !skip { print }
   ' "$TARGET/.claude/CLAUDE.md" > "$TARGET/.claude/CLAUDE.md.tmp"
-  mv "$TARGET/.claude/CLAUDE.md.tmp" "$TARGET/.claude/CLAUDE.md"
-  echo "  updated kit block in existing .claude/CLAUDE.md"
+  # A merge that changed nothing says so, in the dry run's words, and leaves
+  # the file alone: an upgrade log once read as changing two files that its
+  # own commit did not hold.
+  if cmp -s "$TARGET/.claude/CLAUDE.md.tmp" "$TARGET/.claude/CLAUDE.md"; then
+    rm -f "$TARGET/.claude/CLAUDE.md.tmp"
+    echo "  .claude/CLAUDE.md marker block matches kit (merge is a no-op)"
+  else
+    mv "$TARGET/.claude/CLAUDE.md.tmp" "$TARGET/.claude/CLAUDE.md"
+    echo "  updated kit block in existing .claude/CLAUDE.md"
+  fi
 else
   {
     echo ""
@@ -759,16 +767,30 @@ if [ ! -f "$TARGET/.claude/settings.json" ] && ! command -v jq >/dev/null 2>&1; 
   echo "  ACTION REQUIRED: jq absent -- add to .claude/settings.local.json by hand:"
   echo "    env -> WORKSTREAM_KIT_DIR: $RECORD_KIT_DIR"
 elif command -v jq >/dev/null 2>&1; then
-  [ -f "$TARGET/.claude/settings.json" ] || cp "$KIT_DIR/.claude/settings.json" "$TARGET/.claude/settings.json"
+  if [ ! -f "$TARGET/.claude/settings.json" ]; then
+    cp "$KIT_DIR/.claude/settings.json" "$TARGET/.claude/settings.json"
+    echo "  wrote .claude/settings.json"
+  fi
   jq --arg ss "$SS_CMD" --arg bi "$BI_CMD" --arg gr "$GR_CMD" --arg oss "$OLD_SS_CMD" --arg obi "$OLD_BI_CMD" --arg cn "$RETIRED_HOOK_CMD" "$HOOK_MERGE_JQ" \
     "$TARGET/.claude/settings.json" > "$TARGET/.claude/settings.json.tmp"
-  mv "$TARGET/.claude/settings.json.tmp" "$TARGET/.claude/settings.json"
-  echo "  merged the session-start, bare-id-guard and gloss-reminder hooks into settings.json (retired registrations and any kit path removed)"
+  # Compared by content, as the dry run compares it: a file the merge would
+  # only re-indent is left as its project formats it.
+  if [ "$(jq -S . "$TARGET/.claude/settings.json.tmp")" = "$(jq -S . "$TARGET/.claude/settings.json")" ]; then
+    rm -f "$TARGET/.claude/settings.json.tmp"
+    echo "  .claude/settings.json merge is a no-op (session-start, bare-id-guard and gloss-reminder hooks registered, no kit path in the tracked file, nothing retired)"
+  else
+    mv "$TARGET/.claude/settings.json.tmp" "$TARGET/.claude/settings.json"
+    echo "  merged the session-start, bare-id-guard and gloss-reminder hooks into settings.json (retired registrations and any kit path removed)"
+  fi
   tlj="$TARGET/.claude/settings.local.json"
-  [ -f "$tlj" ] || printf '{}\n' > "$tlj"
-  jq --arg kd "$RECORD_KIT_DIR" "$LOCAL_MERGE_JQ" "$tlj" > "$tlj.tmp"
-  mv "$tlj.tmp" "$tlj"
-  echo "  recorded the kit path $RECORD_KIT_DIR in settings.local.json"
+  if [ -f "$tlj" ] && [ "$(jq -r '.env.WORKSTREAM_KIT_DIR // ""' "$tlj" 2>/dev/null)" = "$RECORD_KIT_DIR" ]; then
+    echo "  settings.local.json records the kit path $RECORD_KIT_DIR already"
+  else
+    [ -f "$tlj" ] || printf '{}\n' > "$tlj"
+    jq --arg kd "$RECORD_KIT_DIR" "$LOCAL_MERGE_JQ" "$tlj" > "$tlj.tmp"
+    mv "$tlj.tmp" "$tlj"
+    echo "  recorded the kit path $RECORD_KIT_DIR in settings.local.json"
+  fi
   if git -C "$TARGET" ls-files --error-unmatch .claude/settings.local.json >/dev/null 2>&1; then
     echo "  WARNING: .claude/settings.local.json is TRACKED in this project, so the machine path just recorded will be committed; untrack it with git rm --cached .claude/settings.local.json" >&2
   fi
@@ -789,12 +811,14 @@ fi
 # $CLAUDE_PROJECT_DIR, so the command derives the project dir from the JSON on
 # stdin and re-pipes it to the project-local script.
 SL_CMD='i=$(cat); d=$(printf %s "$i" | jq -r .workspace.project_dir); printf %s "$i" | sh "$d/.claude/scripts/status-line.sh"'
-if command -v jq >/dev/null 2>&1; then
+if command -v jq >/dev/null 2>&1 && jq -e '.statusLine' "$TARGET/.claude/settings.json" >/dev/null 2>&1; then
+  echo "  statusLine already set in settings.json (kept as-is, never clobbered)"
+elif command -v jq >/dev/null 2>&1; then
   jq --arg cmd "$SL_CMD" '
-    if .statusLine then . else .statusLine = {"type":"command","command":$cmd} end
+    .statusLine = {"type":"command","command":$cmd}
   ' "$TARGET/.claude/settings.json" > "$TARGET/.claude/settings.json.tmp"
   mv "$TARGET/.claude/settings.json.tmp" "$TARGET/.claude/settings.json"
-  echo "  registered status line (or kept an existing one) in settings.json"
+  echo "  registered status line in settings.json"
 else
   echo "  ACTION REQUIRED: install jq and re-run, or add this statusLine"
   echo "  command to .claude/settings.json manually:"

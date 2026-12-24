@@ -36,6 +36,25 @@ check "S0 the upgrade line names the upgrade skill's next step, not /workstream-
   "grep -q '^Upgraded from.*commit the kit-owned changes' \"$WORK/second\" && ! grep -qF 'Done. Commit the new files' \"$WORK/second\""
 check "S0 the stamp is current again after the re-install" "[ \"\$(head -n1 \"$PROJ/.claude/workstream-kit.version\")\" = \"$VERSION\" ]"
 
+echo "== S0b: a merge that changed nothing says so and leaves its file alone"
+# The settings are re-indented first: content the merge would keep, in a
+# layout it would not.
+jq --indent 4 . "$PROJ/.claude/settings.json" >"$WORK/s" && cp "$WORK/s" "$PROJ/.claude/settings.json"
+for f in CLAUDE.md settings.json settings.local.json; do cp "$PROJ/.claude/$f" "$WORK/$f.was"; done
+"$KIT_DIR/install.sh" "$PROJ" >"$WORK/noop" 2>&1
+check "S0b CLAUDE.md, settings.json and settings.local.json are byte for byte what they were" \
+  "(for f in CLAUDE.md settings.json settings.local.json; do cmp -s \"$PROJ/.claude/\$f\" \"$WORK/\$f.was\" || exit 1; done)"
+check "S0b the log calls both merges a no-op, and neither an update" \
+  "grep -q 'CLAUDE.md marker block matches kit (merge is a no-op)' \"$WORK/noop\" && grep -q 'settings.json merge is a no-op' \"$WORK/noop\" && ! grep -qE 'updated kit block|merged the session-start|recorded the kit path|registered status line' \"$WORK/noop\""
+check "S0b no temporary file is left behind" "! ls \"$PROJ\"/.claude/*.tmp >/dev/null 2>&1"
+printf '%s\n' '<!-- mine -->' >"$WORK/c"
+awk '/claude-workstream-kit/ && !d {print; print "a line of an older block"; d=1; next} 1' "$PROJ/.claude/CLAUDE.md" >>"$WORK/c"
+cp "$WORK/c" "$PROJ/.claude/CLAUDE.md"
+jq 'del(.hooks.Stop)' "$PROJ/.claude/settings.json" >"$WORK/s" && cp "$WORK/s" "$PROJ/.claude/settings.json"
+"$KIT_DIR/install.sh" "$PROJ" >"$WORK/merged" 2>&1
+check "S0b control: a merge that did change them says updated and merged, and keeps the project's own line" \
+  "grep -q 'updated kit block' \"$WORK/merged\" && grep -q 'merged the session-start' \"$WORK/merged\" && ! grep -q 'no-op' \"$WORK/merged\" && ! grep -q 'an older block' \"$PROJ/.claude/CLAUDE.md\" && grep -qx '<!-- mine -->' \"$PROJ/.claude/CLAUDE.md\" && jq -e .hooks.Stop \"$PROJ/.claude/settings.json\" >/dev/null"
+
 # Run the dry run without tripping set -e on its intended non-zero exit.
 run_dry() {
   set +e
