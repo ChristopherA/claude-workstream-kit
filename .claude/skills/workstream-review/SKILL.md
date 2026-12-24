@@ -24,7 +24,7 @@ Drift signals, not a schedule: the session-start hook reports staleness; the bac
 
 Those are signals that the PLAN has drifted. A workstream whose RECORD has not been drained — `python3 .claude/scripts/workstream-record.py fires <project root> <type/name>` names the symptoms — is `/workstream-extract`'s case; the two are independent, either can fire alone, and when both do, run both. Do not restructure a backlog to relieve a file that is merely undrained — moving live tasks around does not touch the accumulation.
 
-Takes an optional `type/name`. Invoked bare, review the ACTIVE workstream; where that one was reviewed this session or the last (`workstream-record.py git <project root>` gives each workstream's `last_review`, and in `unattributed_reviews` each newer review commit whose title gives no `type/name`, such as `Review <name>: ...`: read those titles, and count one that names the workstream in other words as its review), present the candidates instead — each workstream with the signal it shows — and let the user pick.
+Takes an optional `type/name`. Invoked bare, review the ACTIVE workstream; where that one was reviewed this session or the last (`workstream-record.py git <project root>` gives each workstream's `last_review`, and in `unattributed_reviews` each newer review commit whose title does not settle it, such as `Review <name>: ...`: read those titles, and count one only where it says this workstream is what was reviewed), present the candidates instead — each workstream with the signal it shows — and let the user pick.
 
 ## Move 1 — Drift scan
 

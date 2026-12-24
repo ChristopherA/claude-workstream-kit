@@ -327,7 +327,9 @@ check "a moved Decision keeps its number, its citations carry a home, and each f
 
 echo "== create and close: ACTIVE.md keeps its standing caveats when its pointer moves"
 check "create changes the pointer, Now and Next of a file that holds state, and keeps the rest" \
-  'grep -q "where the file already holds state, change its pointer, Now and Next, and keep its standing caveats and any Blocker still open, .*where the workstream it leaves resumes goes into that workstream.s own file" "$KIT_DIR/.claude/skills/workstream-create/SKILL.md"'
+  'grep -q "where the file already holds state, change its pointer, Now and Next, and keep its standing caveats and any Blocker still open" "$KIT_DIR/.claude/skills/workstream-create/SKILL.md"'
+check "create writes the resume point into the workstream the pointer leaves, and commits it" \
+  'grep -q "write its resume point into THAT workstream.s file, on the line of its next open task" "$KIT_DIR/.claude/skills/workstream-create/SKILL.md" && grep -q "^Commit the new state files, with the resume point written in the workstream the pointer left" "$KIT_DIR/.claude/skills/workstream-create/SKILL.md"'
 check "close resets the pointer and keeps every caveat not about the closed workstream" \
   'grep "^5\. Reset" "$KIT_DIR/.claude/skills/workstream-close/SKILL.md" | grep -q "its standing caveats and any Blocker still open kept: only one about the closed workstream itself goes with it"'
 
