@@ -88,6 +88,14 @@ TIP=$(grep -F "The checkout does not hold its remote" "$KIT_DIR/.claude/skills/w
 check "the tip bullet is found and carries the no-origin case" \
   '[ -n "$TIP" ] && printf "%s" "$TIP" | grep -qF "A target with no \`origin\` (\`git remote\` prints nothing) skips this check"'
 
+echo "== handoff and capture: questions sent, conditional obligations, new IDs"
+check "Create step 4: a sent question stays the sender's, answered in the same session if settled locally" \
+  'grep -F "4. **Write the file**" "$HANDOFF" | grep -q "A question you send stays yours" && grep -F "4. **Write the file**" "$HANDOFF" | grep -q "send the receiver that answer in the same session"'
+check "Receive step 4: a conditional obligation is written with its trigger before the file goes" \
+  'grep -F "4. **Triage per item**" "$HANDOFF" | grep -q "before the file goes, write it with its trigger"'
+check "capture mints from the numeric maximum and searches for the bare new ID" \
+  'grep -q "takes the numeric maximum plus one, never the last ID in reading order" "$CAPTURE" && grep -q "search the state tree for the bare new ID and expect nothing" "$CAPTURE"'
+
 echo "== handoff: the Create pre-flight for a receiver with no remote"
 check "a receiver with no origin skips the tip check, its checkout the only copy" \
   'grep -q "A receiver with no \`origin\`" "$HANDOFF" && grep -q "skips this check: its checkout is the only copy" "$HANDOFF"'
