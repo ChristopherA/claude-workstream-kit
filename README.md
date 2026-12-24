@@ -61,7 +61,7 @@ What the kit deliberately does NOT carry — use the native capability instead:
 | Recurring work | `/loop`, `/schedule` |
 | Distribution/updates | Re-run `install.sh` (`/workstream-upgrade` is that order); plugin packaging is a planned follow-up |
 
-The conventions, the CLAUDE.md block and the rule, load into every session in a project that installs the kit, so the kit keeps those two files under 30,000 bytes together.
+The conventions, the CLAUDE.md block and the rule, load into every session in a project that installs the kit, so the kit keeps those two files under 30,000 bytes together. It keeps the two skills most sessions load, `workstream-work` and `workstream-capture`, under 28,000.
 
 ## Install
 

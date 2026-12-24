@@ -77,6 +77,12 @@ check "after the end state, a looping hook gets /goal clear once and a stop" \
 check "a user remark that answers a gate means presenting it" \
   'printf "%s" "$GATE" | grep -q "A user remark that answers a gate.s question"'
 
+echo "== the two skills most sessions load stay under their ceiling"
+CAPTURE="$KIT_DIR/.claude/skills/workstream-capture/SKILL.md"
+PAIR=$(cat "$WORK" "$CAPTURE" | wc -c | tr -d ' ')
+check "workstream-work and workstream-capture are under 28,000 bytes together ($PAIR)" '[ -s "$WORK" ] && [ -s "$CAPTURE" ] && [ "$PAIR" -lt 28000 ]'
+check "the design note states that ceiling" 'grep -q "their SKILL.md files stay under 28,000 bytes together" "$KIT_DIR/docs/design.md"'
+
 echo "== handoff: the Create pre-flight for a receiver with no remote"
 check "a receiver with no origin skips the tip check, its checkout the only copy" \
   'grep -q "A receiver with no \`origin\`" "$HANDOFF" && grep -q "skips this check: its checkout is the only copy" "$HANDOFF"'
