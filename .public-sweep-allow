@@ -106,7 +106,7 @@
 # The record script's docstring and self-check strings quote fixture IDs
 # as examples of the word-boundary rule, and one commit message repeats
 # the docstring's sentence.
-^\.claude/scripts/workstream-record\.py:[0-9]+:.*#(G-(BD|QG)|(BD|OL|QG)-[0-9]+[a-z]?)\b
+^\.claude/scripts/workstream-record\.py:[0-9]+:.*#(G-(BD|PX|QG)|(BD|OL|QG)-[0-9]+[a-z]?)\b
 ^commit [0-9a-f]+:[0-9]+:.*so #BD-1 does not hit #BD-10 or #BD-1a\b
 
 # The suites of the batch after 0.11.13: fixture workstreams under their own
@@ -116,7 +116,7 @@
 ^tests/fires-acceptance\.sh:[0-9]+:.*#(DA-[0-9]+|G-DA)\b
 ^tests/refs-acceptance\.sh:[0-9]+:.*#(RT|CX|WV|QH|MV)-[0-9]+\b
 ^tests/rotate-acceptance\.sh:[0-9]+:.*#(CM|PP)-[0-9]+\b
-^tests/git-acceptance\.sh:[0-9]+:.*\.state/workstreams/feature/\$1/workstream\.md
+^tests/git-acceptance\.sh:[0-9]+:.*\.state/workstreams/feature/\$[1w]/workstream\.md
 
 # The elide suite: fixture workstreams maintain/fleet, feature/other and
 # fix/new, one renamed mid-suite; and the rewrite suite's one record.
