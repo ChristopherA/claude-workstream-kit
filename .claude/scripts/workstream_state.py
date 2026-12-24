@@ -157,15 +157,25 @@ def standing_unestablished(text):
 # `once` is a common word, and over 187 real state files (2026-12-18)
 # the ID-less form added 40 matches, the ID form 12. `run once a month`
 # names no event, and `once #PX-8 closed, the read began` is past tense.
+# A DECIDING verb -- `until #PX-3 (the review) decides the form` -- is an
+# event only with a task or gate ID as its subject, directly before it
+# but for the ID's gloss and home: `rules` is also a noun (`after #PX-3
+# (the rules review)`), and over 186 real state files (2026-12-24) the
+# four verbs with no ID were mostly prose, while 25 of the 27 clauses
+# with one had it as the subject, each read as a hold.
 _HOLD_EVENT = r'(?:lands|closes|resolves|ships|(?:is|are) (?:done|decided|closed|resolved|merged|shipped))'
 _HOLD_ID_AHEAD = r'(?=[^.;:]{0,80}#(?:[A-Z][A-Z0-9]*-[0-9]|G-[A-Z]))'
+_HOLD_DECIDES = (r'(?:[^\s.;:,]+ ){0,6}?#(?:[A-Z][A-Z0-9]*-[0-9]+[a-z]?|G-[A-Z0-9]+)(?: \([^()]{0,160}\))?'
+                 r'(?: (?:in|at) [^\s,;()]+(?: [^\s,;()]+)?(?: \([^()]{0,160}\))?)?'
+                 r' (?:decides|rules|settles|approves)')
 HOLD_RE = re.compile(
     r'(?<![\w-])(?:held (?:by|behind|until|pending|for|on|back)|'
     r'holds? (?:for|until|behind|pending|back))\b|blocked (?:by|on)|unblocks when|'
     r'\bwait(?:s|ing)? (?:for|on)\b|not before|sequenced after|'
     r'\bdo not (?:[\w-]+ ){1,3}?(?:before|until)\b|'
-    r'\b(?:nothing|no [\w-]+) (?:[\w-]+ ){0,4}?until (?:[^\s.;:,]+ ){1,12}?' + _HOLD_EVENT + r'\b|'
+    r'\b(?:nothing|no [\w-]+) (?:[\w-]+ ){0,4}?until (?:' + _HOLD_DECIDES + r'|(?:[^\s.;:,]+ ){1,12}?' + _HOLD_EVENT + r')\b|'
     r'(?:^|(?<=[.;:(]\s)|(?<=--\s)|(?<=^-\s))[\w-]+ no (?:[\w-]+ ){0,3}?(?:before|until) ' + _HOLD_ID_AHEAD + r'|'
+    r'\b(?:until|after|once) ' + _HOLD_DECIDES + r'\b|'
     r'\b(?:until|after) (?:[^\s.;:]+ ){1,8}?' + _HOLD_EVENT + r'\b|'
     r'\bonce ' + _HOLD_ID_AHEAD + r'(?:[^\s.;:]+ ){1,8}?' + _HOLD_EVENT + r'\b|'
     r'\bonly after (?=[^.;:]{0,60}#(?:[A-Z][A-Z0-9]*-[0-9]|G-[A-Z]))',

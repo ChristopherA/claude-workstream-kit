@@ -189,12 +189,16 @@ status: active
 - [ ] #QL-3: publish only after #QK-3 (the review) lands.
 - [ ] #QL-4: blocked by #QK-4 (the control).
 - [ ] #QL-5: once #QK-5 closed, the read began.
+- [ ] #QL-7: the patches are parked until #QK-8 (the pin review) decides them.
+- [ ] #QL-8: read after #QK-9 (the rules review) and the notes.
 - [ ] #QL-6: reads #QK-6 as a source, and waits until #QK-7 closes.
 FIX
-python3 "$SCRIPT" cites "$H" '#QK-1' '#QK-2' '#QK-3' '#QK-4' '#QK-5' '#QK-6' > "$T/out.json"
+python3 "$SCRIPT" cites "$H" '#QK-1' '#QK-2' '#QK-3' '#QK-4' '#QK-5' '#QK-6' '#QK-8' '#QK-9' > "$T/out.json"
 hb() { q ".hits[] | select(.needle == \"$1\") | .hold_before"; }
-check "fixture: each of the six needles hits once" \
-  '[ "$(q "[.counts[]] | map(select(. == 1)) | length")" = "6" ]'
+check "fixture: each of the eight needles hits once" \
+  '[ "$(q "[.counts[]] | map(select(. == 1)) | length")" = "8" ]'
+check "until #QK-8 (gloss) decides is the hold before #QK-8" '[ "$(hb "#QK-8")" = "until #QK-8 (the pin review) decides" ]'
+check "a gloss holding the noun rules is no hold" '[ "$(hb "#QK-9")" = "null" ]'
 check "once #QK-1 ... is done is the hold before #QK-1" '[ "$(hb "#QK-1")" = "once #QK-1 (store the token) is done" ]'
 check "until #QK-2 ... closes is the hold before #QK-2" '[ "$(hb "#QK-2")" = "until #QK-2 (the schema) closes" ]'
 check "only after is the hold before #QK-3" '[ "$(hb "#QK-3")" = "only after " ]'
