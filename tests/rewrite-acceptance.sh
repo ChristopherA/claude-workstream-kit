@@ -241,6 +241,10 @@ check "a rewrap opens no continuation line on 1) and moves the break back a word
   '[ "$rc" -eq 0 ] && ! grep -qE "^[0-9]+[)] " "$RP" && grep -qxF "(step 1) and then the second one, which is short." "$RP"'
 cp "$RP" "$T/reflow-paren-1.md"; python3 "$SCRIPT" reflow "$RP" --at "The plan reads" --write >"$T/rf.txt" 2>&1
 check "... and a second run changes nothing" 'grep -qx "NO CHANGE" "$T/rf.txt" && cmp -s "$RP" "$T/reflow-paren-1.md"'
+printf '%s\n' '## Now' '' "$(printf 'w%.0s' $(seq 1 72)) - 1) two" 'markers in a row.' > "$RP"
+rc=0; python3 "$SCRIPT" reflow "$RP" --at "markers in a row" --write >"$T/rf.txt" 2>&1 || rc=$?
+check "two markers after a word longer than the line both go up to it" \
+  '[ "$rc" -eq 0 ] && grep -q "^w* - 1)$" "$RP" && grep -qx "two markers in a row." "$RP"'
 rc=0; python3 "$SCRIPT" reflow "$RW" >/dev/null 2>&1 || rc=$?
 rc2=0; python3 "$SCRIPT" reflow "$RW" --line 7 --at x >/dev/null 2>&1 || rc2=$?
 check "reflow with neither --line nor --at, or with both: exit 2" '[ "$rc" -eq 2 ] && [ "$rc2" -eq 2 ]'

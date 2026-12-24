@@ -183,6 +183,11 @@ cat <<'FX'
 FX
 fill
 cat <<'FX'
+- [x] #QA-29: Send what it finds.
+  DONE 2026-03-24: nothing was sent, whatever the task line says.
+FX
+fill
+cat <<'FX'
 - [x] #QA-28: Run the long task.
   DONE 2026-03-23: the task ran, and the task list is empty.
 FX
@@ -263,7 +268,7 @@ check "a later correction leaves with the clause it corrects, both paragraphs" \
 check "a correction of the task line, wrapped across lines, holds the record" \
   'whole "#QA-4" && said "^HELD #QA-4: its note qualifies its own task line (did not hold)"'
 check "a note naming its own task line holds the record, wrapped or not" \
-  'whole "#QA-26" && said "^HELD #QA-26: its note qualifies its own task line (the task.s)" && whole "#QA-27" && said "^HELD #QA-27: .*(this task line)"'
+  'whole "#QA-26" && said "^HELD #QA-26: its note qualifies its own task line (the task.s)" && whole "#QA-27" && said "^HELD #QA-27: .*(this task line)" && whole "#QA-29" && said "^HELD #QA-29: .*(the task line)"'
 check "a note that only says the word task leaves" 'elided "#QA-28"'
 check "a description wrapping onto lowercase and a mid-sentence date is byte-identical" \
   'rec "#QA-2" "$B" | head -3 > "$S/a"; rec "#QA-2" "$A" | head -3 | cmp -s - "$S/a" && [ "$(rec "#QA-2" "$A" | wc -l)" -eq 4 ]'

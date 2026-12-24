@@ -116,7 +116,7 @@ not touched. An item takes a hanging indent, an indented paragraph
 keeps its indent, and a backticked span is one word, never split and
 its own spaces kept, unless some backtick in the paragraph pairs with
 nothing; one longer than the line has a line to itself. A break that
-would open a continuation on `-`, `*`, `+` or `1.` moves back a word.
+would open a continuation on `-`, `*`, `+`, `1.` or `1)` moves back a word.
 Refused, nothing written: a run holding a checkbox line, a fence or a
 table row; a run inside a fence or the frontmatter; and an indented
 note under ## Backlog or ## Deletion Criteria, which stay one line
@@ -1656,6 +1656,7 @@ def reflow_wrap(block):
         i = 0
         while i + 1 < len(wrapped):
             i += 1
+            up = False  # once a marker goes up, so does the next: two in a row swapped places
             for _ in range(40):
                 head = wrapped[i][len(cont):].split(' ', 1)[0]
                 if not REFLOW_BREAK_RE.match(head + ' '):
@@ -1663,7 +1664,8 @@ def reflow_wrap(block):
                 prev = wrapped[i - 1].rstrip()
                 last = wrap_words(prev)[-1]
                 kept = prev[:-len(last)].rstrip()
-                if not prev.endswith(last) or kept.strip() in ('', first.strip()):
+                if up or not prev.endswith(last) or kept.strip() in ('', first.strip()):
+                    up = True
                     wrapped[i - 1] = prev + ' ' + head
                     rest = wrapped[i][len(cont) + len(head):].lstrip()
                     wrapped[i:i + 1] = [cont + rest] if rest else []
