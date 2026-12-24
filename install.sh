@@ -254,6 +254,26 @@ version_cmp() {
     print "eq" }'
 }
 
+# Prints why the kit block in the target's CLAUDE.md cannot be told from the
+# project's own lines, true when it cannot. The merge matches a marker as a
+# whole line, so a marker with a trailing space is no marker to it; a marker
+# quoted in prose beside a readable block is left alone.
+BLOCK_WHY=""
+block_unreadable() {
+  [ -f "$TARGET/.claude/CLAUDE.md" ] || return 1
+  awk -v b="$MARKER_BEGIN" -v e="$MARKER_END" '
+    $0 == b { if (open) { why = "a second begin marker on line " NR " before the block opened on line " open " ends"; exit }
+              open = NR; seen = 1; next }
+    $0 == e { open = 0; next }
+    index($0, b) && !loose { loose = NR }
+    END {
+      if (why == "" && open) why = "the block opened on line " open " has no line holding exactly " e
+      if (why == "" && !seen && loose) why = "line " loose " holds the begin marker beside other text, a trailing space or a Windows line end"
+      if (why == "") exit 1
+      print why
+    }' "$TARGET/.claude/CLAUDE.md"
+}
+
 # Succeeds, printing why, when the target was installed from a kit NEWER than
 # this checkout: a project upgraded on one machine and pulled on another whose
 # kit checkout was not. Every file the newer release changed then matches no
@@ -479,6 +499,9 @@ if [ "$DRY_RUN" -eq 1 ]; then
   if [ ! -f "$tcm" ]; then
     echo "  + .claude/CLAUDE.md  (absent -- would be created with the kit block)"
     drift=1
+  elif BLOCK_WHY=$(block_unreadable); then
+    echo "  ! .claude/CLAUDE.md  kit block cannot be read: $BLOCK_WHY"
+    drift=1
   elif grep -q "$MARKER_BEGIN" "$tcm"; then
     mb=$(mktemp)
     awk -v b="$MARKER_BEGIN" -v e="$MARKER_END" '$0==b{f=1;next} $0==e{f=0} f' "$tcm" > "$mb"
@@ -572,6 +595,9 @@ if [ "$DRY_RUN" -eq 1 ]; then
   elif [ "$BEHIND" -eq 1 ]; then
     echo "Checkout behind: $BEHIND_WHY. Pull this kit checkout (git -C $KIT_DIR pull) and re-run; an install from it now would downgrade the target. This dry run made no changes."
     exit 1
+  elif [ -n "$BLOCK_WHY" ]; then
+    echo "Kit block unreadable: in $TARGET/.claude/CLAUDE.md, $BLOCK_WHY. A real install refuses, with --force too, since it could not tell the kit's lines from the project's. Repair the marker lines by hand and re-run. This dry run made no changes."
+    exit 1
   elif [ "$UNPLACED" -eq 1 ] && [ "$drift" -ne 0 ]; then
     echo "Source unplaced: $UNPLACED_WHY. Fetch this kit checkout and re-run; if the checkout is current and that build was rewritten away, its replacement is here and a real install with --force takes it. This dry run made no changes."
     exit 1
@@ -585,6 +611,21 @@ if [ "$DRY_RUN" -eq 1 ]; then
     echo "Drift above. Re-run without --dry-run to apply; route any 'instance-ahead' file to the kit FIRST. Nothing written."
     exit 1
   fi
+fi
+
+# --- refuse a CLAUDE.md whose kit block cannot be read ----------------------
+# The merge replaces what stands between the markers. With no end marker it
+# once took everything to the end of the file, the project's own rules
+# included, and reported an update. --force does not override this: it
+# discards edits to the kit's files, and these lines are not the kit's.
+if BLOCK_WHY=$(block_unreadable); then
+  echo "ERROR: refusing to install: the kit block in $TARGET/.claude/CLAUDE.md cannot be read: $BLOCK_WHY." >&2
+  echo "Installing would replace or keep the wrong lines. The block is one line holding exactly" >&2
+  echo "  $MARKER_BEGIN" >&2
+  echo "then the kit's text, then one line holding exactly" >&2
+  echo "  $MARKER_END" >&2
+  echo "Repair those lines and re-run. Nothing was written, and --force does not override this." >&2
+  exit 1
 fi
 
 # --- refuse to downgrade from a checkout behind the target -----------------

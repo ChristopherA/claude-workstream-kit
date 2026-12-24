@@ -177,6 +177,26 @@ set +e; "$U/kit/install.sh" --dry-run "$U/proj" >"$WORK/out" 2>&1; set -e
 check "S7 control: with the source placed, a real local edit is still locally modified" \
   "! grep -q 'unplaced' \"$WORK/out\" && grep -q 'workstream-rewrite.py  (instance-ahead: locally modified' \"$WORK/out\""
 
+echo "== S8: a kit block whose markers cannot be read is refused, never merged"
+MB='<!-- workstream-kit:begin -->'; ME='<!-- workstream-kit:end -->'
+CM="$PROJ/.claude/CLAUDE.md"
+refused() { # <name> <text the reason holds>: both runs refuse and the file is untouched
+  cp "$CM" "$WORK/cm.was"; find "$PROJ" -type f -exec cksum {} + | sort >"$WORK/tree.was"
+  rc=$(run_dry); [ "$rc" = 1 ] && r1=y || r1=n
+  rc=0; "$KIT_DIR/install.sh" --force "$PROJ" >"$WORK/real" 2>&1 || rc=$?
+  find "$PROJ" -type f -exec cksum {} + | sort >"$WORK/tree.now"
+  check "S8 $1: the dry run says so, a forced install refuses, and nothing is written" \
+    "[ $r1 = y ] && [ $rc = 1 ] && grep -qF 'kit block cannot be read: ' \"$WORK/out\" && grep -q '^Kit block unreadable: ' \"$WORK/out\" && grep -F 'refusing to install: the kit block' \"$WORK/real\" | grep -qF \"$2\" && cmp -s \"$WORK/cm.was\" \"$CM\" && cmp -s \"$WORK/tree.was\" \"$WORK/tree.now\""
+}
+printf '%s\n' '# Mine' "$MB" 'old text' '## My rules' >"$CM"; refused "no end marker" "opened on line 2 has no line"
+printf '%s\n' "$MB" 'old text' "$ME " '## My rules' >"$CM"; refused "a trailing space on the end marker" "opened on line 1 has no line"
+printf '%s\n' "$MB" 'old text' '## My rules' "$MB" 'old text' "$ME" >"$CM"; refused "a second begin marker" "second begin marker on line 4"
+printf '%s\r\n' "$MB" 'old text' "$ME" '## My rules' >"$CM"; refused "Windows line ends" "line 1 holds the begin marker beside"
+printf '%s\n' "The $MB line opens the kit block." "$MB" 'old text' "$ME" '## My rules' >"$CM"
+"$KIT_DIR/install.sh" "$PROJ" >"$WORK/real" 2>&1
+check "S8 control: a marker quoted in prose beside a readable block is no fault, and the project's lines stay" \
+  "grep -q 'updated kit block' \"$WORK/real\" && grep -qx '## My rules' \"$CM\" && grep -q '^The .* line opens' \"$CM\" && ! grep -qx 'old text' \"$CM\""
+
 echo
 if [ "$RESULT" -eq 0 ]; then
   echo "STAMP-DRIFT ACCEPTANCE: ALL CHECKS PASS"
