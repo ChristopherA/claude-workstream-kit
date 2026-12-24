@@ -203,20 +203,24 @@ UPGRADE="$KIT_DIR/.claude/skills/workstream-upgrade/SKILL.md"
 M8=$(awk '/^## Move 8/{on=1; next} on && /^## /{exit} on' "$UPGRADE")
 check "Move 8 is found" '[ -n "$M8" ]'
 check "it searches .state/ for the workaround vocabulary with context" \
-  'printf "%s" "$M8" | grep -qF "rg -n -i -C1 '"'"'kit defect|false positive|until the kit|workaround|fix routed|kit fix'"'"' .state/"'
+  'printf "%s" "$M8" | grep -qF "rg -n -i -U -C1 '"'"'kit\s+(defect|fix|change)|false\s+positive|until\s+the\s+kit|workaround|fix\s+routed|unconfirmed\s+until\s+a\s+receiver'"'"' .state/"'
 # The move's own pattern, run: a caveat that names its FIX rather than its
 # defect was the one stale kit note a live pass found, and the earlier
 # vocabulary missed it. A project's routing of its own work stays out.
-M8_PAT=$(printf '%s\n' "$M8" | sed -n "s/^rg -n -i -C1 '\\(.*\\)' \\.state\\/\$/\\1/p")
+M8_PAT=$(printf '%s\n' "$M8" | sed -n "s/^rg -n -i -U -C1 '\\(.*\\)' \\.state\\/\$/\\1/p")
 M8_FIX=$(mktemp -d "${TMPDIR:-/tmp}/ws-m8.XXXXXX")
 mkdir -p "$M8_FIX/.state"
 printf '%s\n' "The hook's open tasks figure can read one high; the record script is" "the correct count. Fix routed as #QX-3 in maintain/the-kit (the double count)." > "$M8_FIX/.state/ACTIVE.md"
 printf '%s\n' "- [x] #QX-9: decided, and routed as #QY-1 in feature/other (the build)." > "$M8_FIX/.state/routing.md"
+printf '%s\n' "- L3 (2026-01-01): The text drops a caveat. Filed uncommitted; unconfirmed" "  until a receiver commit adds it." > "$M8_FIX/.state/filed.md"
+printf '%s\n' "- L4 (2026-01-01): The stop hook blocks a held gate; the kit" "  change is maintain/the-kit's." > "$M8_FIX/.state/owed.md"
 check "the move's pattern is extracted from its command" '[ -n "$M8_PAT" ]'
 check "it finds a caveat that names its fix (Fix routed as ...)" \
-  'rg -n -i -- "$M8_PAT" "$M8_FIX/.state/ACTIVE.md" </dev/null | grep -q "Fix routed as"'
+  'rg -n -i -U -- "$M8_PAT" "$M8_FIX/.state/ACTIVE.md" </dev/null | grep -q "Fix routed as"'
+check "it finds a report still written as unanswered, and a change said to be owed, each across a line wrap" \
+  'rg -q -i -U -- "$M8_PAT" "$M8_FIX/.state/filed.md" </dev/null && rg -q -i -U -- "$M8_PAT" "$M8_FIX/.state/owed.md" </dev/null'
 check "control: a project routing its own work is not a hit" \
-  '! rg -q -i -- "$M8_PAT" "$M8_FIX/.state/routing.md" </dev/null'
+  '! rg -q -i -U -- "$M8_PAT" "$M8_FIX/.state/routing.md" </dev/null'
 rm -rf "$M8_FIX"
 check "it says what it cannot see: a workaround kept outside .state/" \
   'printf "%s" "$M8" | grep -q "reads \`.state/\` and nothing else" && printf "%s" "$M8" | grep -q "project memory"'
