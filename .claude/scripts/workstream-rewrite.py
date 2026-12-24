@@ -45,8 +45,9 @@ content cites it (an open task, gate line, the critical path, an open
 criterion or an unresolved Open Question, here or in another workstream
 file homed here), or any text cites it for its note, ACTIVE.md
 included; its note qualifies its own task line (`DROPPED`,
-`SUPERSEDED`, `MOVED`, `the premise did not hold` and their kin), which
-would otherwise read as plainly done; or an earlier condenser wrote the
+`SUPERSEDED`, `MOVED`, `the premise did not hold` and their kin) or
+names it (`the task line`, `this task line`, `the task's`), which would
+otherwise read as plainly done; or an earlier condenser wrote the
 note, so HEAD holds only a summary of it. `KEPT`, `--keep <#ID>` names
 it. `SKIPPED`, where the note starts or ends is in doubt: no line opens
 one, a flush-left line sits in it, an open checkbox directly follows
@@ -526,10 +527,14 @@ DATE_WRAP_RE = re.compile(r"^" + DATE_PAT + r" [a-z]")
 # A note that says its own task line is not what happened: a status other
 # than done, or a correction. Eliding it leaves the line reading as plainly
 # done or as correctly premised, one hop from the text that says otherwise.
+# A note naming its own task line (`the task's rule list was widened`)
+# corrects it in words no list of statuses holds: over 142 real files
+# (2026-12-24) 6 of the 349 notes that would have left did, 4 of them to
+# correct it, and a wrong hold costs one note left long.
 QUALIFIER_RE = re.compile(
     r"\b(?:REHOMED|RE-HOMED|RESCOPED|SKIPPED|MOVED|SUPERSEDED|DROPPED|WITHDRAWN|ABANDONED|DEFERRED|NOT DONE|"
     r"CLOSED AS|WONTFIX|MOOT|ABSORBED|CANCELL?ED|PARTIAL)\b|\bCorrections?\b|"
-    r"(?i:\bpremise\b|\bwas wrong\b|\bis wrong\b|\bdid not hold\b)")
+    r"(?i:\bpremise\b|\bwas wrong\b|\bis wrong\b|\bdid not hold\b|\b(?:the|this) task(?:'s| line)\b)")
 
 
 def note_of(raw, after):
