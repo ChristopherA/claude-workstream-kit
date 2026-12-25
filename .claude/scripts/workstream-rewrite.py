@@ -79,8 +79,10 @@ the surviving text and in the live content of every other state file,
 and any hit refuses the run unless the hit's sentence names the tag
 (the report's line numbers index the files on disk, never the rotated
 output, and each names the block's first line beside the citing line);
-in another file a bare-ID match is a hit only when its home is this
-workstream, and the home-less ones are listed without refusing; a
+an ID with another workstream or another tag written right after it is
+read there and is not a hit; in another file a bare-ID match is a hit
+only when its home is this workstream, and the home-less ones are
+listed without refusing; a
 lead-phrase match exactly where a task line's own description begins
 is a sibling task opening with the same words and is not a hit, and
 `--not-cited <phrase>`, repeatable, dismisses the phrase matches of a
@@ -1082,6 +1084,12 @@ def rotate(path, lines, tag, date, keeps):
 ID_HOME_RE = HomeRE(
     r"`?(?:'s)?\s+(?:in|at|of)\s+`?(" + HOME_PATH + r")", groups=(1,))
 
+# Where a home beside an ID is whole. In the rotated file a cut or longer
+# name would clear a citation of the file itself: `D2 in maintain/store-`
+# wrapped before `plan` reads as maintain/store, and `D2 in project/q's
+# README` says where to act rather than whose D2 it is.
+HOME_END_RE = re.compile(r"(?![\w/-]|\.\w|`?['\u2019]s\b)")
+
 
 # A task line up to its description: `- [ ] #XX-1: ` (a gate's ID too).
 OWN_DESCRIPTION_RE = re.compile(r'^ *- \[[ xX]\] #[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]+:\s*')
@@ -1099,11 +1107,18 @@ def sweep_removed(root, path, new_lines, leaving, tag, old_lines=None, not_cited
     A block the rotation wrote has no source line and is cited as
     written.
 
-    IDs are per-workstream, so in ANOTHER file a bare-ID match is a
-    reference to this workstream only when its home says so: the home
-    written right after the ID (`D2 in maintain/kit`), else the one home
-    its sentence names. ACTIVE.md's home-less mentions belong to the
-    workstream it points at. Every other home-less match is returned in
+    IDs are per-workstream, so in every file an ID with another
+    workstream or another tag written right after it (`D2 in
+    project/migration`, `D2 at ws/old`) is read there and is not a hit.
+    In the rotated file that name must be whole (HOME_END_RE), and a
+    home elsewhere in the sentence does not clear a match: it may belong
+    to another ID, and skipping on it would hide a real citation. A home
+    in another project (`D2 in proj-b's feature/x`) is not read, so in
+    the rotated file it is a hit. In ANOTHER file a
+    bare-ID match is a reference to this workstream only when its home
+    says so: the home right after the ID, else the one home its sentence
+    names. ACTIVE.md's home-less mentions belong to the workstream it
+    points at. Every other home-less match is returned in
     `bare`, reported and never refusing: the first rotation of a
     workstream with low-numbered IDs was refused on some forty of other
     workstreams' own D1s and L2s, four of them real. A lead-phrase match
@@ -1178,15 +1193,14 @@ def sweep_removed(root, path, new_lines, leaving, tag, old_lines=None, not_cited
                     sentence = blanked[s:e]
                     if tag in sentence or re.search(r'\b(?:rotation|archive) tag\b|\bat (?:its|the) tag\b', sentence):
                         continue
-                    if is_id and not whole:
-                        home = ID_HOME_RE.match(blanked, m.end())
-                        if home:
-                            homes = [home.group(1)]
-                        else:
-                            homes = sorted(set(CROSS_REF_WS_RE.findall(sentence)))
+                    home = ID_HOME_RE.match(blanked, m.end()) if is_id else None
+                    if home and home.group(1) != wid and (not whole or HOME_END_RE.match(blanked, home.end(1))):
+                        continue  # another workstream's own ID, or one at another tag
+                    if is_id and not whole and not home:
+                        homes = sorted(set(CROSS_REF_WS_RE.findall(sentence)))
                         if homes:
                             if homes != [wid]:
-                                continue  # another workstream's own ID, or a tag
+                                continue
                         elif not (is_active and active_ws == wid):
                             bare.append({"file": rel, "line": line_at(starts, m.start()),
                                          "needle": needle, "sentence": sentence[:160]})
@@ -1336,7 +1350,9 @@ def cmd_rotate(args):
     if hits:
         sys.stderr.write("%s: %d reference(s) to a leaving block; refusing to write "
                          "(line numbers index the files on disk; block = the block's first line; "
-                         "re-point a citing sentence as `#ID at %s (the gloss)`)\n"
+                         "re-point a citing sentence as `#ID at %s (the gloss)`; where the ID is "
+                         "another workstream's own, write that home right after it, `#ID in type/name (the gloss)`, "
+                         "or name the record in words when it is in another project)\n"
                          % (PROG, len(hits), tag))
         for h in hits:
             sys.stderr.write("  %s:%s (block %s, %s) cites leaving %s %r: %s\n" % (

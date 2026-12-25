@@ -398,9 +398,10 @@ check "the neighbour's own D1s (bare, homed there, beside another home) and ACTI
   '[ "$rc" -eq 0 ] && ! grep -q "reference(s) to a leaving block" "$T/home-e.txt"'
 check "the bare mentions are reported as home-less, not counted (#PP-1's line and ACTIVE.md)" \
   'grep -q "home-less mention" "$T/home-e.txt" && grep -q "project/p/workstream.md:[0-9]* bare .D1.*our own first decision" "$T/home-e.txt" && grep -q "ACTIVE.md:[0-9]* bare .D1." "$T/home-e.txt"'
-# Vary one input each way: a citation homed in maintain/k refuses, and so
+# Vary one input each way: a citation homed in maintain/k refuses, the
+# home beside the ID outranking another its sentence names, and so
 # does a home-less one in ACTIVE.md once it points at maintain/k.
-printf -- '- [ ] #PP-4: reuses D1 in maintain/k (the spent one).\n' > "$T/pp4"
+printf -- '- [ ] #PP-4: reuses D1 in maintain/k (the spent one), as feature/elsewhere does.\n' > "$T/pp4"
 awk -v add="$(cat "$T/pp4")" '/^## Decisions$/ { print add; print "" } { print }' "$PW" > "$T/pw.tmp" && command mv "$T/pw.tmp" "$PW"
 git add -A && git commit -q -m homed && git tag -f -a ws/k-2026-02-02 -m rotation >/dev/null
 rc=0; python3 "$SCRIPT" rotate "$KW" --tag ws/k-2026-02-02 --date 2026-02-02 >"$T/home-o.txt" 2>"$T/home-e.txt" || rc=$?
@@ -412,6 +413,75 @@ git add -A && git commit -q -m pointer && git tag -f -a ws/k-2026-02-02 -m rotat
 rc=0; python3 "$SCRIPT" rotate "$KW" --tag ws/k-2026-02-02 --date 2026-02-02 >"$T/home-o.txt" 2>"$T/home-e.txt" || rc=$?
 check "ACTIVE.md pointing at maintain/k: its home-less D1 refuses (exit 1), cited at its line on disk (6)" \
   '[ "$rc" -eq 1 ] && grep -q "ACTIVE.md:6 (block 6, live content) cites leaving decision" "$T/home-e.txt"'
+cd "$T"
+
+echo "== Another workstream's ID, its home written right after it, does not refuse in the rotated file"
+# The home beside an ID was read in other files only, so in the file being
+# rotated `D2 in project/q` was refused as citing that file's own leaving
+# D2, and the advice printed would have re-pointed a correct reference at
+# the wrong tag. A home elsewhere in the sentence still refuses: it may be
+# another ID's, and skipping on it would hide a real citation.
+mkdir -p "$T/own/.state/workstreams/maintain/c" && cd "$T/own"
+printf -- '---\nworkstream: none\ntask: none\n---\n## Now\nNothing.\n' > .state/ACTIVE.md
+CW=.state/workstreams/maintain/c/workstream.md
+# own_rotate <text>: writes the fixture with <text> in the surviving D1,
+# dry-runs the rotation and leaves its status in $rc.
+own_rotate() {
+  cat > "$CW" <<FIX
+---
+name: c
+type: maintain
+status: active
+---
+## Purpose
+The workstream being rotated.
+
+## Backlog
+### Work (QA)
+- [ ] #QA-1: Apply D1 (where records go)
+
+## Decisions
+### D1 (2026-01-01): Where records go
+Records stay here until the common store exists ($1).
+
+### D2 (2026-01-02): The agenda order
+Spec first.
+
+## Learnings
+- L2 (2026-01-02): Spent. APPLIED 2026-01-03 to README.md.
+FIX
+  rc=0; python3 "$SCRIPT" rotate "$CW" --tag ws/c-2026-02-02 --date 2026-02-02 >"$T/own-o.txt" 2>"$T/own-e.txt" || rc=$?
+}
+own_passes() { [ "$rc" -eq 0 ] && grep -q "decision=1" "$T/own-o.txt" && ! grep -q "cites leaving" "$T/own-e.txt"; }
+own_refuses() { [ "$rc" -eq 1 ] && grep -q "1 reference(s) to a leaving block" "$T/own-e.txt" && grep -q "cites leaving decision .D2." "$T/own-e.txt"; }
+own_rotate 'D2 in project/q, the store plan'
+check "D2 in project/q does not refuse, and the file's own D2 leaves" own_passes
+own_rotate 'D2
+in `project/q`, the store plan'
+check "nor does it wrapped between the ID and a home in backticks" own_passes
+own_rotate 'D2 at ws/q-2026-01-15, the store plan'
+check "nor at another workstream's tag" own_passes
+own_rotate 'L2 in project/q, the store lesson'
+check "nor a Learning so homed" own_passes
+own_rotate 'D2 in project/q.'
+check "nor with the home ending its sentence" own_passes
+own_rotate 'the store plan of project q'
+check "control: the project named in prose, no ID, passes" own_passes
+own_rotate 'D2, the agenda'
+check "control: a real citation of the leaving D2 refuses" own_refuses
+own_rotate 'D2 in maintain/c, the agenda'
+check "so does one homed in the rotated workstream itself" own_refuses
+own_rotate 'D2, the agenda, as project/q reads it'
+check "so does one whose sentence names another workstream further on" own_refuses
+own_rotate 'D2 in project/q-
+and-more, the agenda'
+check "so does one whose home is cut at a line's hyphen, which may be this file's own name" own_refuses
+own_rotate "D2 in project/q's README"
+check "so does one that says where to act, in another workstream's file" own_refuses
+own_rotate 'D2 and D5 in project/q, the store plan'
+check "so does one ahead of another ID's home" own_refuses
+check "and the refusal says how to write another workstream's ID" \
+  'grep -q "where the ID is another workstream.s own, write that home right after it, .#ID in type/name (the gloss)., or name the record in words when it is in another project" "$T/own-e.txt"'
 cd "$T"
 
 echo "== A task whose own description opens with a leaving block's lead phrase is not a citation"
